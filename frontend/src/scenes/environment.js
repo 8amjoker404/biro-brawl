@@ -1,6 +1,7 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import { venues } from "../data/venues";
-import { artwork, desktop } from "./surfaces";
+import { artwork, desktop, timber as woodFinish } from "./surfaces";
 
 // Batch the architectural details so shelves, seats and fixtures share draw calls.
 export function environment(world, id) {
@@ -70,11 +71,20 @@ export function environment(world, id) {
     arena ? "#101232" : library ? "#795333" : "#efdcc7",
     0.00013,
   );
-  const surface = new T.MeshStandardMaterial({
-    map: desktop(id, v),
-    roughness: v.rough,
-  });
-  const top = mesh(new T.BoxGeometry(960, 24, 540), surface, 0, -12, 0);
+  const map = desktop(id, v);
+  const surface = [0, 1, 3].includes(id)
+    ? woodFinish(map, v.rough)
+    : new T.MeshStandardMaterial({
+        map,
+        roughness: v.rough,
+      });
+  const top = mesh(
+    new RoundedBoxGeometry(960, 24, 540, 3, 4),
+    surface,
+    0,
+    -12,
+    0,
+  );
   top.castShadow = top.receiveShadow = true;
   block(957, 7, 538, arena ? "#111834" : "#63351f", 0, -26, 0);
   for (const x of [-345, 345]) {
@@ -398,6 +408,8 @@ export function environment(world, id) {
         o.dispose?.();
         o.geometry?.dispose();
         o.material?.map?.dispose();
+        o.material?.aoMap?.dispose();
+        o.material?.bumpMap?.dispose();
         o.material?.dispose();
       });
     },

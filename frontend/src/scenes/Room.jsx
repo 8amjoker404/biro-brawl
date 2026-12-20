@@ -1,3 +1,6 @@
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { rewardCamera } from "./rewardCamera";
+import { duelCamera } from "./duelCamera";
 import { penModel } from "./penModel";
 import { drawer } from "./drawer";
 import { environment } from "./environment";
@@ -14,10 +17,20 @@ function build(canvas) {
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(39, 1, 1, 5000);
+  const studio = new RoomEnvironment();
+  const generator = new T.PMREMGenerator(renderer);
+  const reflections = generator.fromScene(studio, 0.045, 0.1, 100, {
+    size: 64,
+  });
+  world.environment = reflections.texture;
+  world.environmentIntensity = 0.22;
+  generator.dispose();
+  studio.dispose();
   let location,
     environmentModel,
     follow,
-    entry = 0;
+    rewardTime = 0,
+    entry = 1;
   function mesh(parent, geo, c, x, y, z) {
     const o = new T.Mesh(
       geo,
@@ -44,6 +57,7 @@ function build(canvas) {
     far: 5800,
   });
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 4;
   sun.shadow.bias = -0.000055;
   sun.shadow.normalBias = 0.36;
   world.add(sun);
@@ -75,11 +89,13 @@ function build(canvas) {
     moving = false,
     lockedYaw = 0;
 
+  let lastCameraFrame = 0,
+    switchView;
   let lastMenuFrame = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
     if (
-      !["home", "drawer", "victory"].includes(view.mode) ||
+      !["home", "drawer", "workshop", "victory"].includes(view.mode) ||
       document.hidden ||
       reduced.matches
     )
@@ -91,7 +107,7 @@ function build(canvas) {
     paint();
   }
   function resume() {
-    if (["home", "drawer", "victory"].includes(view?.mode)) {
+    if (["home", "drawer", "workshop", "victory"].includes(view?.mode)) {
       lastMenuFrame = 0;
       paint();
     }
@@ -136,8 +152,8 @@ function build(canvas) {
       sun.color.set(venues[venue].light);
       ambient.color.set(venues[venue].sky);
       ambient.groundColor.set(venue === 5 ? 0x343595 : 0xffd2b0);
-      sun.intensity = [3.1, 2, 2.25, 2.7, 2.9, 1.85][venue];
-      ambient.intensity = venue === 1 ? 1.12 : 1.42;
+      sun.intensity = [2.35, 1.7, 2, 2.3, 2.4, 1.6][venue];
+      ambient.intensity = venue === 1 ? 1.2 : 1.68;
       slats.visible = [0, 3, 4].includes(venue);
     }
     const w = canvas.clientWidth,
@@ -153,6 +169,7 @@ function build(canvas) {
       cam.view?.enabled &&
       mode !== "home" &&
       mode !== "drawer" &&
+      mode !== "workshop" &&
       mode !== "victory"
     )
       cam.clearViewOffset();
@@ -173,11 +190,33 @@ function build(canvas) {
     cam.updateProjectionMatrix();
     const kit = mode === "starter";
     lineup.forEach((o) => (o.visible = kit));
-    const menu = mode === "home" || mode === "drawer" || mode === "victory";
+    const menu =
+      mode === "home" ||
+      mode === "drawer" ||
+      mode === "workshop" ||
+      mode === "victory";
     pens.forEach(
       (o, i) =>
         (o.visible = !kit && (mode === "victory" ? i === 0 : i < 2 || menu)),
     );
+    if (mode === "reward") {
+      if (previousMode !== "reward") rewardTime = 0;
+      pens.forEach((pen, i) => (pen.visible = i === 1));
+      const prize = pens[1];
+      prize.userData.build(opponent);
+      const index = collection.indexOf(opponent);
+      const start = Math.max(0, Math.min(index - 1, collection.length - 3));
+      const progress = rewardCamera(
+        cam,
+        prize,
+        index - start,
+        reduced.matches ? 1 : rewardTime,
+      );
+      tray(progress, opponent, collection, mods, 0, true, true);
+      previousMode = mode;
+      renderer.render(world, cam);
+      return;
+    }
     if (!menu) tray(0, selected, collection, mods, 0);
 
     if (kit) {
@@ -215,18 +254,37 @@ function build(canvas) {
     } else if (menu) {
       const now = performance.now();
       const dt =
-        lastMenuFrame && ["home", "drawer", "victory"].includes(previousMode)
+        lastMenuFrame &&
+        ["home", "drawer", "workshop", "victory"].includes(previousMode)
           ? (now - lastMenuFrame) / 1000
           : 0;
       lastMenuFrame = now;
-      const shot = follow(cam, w, h, dt, mode === "drawer", reduced.matches);
+      const shot = follow(
+        cam,
+        w,
+        h,
+        dt,
+        mode === "drawer" || mode === "workshop",
+        reduced.matches,
+        mode === "workshop",
+      );
       replay = mode === "victory" ? [[0, 0, -0.45]] : shot.positions;
       drawerProgress = shot.progress;
-      tray(drawerProgress, selected, collection, mods, rot);
+      if (drawerProgress > 0.68) pens.forEach((p) => (p.visible = false));
+      const lifting = tray(
+        drawerProgress,
+        selected,
+        collection,
+        mods,
+        rot,
+        reduced.matches,
+        false,
+        shot.work,
+      );
       if (
         !document.hidden &&
         !reduced.matches &&
-        (mode === "home" || drawerProgress < 1)
+        (mode === "home" || drawerProgress < 1 || lifting || shot.transitioning)
       )
         frame = requestAnimationFrame(animate);
     } else if (game) {
@@ -235,19 +293,28 @@ function build(canvas) {
         [u, v] = items[1 - focus];
       const gap = Math.hypot(u - x, v - z);
       const overhead = mode === "top";
-      if (previousMode !== "desk" && previousMode !== "top")
-        entry = performance.now();
-      if (overhead) entry = 0;
       const d = overhead
         ? mobile
           ? Math.max(1580, 870 / a)
           : Math.max(970, 1500 / a)
-        : Math.max(405 / a, 450, gap * 1.34 + 250);
-      if (overhead && !items.some((p) => p[5])) {
+        : Math.max(358 / a, 450, gap * 1.34 + 250);
+      if (mode !== previousMode) {
+        switchView =
+          ["desk", "top"].includes(previousMode) &&
+          !travelling &&
+          !reduced.matches
+            ? {
+                eye: cam.position.clone(),
+                target: target.clone(),
+                start: performance.now(),
+              }
+            : null;
+      }
+      if (overhead && !switchView && entry === 1 && !items.some((p) => p[5])) {
         cam.near = Math.max(1, d - 170);
         cam.updateProjectionMatrix();
       }
-      const tilt = overhead ? 0.0001 : 0.79;
+      const tilt = overhead ? 0.0001 : mobile ? 0.93 : 0.79;
       if (!travelling) lockedYaw = Math.atan2(x - u, z - v);
       moving = travelling;
       const yaw = overhead ? (mobile ? Math.PI / 2 : 0) : lockedYaw;
@@ -259,17 +326,24 @@ function build(canvas) {
         d * Math.cos(tilt),
         d * Math.sin(tilt) * Math.cos(yaw),
       ).add(aim);
-      if (mode !== previousMode || overhead) {
+      if (mode !== previousMode || overhead || entry < 1 || reduced.matches) {
+        lastCameraFrame = performance.now();
         target.copy(aim);
         cam.position.copy(desired);
       } else {
-        target.lerp(aim, 0.17);
+        const now = performance.now(),
+          dt = Math.min(0.05, (now - lastCameraFrame) / 1000);
+        lastCameraFrame = now;
+        const k = 1 - Math.exp(-10 * dt);
+        target.lerp(aim, k);
         // Orbit instead of cutting through the table as the pens pass each other.
         const delta = cam.position.clone().sub(target),
           angle = Math.atan2(delta.x, delta.z);
         const diff = Math.atan2(Math.sin(yaw - angle), Math.cos(yaw - angle));
-        const theta = angle + 0.14 * diff;
-        const range = T.MathUtils.lerp(delta.length(), d, 0.18);
+        const theta =
+          angle +
+          T.MathUtils.clamp(diff * (1 - Math.exp(-6 * dt)), -4 * dt, 4 * dt);
+        const range = T.MathUtils.lerp(delta.length(), d, k);
         cam.position
           .set(
             range * Math.sin(tilt) * Math.sin(theta),
@@ -283,19 +357,21 @@ function build(canvas) {
         )
           frame = requestAnimationFrame(() => paint());
       }
-      cam.lookAt(target);
-      if (entry && !reduced.matches) {
-        const progress = Math.min(1, (performance.now() - entry) / 960);
-        const t = progress * progress * (3 - 2 * progress);
-        cam.position.lerpVectors(new T.Vector3(160, 217, 677), desired, t);
-        cam.lookAt(aim.clone().lerp(new T.Vector3(0, 55, -455), 1 - t));
-        cam.fov = 39 + (mobile ? 26 : 13) * (1 - t);
-        cam.updateProjectionMatrix();
-        if (progress < 1) {
-          cancelAnimationFrame(frame);
-          frame = requestAnimationFrame(() => paint());
-        } else entry = 0;
+      if (switchView) {
+        const blend = T.MathUtils.smoothstep(
+          performance.now() - switchView.start,
+          0,
+          340,
+        );
+        cam.position.lerpVectors(switchView.eye, desired, blend);
+        target.lerpVectors(switchView.target, aim, blend);
+        if (blend === 1) switchView = null;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => paint());
       }
+      cam.lookAt(target);
+      if (entry < 1 && !reduced.matches)
+        duelCamera(cam, items, entry, desired, aim);
     } else {
       cam.position.set(0, mobile ? 235 : 164, mobile ? 415 : 327);
       cam.lookAt(0, 0, mobile ? 35 : 30);
@@ -347,7 +423,9 @@ function build(canvas) {
             ? new T.Vector3(Math.sign(x), 0, 0)
             : new T.Vector3(0, 0, Math.sign(z));
         const aim = new T.Vector3(x, 9 - drop, z);
-        const eye = aim.clone().addScaledVector(direction, mobile ? 490 : 270);
+        const eye = aim.clone().addScaledVector(direction, mobile ? 540 : 300);
+        eye.x += direction.z * 154;
+        eye.z -= direction.x * 154;
         eye.y += 147;
         cam.position.lerp(eye, fade);
         cam.lookAt(target.clone().lerp(aim, fade));
@@ -360,7 +438,20 @@ function build(canvas) {
   return {
     paint,
     project,
-    hold: () => cancelAnimationFrame(frame),
+    reward(t) {
+      rewardTime = t;
+      if (view.mode === "reward") paint();
+    },
+    introduce(t) {
+      const restore = entry < 1 && t === 1;
+      entry = t;
+      if (restore) previousMode = undefined;
+      if (last && (view.mode === "top" || view.mode === "desk")) paint();
+    },
+    hold: () => {
+      switchView = null;
+      cancelAnimationFrame(frame);
+    },
     resize: () => paint(),
     point(e) {
       const r = canvas.getBoundingClientRect();
@@ -381,9 +472,13 @@ function build(canvas) {
       environmentModel?.dispose();
       world.traverse((o) => {
         o.geometry?.dispose();
+        o.material?.map?.dispose();
+        o.material?.bumpMap?.dispose();
+        o.material?.aoMap?.dispose();
         o.material?.dispose();
       });
 
+      reflections.dispose();
       sun.shadow.dispose();
       renderer.dispose();
     },
@@ -407,6 +502,8 @@ export default function Room({
     api,
     () => ({
       paint: (...args) => room.current.paint(...args),
+      reward: (t) => room.current?.reward(t),
+      introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),
       project: (...args) => room.current.project(...args),
       point: (e) => room.current.point(e),

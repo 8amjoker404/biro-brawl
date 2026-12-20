@@ -1,17 +1,75 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { artwork, timber } from "./surfaces";
 import * as T from "three";
 import { penModel } from "./penModel";
 export function drawer(world, box) {
   const tray = new T.Group();
   world.add(tray);
-  const walnut = "#723519",
-    brass = "#e0ae64";
-  box(400, 10, 328, "#996239", 0, -110, 0, tray);
-  for (const side of [-1, 1])
-    box(10, 89, 322, walnut, 195 * side, -70, 0, tray);
-  box(400, 95, 14, walnut, 0, -70, 164, tray);
-  box(398, 9, 5, "#b16635", 0, -30, 172, tray);
-  box(112, 9, 9, brass, 0, -71, 194, tray);
-  for (const x of [-50, 50]) box(9, 9, 26, brass, x, -71, 182, tray);
+  const grain = artwork(1536, 384, (g) => {
+    g.fillStyle = "#81452c";
+    g.fillRect(0, 0, 1536, 384);
+    for (let i = 0; i < 1250; i++) {
+      g.strokeStyle = i % 2 ? "#240f0920" : "#ffc18a22";
+      const y = i * 0.31;
+      g.beginPath();
+      g.moveTo(0, y);
+      g.bezierCurveTo(
+        390,
+        y + 12 * Math.sin(y * 0.18),
+        812,
+        y - 8 * Math.sin(y * 0.18),
+        1536,
+        y,
+      );
+      g.stroke();
+    }
+  });
+  const walnut = timber(grain, 0.38),
+    brass = new T.MeshStandardMaterial({
+      color: "#d9ad68",
+      metalness: 0.76,
+      roughness: 0.28,
+    });
+  function bevel(w, h, d, mat, x, y, z, r = 2) {
+    const mesh = new T.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.set(x, y, z);
+    tray.add(mesh);
+    return mesh;
+  }
+  bevel(396, 12, 324, walnut, 0, -111, 0);
+  bevel(
+    370,
+    2,
+    306,
+    new T.MeshStandardMaterial({ color: "#976c45", roughness: 0.94 }),
+    0,
+    -104,
+    0,
+    0.65,
+  );
+  for (const side of [-1, 1]) bevel(13, 87, 322, walnut, 191 * side, -68, 0);
+  bevel(396, 90, 13, walnut, 0, -69, -157);
+  bevel(410, 96, 19, walnut, 0, -72, 164, 4);
+  bevel(389, 74, 5, walnut, 0, -72, 175, 2);
+  bevel(124, 9, 10, brass, 0, -71, 197, 4);
+  for (const x of [-54, 54]) {
+    bevel(22, 30, 4, brass, x, -71, 179);
+    bevel(10, 11, 20, brass, x, -71, 189, 3);
+    for (const y of [-81, -61]) {
+      bevel(4, 4, 2, brass, x, y, 182, 1);
+      bevel(
+        2.7,
+        0.65,
+        0.6,
+        new T.MeshStandardMaterial({ color: "#392408" }),
+        x,
+        y,
+        183,
+        0.2,
+      );
+    }
+  }
   for (let i = 0; i < 6; i++)
     box(
       128,
@@ -40,19 +98,48 @@ export function drawer(world, box) {
   );
   ball.rotation.set(0.44, 0.15, -0.41);
   const slots = Array.from({ length: 3 }, () => penModel(tray));
-  return (progress, id, ids, mods, rot) => {
+  let previous, since;
+  return (
+    progress,
+    id,
+    ids,
+    mods,
+    rot,
+    reduced,
+    reserved = false,
+    work = 0,
+  ) => {
+    const now = performance.now();
+    if (previous !== id || !progress) {
+      previous = id;
+      since = now;
+    }
+    const lift = reduced
+      ? 1
+      : T.MathUtils.smoothstep(now - since, 0, 490) *
+        T.MathUtils.smoothstep(progress, 0.55, 1);
     tray.position.z = 101 + progress * 323;
     const index = ids.indexOf(id);
     const start = Math.max(0, Math.min(index - 1, ids.length - 3));
     slots.forEach((slot, i) => {
       const n = ids[i + start];
-      slot.visible = n !== undefined && progress > 0;
+      slot.visible = n !== undefined && progress > 0 && !(reserved && n === id);
       if (!slot.visible) return;
       slot.userData.build(n, mods[n]);
       const active = n === id;
-      slot.position.set(0, active ? -69 : -96, -31 + i * 65);
-      slot.scale.setScalar(active ? 1.58 : 1.04);
-      slot.rotation.set(active ? rot : 0, active ? -0.045 : 0, 0);
+      slot.position.set(0, active ? -96 + 27 * lift : -96, -31 + i * 65);
+      if (active) {
+        slot.position.lerp(new T.Vector3(0, 10, 94 - tray.position.z), work);
+        slot.position.y += 122 * Math.sin(work * Math.PI);
+      }
+      slot.scale.setScalar(active ? 1 + 0.25 * lift * (1 - work) : 1);
+      slot.rotation.set(
+        active ? rot + (1 - lift) * 1.4 : 0,
+        active ? -0.045 - 0.26 * work : 0,
+        0,
+        "YXZ",
+      );
     });
+    return progress > 0 && lift < 1;
   };
 }

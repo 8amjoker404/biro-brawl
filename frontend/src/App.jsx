@@ -1,3 +1,4 @@
+import PenReward from "./components/PenReward";
 import Collection from "./pages/Collection";
 import { models } from "./data/pens";
 const allPens = models.map((p) => p.id);
@@ -22,7 +23,7 @@ import Look from "./pages/Look";
 import Starter from "./pages/Starter";
 import Ladder from "./pages/Ladder";
 import Home from "./pages/Home";
-import { beep } from "./lib/audio";
+import { penSound } from "./lib/audio";
 const initial = {
   name: "Guest",
   wins: 0,
@@ -62,17 +63,24 @@ export default function App() {
   }
   const [inspected, inspect] = useState(null),
     [rot, rotate] = useState(0);
+  const [modify, setModify] = useState(false);
   const drawer = page === "Shop" || page === "My pens";
   const ids = page === "Shop" ? allPens : d.owned;
   const model = ids.includes(inspected) ? inspected : d.pen;
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
 
+  const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
   const [attempt, restart] = useState(0);
   const story = () => go(d.started ? "Ladder" : "New story");
   const back = () => {
+    if (claiming) {
+      claim(false);
+      return;
+    }
     if (drawer) {
+      setModify(false);
       inspect(null);
       rotate(0);
       go("");
@@ -104,6 +112,7 @@ export default function App() {
       level: ladder ? d.level : i,
       opponent: mode === "Local" ? "Player 2" : ladder ? rivals[i] : peers[i],
       portrait: ladder ? 10 - i : [3, 8, 1][i],
+      hadPen: d.owned.includes(rankPens[i]),
       reward: ladder ? rankPens[i] : [4, 6, 5][i],
     });
     restart(attempt + 1);
@@ -129,6 +138,7 @@ export default function App() {
         rank: d.rank + Number(advance),
         owned: [...new Set([...d.owned, game.reward])],
       });
+    claim(won && game.mode === "Ladder");
     end(scores);
   }
   const lines = [
@@ -181,7 +191,7 @@ export default function App() {
     <main
       className={game ? "playing" : ""}
       onClick={(e) => {
-        if (d.sound && e.target.closest("button")) beep(420);
+        if (d.sound && e.target.closest("button")) penSound("button");
       }}
     >
       <Room
@@ -198,30 +208,43 @@ export default function App() {
         opponent={game?.reward ?? (d.pen === 4 ? 0 : 4)}
         mods={d.mods}
         collection={ids}
-        selected={model}
+        selected={claiming ? game.reward : model}
         rot={rot}
         mode={
-          result
-            ? "victory"
-            : drawer
-              ? "drawer"
-              : game
-                ? top
-                  ? "top"
-                  : "desk"
-                : page === "Intro"
-                  ? scene
-                  : page === "Starter"
-                    ? "starter"
-                    : page === "Venues"
-                      ? "venue"
-                      : "home"
+          claiming
+            ? "reward"
+            : result
+              ? "victory"
+              : drawer
+                ? modify
+                  ? "workshop"
+                  : "drawer"
+                : game
+                  ? top
+                    ? "top"
+                    : "desk"
+                  : page === "Intro"
+                    ? scene
+                    : page === "Starter"
+                      ? "starter"
+                      : page === "Venues"
+                        ? "venue"
+                        : "home"
         }
         color={colors[page === "Starter" ? starter : d.pen]}
       />
+      {claiming && (
+        <PenReward
+          api={api}
+          game={game}
+          sound={d.sound}
+          count={d.owned.length}
+          onDone={() => claim(false)}
+        />
+      )}
       {drawer && (
         <Collection
-          {...{ d, edit, go, ids, rotate, back }}
+          {...{ d, edit, go, ids, rotate, back, modify, setModify }}
           shop={page === "Shop"}
           id={model}
           select={inspect}
@@ -286,7 +309,7 @@ export default function App() {
             rank={game.mode === "Ladder" ? game.i : undefined}
             level={game.level}
             paused={paused || !!result}
-            sound={d.sound ? beep : null}
+            sound={d.sound ? penSound : null}
             guide={d.guide}
           />
           <div className="controls">
@@ -315,172 +338,186 @@ export default function App() {
         page !== "Starter" &&
         !["Edit profile", "Story look"].includes(page)) ||
         paused ||
-        result) && (
-        <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
-          <article role="dialog" aria-label={page || "Match"}>
-            {!result && (
-              <button className="back" aria-label="Back" onClick={back}>
-                <ArrowLeft />
-              </button>
-            )}
-            <h2>
-              {result
-                ? local
-                  ? (win ? d.name : "Player 2") + " wins"
-                  : win
-                    ? "Victory"
-                    : "Defeat"
-                : paused
-                  ? "Paused"
-                  : page}
-            </h2>
-            {page === "Profile" && (
-              <>
-                <button
-                  className="changeLook"
-                  onClick={() => go("Edit profile")}
-                >
-                  <img src={d.photo || face(d.avatar)} alt="" />
-                  {d.name} · Change name and look
+        result) &&
+        !claiming && (
+          <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
+            <article role="dialog" aria-label={page || "Match"}>
+              {!result && (
+                <button className="back" aria-label="Back" onClick={back}>
+                  <ArrowLeft />
                 </button>
-                <p>Class reputation · {d.rep}</p>
-                <p>Matches won · {d.wins}</p>
-                <p>Rivals beaten · {d.rank} / 10</p>
-                <p>Equipped · {pens[d.pen]}</p>
-                <button className="cta" onClick={() => go("My pens")}>
-                  My pens · {d.owned.length} / {models.length}
-                </button>
-              </>
-            )}
-            {page === "New story" && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  edit({ name: draft.trim() || "Guest" });
-                  cut(0);
-                  go("Intro");
-                }}
-              >
-                <button
-                  type="button"
-                  className="changeLook"
-                  onClick={() => go("Story look")}
-                >
-                  <img src={d.photo || face(d.avatar)} alt="" />
-                  Change your look
-                </button>
-                <label>
-                  Write your name on the desk
-                  <input
-                    placeholder="Your name"
-                    value={draft}
-                    maxLength={12}
-                    onChange={(e) => name(e.target.value)}
-                  />
-                </label>
-                <p>Difficulty</p>
-                {difficulty}
-                <button className="cta">Begin</button>
-              </form>
-            )}
-            {page === "Ladder" && (
-              <Ladder {...{ d, selected, pick, difficulty, play, go }} />
-            )}
-            {["Free period", "Vs CPU", "Local duel"].includes(page) && (
-              <button className="chooseVenue" onClick={browse}>
-                {venues[d.venue].name}
-                <small>{venues[d.venue].surface}</small>
-                <ChevronRight />
-              </button>
-            )}
-            {["Free period", "Vs CPU"].includes(page) && (
-              <>
-                <p>
-                  {page === "Free period"
-                    ? "Choose a rival. Win their pen and 50 rep."
-                    : "Choose your practice opponent."}
-                </p>
-                {peers.map((r, i) => (
-                  <button key={r} onClick={() => play(page, i)}>
-                    <img className="portrait" src={face([3, 8, 1][i])} />
-                    <span>
-                      {r}
-                      <small>{levels[i]}</small>
-                    </span>
-                    <span className="sample">
-                      <Pen color={colors[[4, 6, 5][i]]} />
-                    </span>
-                    <ChevronRight />
+              )}
+              <h2>
+                {result
+                  ? local
+                    ? (win ? d.name : "Player 2") + " wins"
+                    : win
+                      ? "Victory"
+                      : "Defeat"
+                  : paused
+                    ? "Paused"
+                    : page}
+              </h2>
+              {page === "Profile" && (
+                <>
+                  <button
+                    className="changeLook"
+                    onClick={() => go("Edit profile")}
+                  >
+                    <img src={d.photo || face(d.avatar)} alt="" />
+                    {d.name} · Change name and look
                   </button>
-                ))}
-              </>
-            )}
-            {page === "Local duel" && (
-              <>
-                <p>Take turns on one device. First to two rounds wins.</p>
-                <button className="cta" onClick={() => play("Local", 0)}>
-                  Start duel
+                  <p>Class reputation · {d.rep}</p>
+                  <p>Matches won · {d.wins}</p>
+                  <p>Rivals beaten · {d.rank} / 10</p>
+                  <p>Equipped · {pens[d.pen]}</p>
+                  <button className="cta" onClick={() => go("My pens")}>
+                    My pens · {d.owned.length} / {models.length}
+                  </button>
+                </>
+              )}
+              {page === "New story" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    edit({ name: draft.trim() || "Guest" });
+                    cut(0);
+                    go("Intro");
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="changeLook"
+                    onClick={() => go("Story look")}
+                  >
+                    <img src={d.photo || face(d.avatar)} alt="" />
+                    Change your look
+                  </button>
+                  <label>
+                    Write your name on the desk
+                    <input
+                      placeholder="Your name"
+                      value={draft}
+                      maxLength={12}
+                      onChange={(e) => name(e.target.value)}
+                    />
+                  </label>
+                  <p>Difficulty</p>
+                  {difficulty}
+                  <button className="cta">Begin</button>
+                </form>
+              )}
+              {page === "Ladder" && (
+                <Ladder {...{ d, selected, pick, difficulty, play, go }} />
+              )}
+              {["Free period", "Vs CPU", "Local duel"].includes(page) && (
+                <button className="chooseVenue" onClick={browse}>
+                  {venues[d.venue].name}
+                  <small>{venues[d.venue].surface}</small>
+                  <ChevronRight />
                 </button>
-              </>
-            )}
-            {page === "Settings" && (
-              <>
-                {settings}
-                <button onClick={() => go("How to play")}>How to play</button>
-              </>
-            )}
-            {page === "How to play" && (
-              <>
-                <p>
-                  Grab your pen and pull back. Release to flick. Start near the
-                  tip for spin, or pull back to your starting point to cancel.
-                </p>
-                <p>
-                  Knock the other pen’s center off the desk. If both fall,
-                  replay the round. First to two wins.
-                </p>
-                <p>Tap the camera to switch between desk and top views.</p>
-                <button className="cta" onClick={back}>
-                  Got it
-                </button>
-              </>
-            )}
-            {paused && (
-              <>
-                <button className="cta" onClick={back}>
-                  Resume
-                </button>
-                {settings}
-                <button onClick={exit}>Quit match</button>
-              </>
-            )}
-            {result && (
-              <>
-                <p>
-                  {d.name} {result.join(" – ")} {game.opponent}
-                </p>
-                {win && !local && (
-                  <>
-                    <Pen color={colors[game.reward]} />
-                    <p>
-                      {pens[game.reward]} · +50 coins{" "}
-                      {game.mode === "Free period" && "· +50 rep"}
-                    </p>
-                  </>
-                )}
-                <button className="cta" onClick={() => play(game.mode, game.i)}>
-                  Rematch
-                </button>
-                <button onClick={exit}>
-                  {["Free period", "Ladder"].includes(game.mode)
-                    ? "Back to rankings"
-                    : "Main menu"}
-                </button>
-              </>
-            )}
-          </article>
-        </aside>
-      )}
+              )}
+              {["Free period", "Vs CPU"].includes(page) && (
+                <>
+                  <p>
+                    {page === "Free period"
+                      ? "Choose a rival. Win their pen and 50 rep."
+                      : "Choose your practice opponent."}
+                  </p>
+                  {peers.map((r, i) => (
+                    <button key={r} onClick={() => play(page, i)}>
+                      <img className="portrait" src={face([3, 8, 1][i])} />
+                      <span>
+                        {r}
+                        <small>{levels[i]}</small>
+                      </span>
+                      <span className="sample">
+                        <Pen color={colors[[4, 6, 5][i]]} />
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </>
+              )}
+              {page === "Local duel" && (
+                <>
+                  <p>Take turns on one device. First to two rounds wins.</p>
+                  <button className="cta" onClick={() => play("Local", 0)}>
+                    Start duel
+                  </button>
+                </>
+              )}
+              {page === "Settings" && (
+                <>
+                  {settings}
+                  <button onClick={() => go("How to play")}>How to play</button>
+                </>
+              )}
+              {page === "How to play" && (
+                <>
+                  <p>
+                    Grab your pen and pull back. Release to flick. Start near
+                    the tip for spin, or pull back to your starting point to
+                    cancel.
+                  </p>
+                  <p>
+                    Knock the other pen’s center off the desk. If both fall,
+                    replay the round. First to two wins.
+                  </p>
+                  <p>Tap the camera to switch between desk and top views.</p>
+                  <button className="cta" onClick={back}>
+                    Got it
+                  </button>
+                </>
+              )}
+              {paused && (
+                <>
+                  <button className="cta" onClick={back}>
+                    Resume
+                  </button>
+                  {settings}
+                  <button onClick={exit}>Quit match</button>
+                </>
+              )}
+              {result && (
+                <>
+                  <p>
+                    {d.name} {result.join(" – ")} {game.opponent}
+                  </p>
+                  {win && !local && (
+                    <>
+                      <Pen color={colors[game.reward]} />
+                      {game.mode === "Ladder" && (
+                        <button
+                          disabled={d.pen === game.reward}
+                          onClick={() => edit({ pen: game.reward })}
+                        >
+                          {d.pen === game.reward ? "Equipped" : "Equip"}{" "}
+                          {pens[game.reward]}
+                        </button>
+                      )}
+                      <p>
+                        {pens[game.reward]} · +50 coins{" "}
+                        {game.mode === "Free period" && "· +50 rep"}
+                      </p>
+                    </>
+                  )}
+                  <button
+                    className="cta"
+                    onClick={() => play(game.mode, game.i)}
+                  >
+                    Rematch
+                  </button>
+                  <button onClick={exit}>
+                    {["Free period", "Ladder"].includes(game.mode)
+                      ? "Back to rankings"
+                      : "Main menu"}
+                  </button>
+                </>
+              )}
+            </article>
+          </aside>
+        )}
     </main>
   );
 }

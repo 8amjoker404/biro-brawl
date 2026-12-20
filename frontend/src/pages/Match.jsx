@@ -1,3 +1,5 @@
+import { fixedClock } from "../game/clock";
+import { introDuration } from "../scenes/duelCamera";
 import FlickHand from "../components/FlickHand";
 import { pens } from "../data/catalog";
 import { venues } from "../data/venues";
@@ -5,7 +7,7 @@ import { planShot } from "../game/rivals";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
-import { round, impulse, shoot, outside, fall } from "../game/physics";
+import { braking, round, impulse, shoot, outside, fall } from "../game/physics";
 const { Engine, Body } = Matter;
 export default function Match({
   name,
@@ -32,34 +34,74 @@ export default function Match({
   const [scores, score] = useState([0, 0]);
   const [turn, next] = useState(0);
   const [message, say] = useState("");
+  const [releaseCue, releaseHand] = useState(null);
   const [aim, draw] = useState(null);
 
   const pointer = useRef(null);
   const [rolling, move] = useState(false);
   const [preview, show] = useState(null);
-  const [ready, readyUp] = useState(false);
+  const [phase, setPhase] = useState("far");
+  const ready = phase === "play";
   useEffect(() => {
-    const id = setTimeout(() => readyUp(true), 1100);
-    return () => clearTimeout(id);
-  }, []);
+    if (ready || paused) return;
+    const scene = api.current;
+    let frame, start;
+    function tick(now) {
+      start ??= now;
+      const t = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 1
+        : Math.min(1, (now - start) / introDuration);
+      scene.introduce(t);
+      setPhase(
+        t === 1 ? "play" : t < 0.34 ? "far" : t < 0.78 ? "near" : "both",
+      );
+      if (t < 1) frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      scene.introduce(1);
+    };
+  }, [ready, paused, api]);
   function guideLine(p, offset, angle, power) {
     const x = p.position.x + offset * Math.cos(p.angle),
       y = p.position.y + offset * Math.sin(p.angle);
-    const a = api.current.project(x, y),
+    // Follow the impulse ray back to the barrel surface. This leaves its torque unchanged.
+    const normal = Math.abs(Math.sin(angle - p.angle));
+    const along = Math.cos(angle - p.angle);
+    const endRoom =
+      p.spec.length / 2 + Math.sign(along) * (offset + p.spec.balance);
+    const depth = Math.min(
+      (p.spec.width * 0.46) / Math.max(0.01, normal),
+      Math.max(0, endRoom) / Math.max(0.01, Math.abs(along)),
+    );
+    const a = api.current.project(
+        x - depth * Math.cos(angle),
+        y - depth * Math.sin(angle),
+      ),
       b = api.current.project(
         x + Math.cos(angle) * 110,
         y + Math.sin(angle) * 110,
       );
     const shot = impulse(p, angle, power, offset);
-    return {
-      trail: Array.from({ length: 10 }, (_, i) => {
-        const t = (i + 1) * 1.6;
-        const travel = (1 - Math.pow(1 - p.frictionAir, t)) / p.frictionAir;
-        return api.current.project(
-          p.position.x + shot.x * travel,
-          p.position.y + shot.y * travel,
+    const speed = Math.hypot(shot.x, shot.y);
+    let remaining = speed,
+      travel = 0;
+    const trail = [];
+    for (let i = 1; i <= 32 && remaining > 0.22; i++) {
+      const drag = p.frictionAir / 2;
+      remaining = Math.max(0, remaining - drag * braking) * (1 - drag);
+      travel += remaining / (2 * speed);
+      if (i % 3 === 0)
+        trail.push(
+          api.current.project(
+            p.position.x + shot.x * travel,
+            p.position.y + shot.y * travel,
+          ),
         );
-      }),
+    }
+    return {
+      trail,
       sx: a.x,
       sy: a.y,
       angle: Math.atan2(b.y - a.y, b.x - a.x),
@@ -91,24 +133,32 @@ export default function Match({
       pts[winner]++;
       score(pts);
       say((winner ? opponent : name) + " wins the round");
-      sound?.(760);
+      sound?.("win");
       if (pts[winner] === 2) finish(pts);
     }
   });
   useEffect(() => {
     const s = state;
-    function render() {
+    function poses() {
+      return s.pens.map((p) => [
+        p.position.x - 300 - p.spec.balance * Math.cos(p.angle),
+        p.position.y - 300 - p.spec.balance * Math.sin(p.angle),
+        p.angle,
+        p.drop || 0,
+        p.pitch || 0,
+        p.air || 0,
+        p.roll || 0,
+      ]);
+    }
+    let previous = poses();
+    function render(alpha = 1) {
       api.current.paint(
         undefined,
-        s.pens.map((p) => [
-          p.position.x - 300 - p.spec.balance * Math.cos(p.angle),
-          p.position.y - 300 - p.spec.balance * Math.sin(p.angle),
-          p.angle,
-          p.drop || 0,
-          p.pitch || 0,
-          p.air || 0,
-          p.roll || 0,
-        ]),
+        poses().map((pose, i) =>
+          pose.map((v, j) =>
+            j === 5 ? v : previous[i][j] + (v - previous[i][j]) * alpha,
+          ),
+        ),
         local ? s.turn : 0,
         s.moving,
       );
@@ -135,9 +185,30 @@ export default function Match({
       }, 1200);
       return () => clearTimeout(id);
     }
-    const impact = () => sound?.(155);
+    const impact = () =>
+      sound?.(
+        "clash",
+        Math.hypot(
+          s.pens[0].velocity.x - s.pens[1].velocity.x,
+          s.pens[0].velocity.y - s.pens[1].velocity.y,
+        ) / 7,
+      );
     Matter.Events.on(s.engine, "collisionStart", impact);
-    const timer = setInterval(() => {
+    let frame,
+      finished = false;
+    const advance = fixedClock(performance.now());
+    function tick(now) {
+      let changed = s.moving;
+      const alpha = advance(now, () => {
+        previous = poses();
+        simulate();
+        changed ||= s.moving;
+        return !finished;
+      });
+      if (changed) render(!s.moving || finished ? 1 : alpha);
+      if (!finished) frame = requestAnimationFrame(tick);
+    }
+    function simulate() {
       if (!s.moving) {
         if (!local && s.turn === 1) {
           s.wait = (s.wait || 0) + 1;
@@ -151,11 +222,12 @@ export default function Match({
             );
             show(hint);
             if (s.wait > 81) {
+              releaseHand(hint);
               shoot(s, hint.shot);
               s.plan = null;
               show(null);
               move(true);
-              sound?.(260);
+              sound?.("flick", 0.3 + 0.7 * hint.power);
             }
           }
         }
@@ -164,32 +236,26 @@ export default function Match({
       for (let j = 0; j < 2; j++) Engine.update(s.engine, 1000 / 120);
       const out = s.pens.map((p) => !!p.air || outside(p.position));
       s.pens.forEach((p, i) => {
-        if (!out[i]) {
-          // Only transverse motion rolls the barrel. Grippy wraps resist rolling.
-          const cross =
-            p.velocity.y * Math.cos(p.angle) - p.velocity.x * Math.sin(p.angle);
-          p.roll =
-            (p.roll || 0) +
-            (cross * (1 - p.spec.grip / 110) * 0.55) / p.spec.width;
-          return;
-        }
+        if (!out[i]) return;
         p.collisionFilter.mask = 0;
         fall(p);
-        if (p.air === 43 || p.air === 62) sound?.(p.air === 43 ? 117 : 86);
+        if (p.impact > 1.7) sound?.("floor", p.impact / 18);
       });
-      render();
+      s.still = s.pens.every(
+        (p) =>
+          p.speed < 0.045 && p.angularSpeed < 0.0006 && (!p.air || p.landed),
+      )
+        ? (s.still || 0) + 1
+        : 0;
       if (out.some(Boolean)) {
         s.fell ??= out;
         s.fell = s.fell.map((v, i) => v || out[i]);
-        if (
-          s.pens.every((p, i) => (s.fell[i] ? p.air >= 78 : p.speed < 0.22))
-        ) {
-          clearInterval(timer);
+        if (s.still >= 5) {
+          finished = true;
           done(s.fell);
         }
-      } else if (
-        s.pens.every((p) => p.speed < 0.22 && p.angularSpeed < 0.003)
-      ) {
+      } else if (s.still >= 5) {
+        s.still = 0;
         s.pens.forEach((p) => {
           Body.setVelocity(p, { x: 0, y: 0 });
           Body.setAngularVelocity(p, 0);
@@ -199,11 +265,11 @@ export default function Match({
         s.wait = 0;
         next(s.turn);
         move(false);
-        render();
       }
-    }, 1000 / 60);
+    }
+    frame = requestAnimationFrame(tick);
     return () => {
-      clearInterval(timer);
+      cancelAnimationFrame(frame);
       Matter.Events.off(s.engine, "collisionStart", impact);
     };
   }, [
@@ -246,14 +312,19 @@ export default function Match({
       ),
     );
     const anchor = guideLine(p, offset, turn ? Math.PI / 2 : -Math.PI / 2, 0);
+    const center = api.current.project(
+      p.position.x + offset * Math.cos(p.angle),
+      p.position.y + offset * Math.sin(p.angle),
+    );
     if (
-      Math.hypot(anchor.sx - e.clientX, anchor.sy - e.clientY) >
+      Math.hypot(center.x - e.clientX, center.y - e.clientY) >
       (e.pointerType === "touch" ? 23 : 14)
     )
       return;
     api.current.hold();
     e.currentTarget.setPointerCapture(e.pointerId);
     pointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId, offset };
+    sound?.("grip");
     draw(anchor);
   }
   function drag(e, release) {
@@ -282,21 +353,47 @@ export default function Match({
     const line = guideLine(
       state.pens[turn],
       grip.offset,
-      Math.atan2(b.y - a.y, b.x - a.x),
+      distance < 3
+        ? turn
+          ? Math.PI / 2
+          : -Math.PI / 2
+        : Math.atan2(b.y - a.y, b.x - a.x),
       power,
     );
     if (!release) return draw({ ...line, x: e.clientX, y: e.clientY });
     cancel();
     if (power < 0.1) return;
+    releaseHand(line);
     shoot(state, line.shot);
     move(true);
-    sound?.(260);
+    sound?.("flick", 0.3 + 0.7 * power);
   }
   const cue = aim || preview;
   const power = cue?.power || 0;
   const spin = Math.abs(cue?.shot.spin || 0);
   return (
-    <section className="match">
+    <section className={ready ? "match" : "match introducing"}>
+      {!ready && (
+        <div className="duelIntro">
+          <div key={phase} className="duelCaption">
+            <span>
+              {phase === "far"
+                ? opponent
+                : phase === "near"
+                  ? name
+                  : venues[venue].name}
+            </span>
+            <h2>
+              {phase === "far"
+                ? pens[enemyPen]
+                : phase === "near"
+                  ? pens[playerPen]
+                  : "Round 1"}
+            </h2>
+          </div>
+          <button onClick={() => setPhase("play")}>Skip intro ›</button>
+        </div>
+      )}
       <div className="score">
         <span className={!turn ? "hot" : ""}>
           <img src={photo} />
@@ -321,6 +418,14 @@ export default function Match({
         onPointerUp={(e) => drag(e, true)}
         onPointerCancel={cancel}
       >
+        {releaseCue && (
+          <div
+            className="followThrough"
+            onAnimationEnd={() => releaseHand(null)}
+          >
+            <FlickHand cue={releaseCue} guide={false} />
+          </div>
+        )}
         {cue && (
           <>
             <FlickHand cue={cue} guide={guide} />
@@ -366,7 +471,7 @@ export default function Match({
           (!ready
             ? venues[venue].name + " · " + venues[venue].surface
             : rolling
-              ? "In motion"
+              ? ""
               : aim
                 ? power < 0.1
                   ? "Release to cancel"

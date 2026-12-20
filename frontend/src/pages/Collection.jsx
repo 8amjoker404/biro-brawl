@@ -1,5 +1,6 @@
+import Radar from "../components/Radar";
 import { ArrowLeft, ChevronLeft, ChevronRight, Rotate3D } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { models, tune } from "../data/pens";
 import "./Collection.css";
 const finishes = [
@@ -21,8 +22,9 @@ export default function Collection({
   select,
   rotate,
   back,
+  modify,
+  setModify,
 }) {
-  const [modify, setModify] = useState(false);
   const pos = ids.indexOf(id),
     owned = d.owned.includes(id),
     mod = d.mods[id] || {},
@@ -118,27 +120,7 @@ export default function Collection({
             <ChevronRight />
           </button>
         </div>
-        <div className="specs">
-          {[
-            ["Mass", p.mass + " g"],
-            ["Length", p.length + " mm"],
-            [
-              "Balance",
-              Math.abs(p.balance) < 0.1
-                ? "Center"
-                : Math.abs(p.balance).toFixed(1) +
-                  (p.balance < 0 ? " front" : " rear"),
-            ],
-            ["Grip", p.grip + "/100"],
-            ["Inertia", Math.round(p.inertia / 100) + " g·cm²"],
-            ["Width", p.width + " mm"],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <small>{label}</small>
-              {value}
-            </div>
-          ))}
-        </div>
+        <Radar stock={tune(id)} current={p} />
         {modify && owned ? (
           <>
             <div className="paintsRow">

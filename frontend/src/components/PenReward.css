@@ -1,0 +1,65 @@
+.penReward {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #fff3db;
+  text-align: center;
+  padding: 5vh 4vw;
+  background: linear-gradient(
+    #100908b8,
+    transparent 24%,
+    transparent 57%,
+    #100908eb 92%
+  );
+  text-shadow: 0 2px 6px #160a02;
+}
+.penReward header {
+  position: absolute;
+  top: 5vh;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.penReward img {
+  width: 48px;
+  border-radius: 50%;
+  border: 2px solid #ff983e;
+}
+.penReward span {
+  font-weight: 800;
+  color: #ffad60;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.penReward h2 {
+  font: clamp(26px, 5vmin, 62px)/1.1 Anton;
+  margin: 0.6vh auto;
+  text-transform: uppercase;
+}
+.penReward small {
+  font-size: 16px;
+}
+.penReward .cta {
+  margin-top: 2vh;
+  width: min(260px, 80vw);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .penReward > div {
+    animation: penReveal 0.38s ease-out;
+  }
+}
+@media (max-height: 560px) {
+  .penReward {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .penReward .cta {
+    width: 170px;
+  }
+}

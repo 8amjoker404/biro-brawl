@@ -55,7 +55,8 @@ try {
   await click("Equip Midnight");
   await click("Play a free period");
   await p.getByText("Theo").click();
-  await p.waitForTimeout(1500);
+  await p.getByText(/Skip intro/).click();
+  await p.getByText(/Your flick/).waitFor();
 
   if ((await p.locator(".score img").first().getAttribute("src")) !== photo)
     throw Error("Match portrait mismatch");

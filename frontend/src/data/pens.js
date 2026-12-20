@@ -44,7 +44,7 @@ export const models = specs.map(
     color: "#" + hex,
     style,
     length,
-    width,
+    width: Math.round(width * 0.79 * 10) / 10,
     mass,
     balance,
     grip,
@@ -65,14 +65,17 @@ export const models = specs.map(
 export function tune(id, mod = {}) {
   const base = models[id];
   const mass = base.mass + (mod.weight ? 2 : 0);
+  const weightX = (mod.weight || 0) * (base.length / 2 - 12);
   const balance = mod.weight
-    ? (base.balance * base.mass + mod.weight * base.length * 0.8) / mass
+    ? (base.balance * base.mass + 2 * weightX) / mass
     : base.balance;
   const grip = base.grip + (mod.wrap ? 10 : 0);
+  // Parallel axis theorem, g mm², measured about the combined balance point.
   const inertia =
-    ((base.mass * (base.length ** 2 + base.width ** 2)) / 3) *
+    ((base.mass * (base.length ** 2 + base.width ** 2)) / 12) *
       base.distribution +
-    (mod.weight ? 2 * (base.length * 0.4) ** 2 : 0);
+    base.mass * (base.balance - balance) ** 2 +
+    (mod.weight ? 2 * ((weightX - balance) ** 2 + base.width ** 2 / 8 + 3) : 0);
   return {
     ...base,
     mass,
@@ -83,4 +86,33 @@ export function tune(id, mod = {}) {
     wrap: mod.wrap,
     weight: mod.weight,
   };
+}
+
+export function profile(p) {
+  const L = p.length / 2,
+    r = p.width / 2,
+    click = [1, 3, 6].includes(p.style);
+  const split =
+      -L + [0.77, 0.54, 0.66, 0.65, 0.81, 0.62, 0.56, 0.73][p.style] * L,
+    end = L - (click ? 10 : 5);
+  const sections = click
+    ? [
+        [-L, -L + 6, 0.24, 0.42],
+        [-L + 6, -L + 17, 0.42, 0.91],
+        [-L + 17, split, 0.94, 1],
+      ]
+    : [
+        [-L, -L + 3, 0.85, 1],
+        [-L + 3, split, 1, 1],
+      ];
+  sections.push(
+    [split, end, p.style === 7 ? 0.97 : 0.85, p.style === 7 ? 0.64 : 0.84],
+    [end, L, click ? 0.61 : 0.86, click ? 0.61 : 0.79],
+  );
+  if (p.wrap) sections.push([-L + 19, split - 3, 1.12, 1.12]);
+  if (p.weight) {
+    const x = p.weight * (L - 12);
+    sections.push([x - 3, x + 3, 1.1, 1.1]);
+  }
+  return { L, r, click, split, end, sections };
 }

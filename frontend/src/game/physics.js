@@ -1,35 +1,35 @@
-import { tune } from "../data/pens.js";
+import { profile, tune } from "../data/pens.js";
 import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
+export const braking = 2.2;
 export function round(first, index, level, kit = [], venue = 0, mod = {}) {
   const shift = [0, 32, -28][index] + level * 12;
   const engine = Engine.create();
   engine.gravity.y = 0;
   const pens = [420, 180].map((y, i) => {
     const spec = tune(kit[i] ?? 0, i ? {} : mod);
-    const p = Bodies.rectangle(
-      300 + (i ? shift : -shift),
-      y,
-      spec.length,
-      spec.width,
-      {
-        angle: i ? 0.12 + index * 0.12 : -0.33 + index * 0.24,
-        frictionAir: (0.024 + spec.grip * 0.0002) * venues[venue].drag,
-        restitution: 0.61,
-        friction: spec.grip * 0.0056,
-        chamfer: { radius: spec.width * 0.4 },
-      },
-    );
+    const { r, sections } = profile(spec);
+    const parts = sections.map(([a, b, u, v]) => {
+      const points = [
+        { x: a, y: -u * r },
+        { x: b, y: -v * r },
+        { x: b, y: v * r },
+        { x: a, y: u * r },
+      ];
+      const center = Matter.Vertices.centre(points);
+      return Bodies.fromVertices(center.x, 0, points);
+    });
+    const p = Body.create({
+      parts,
+      frictionAir: (0.024 + spec.grip * 0.0002) * venues[venue].drag,
+      restitution: 0.72 - spec.grip * 0.003,
+      friction: spec.grip * 0.004,
+    });
     p.spec = spec;
-    Body.setCentre(
-      p,
-      {
-        x: spec.balance * Math.cos(p.angle),
-        y: spec.balance * Math.sin(p.angle),
-      },
-      true,
-    );
+    Body.setCentre(p, { x: spec.balance, y: 0 });
+    Body.setPosition(p, { x: 300 + (i ? shift : -shift), y });
+    Body.setAngle(p, i ? 0.12 + index * 0.12 : -0.33 + index * 0.24);
     Body.setMass(p, spec.mass);
     Body.setInertia(p, spec.inertia);
     return p;
@@ -39,16 +39,23 @@ export function round(first, index, level, kit = [], venue = 0, mod = {}) {
   Matter.Events.on(engine, "beforeUpdate", ({ delta }) => {
     for (const p of pens) {
       if (p.air) continue;
+      const cross =
+        p.velocity.y * Math.cos(p.angle) - p.velocity.x * Math.sin(p.angle);
+      const rollable = [0, 1, 5, 6, 7].includes(p.spec.style) && !p.spec.wrap;
       const drag = (p.frictionAir * delta) / (1000 / 60);
+      const rolling = rollable ? cross * (1 - p.spec.grip / 100) : 0;
+      p.roll = (p.roll || 0) + (rolling * delta * 0.06) / p.spec.width;
+      const resistance =
+        braking * (1 - (0.12 * Math.abs(rolling)) / Math.max(0.01, p.speed));
       if (p.speed > 0) {
-        const k = Math.max(0, 1 - (drag * 0.48) / p.speed);
+        const k = Math.max(0, 1 - (drag * resistance) / p.speed);
         Body.setVelocity(p, { x: p.velocity.x * k, y: p.velocity.y * k });
       }
       if (p.angularSpeed > 0)
         Body.setAngularVelocity(
           p,
           Math.sign(p.angularVelocity) *
-            Math.max(0, p.angularSpeed - drag * 0.012),
+            Math.max(0, p.angularSpeed - drag * 0.026),
         );
     }
   });
@@ -62,7 +69,7 @@ export function impulse(p, angle, power, offset) {
   const slip =
     Math.pow(Math.cos(angle - p.angle), 4) * (1 - p.spec.grip / 110) * 0.44;
   const speed =
-    ((1 - slip) * (12.8 * Math.sqrt(13 / p.mass) * Math.pow(power, 1.23))) /
+    ((1 - slip) * (15.2 * Math.sqrt(13 / p.mass) * Math.pow(power, 1.45))) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,
@@ -83,35 +90,46 @@ export function outside({ x, y }) {
     Math.abs(x - 300) > desk.width / 2 || Math.abs(y - 300) > desk.depth / 2
   );
 }
+
 export function fall(p) {
   p.air = (p.air || 0) + 1;
-  const t = p.air;
-  if (t === 1) {
-    const side = Math.abs(p.position.x - 300) > desk.width / 2;
-    const sign = Math.sign((side ? p.position.x : p.position.y) - 300);
-    p.tip = -sign * (side ? Math.cos(p.angle) : Math.sin(p.angle));
+  p.impact = 0;
+  if (p.air === 1) {
+    const side = Math.abs(p.position.x - 300) > desk.width / 2,
+      axis = side ? "x" : "y";
+    const sign = Math.sign(p.position[axis] - 300);
+    const along = sign * (side ? Math.cos(p.angle) : Math.sin(p.angle));
+    p.pitchRate = -along * (0.045 + 0.002 * p.speed);
+    p.pitch = 0;
+    p.vertical = 0;
+    p.drop = 0;
     p.frictionAir = 0.002;
-    const axis = side ? "x" : "y";
     Body.setVelocity(p, {
       ...p.velocity,
-      [axis]: sign * Math.max(2.6, sign * p.velocity[axis]),
+      [axis]:
+        sign * Math.max(1.3 + Math.abs(along) * 2, sign * p.velocity[axis]),
     });
   }
-  // Accelerate from the edge, rebound twice, then settle on the floor.
-  const rise =
-    t < 43
-      ? 394 + p.spec.width / 2 - 0.216 * t * t
-      : t < 62
-        ? 0.46 * (t - 43) * (62 - t)
-        : t < 73
-          ? 0.35 * (t - 62) * (73 - t)
-          : 0;
-  p.drop = 394 + p.spec.width / 2 - Math.max(0, rise);
-  p.pitch =
-    rise > 0
-      ? p.tip * (t < 43 ? Math.sin((t / 43) * Math.PI) * 1.45 : -rise * 0.008)
-      : 0;
-  if (t === 43) p.frictionAir = 0.085;
-  if (t === 43 || t === 62)
-    Body.setVelocity(p, { x: p.velocity.x * 0.36, y: p.velocity.y * 0.36 });
+  if (p.landed) return;
+  if (p.bounced) {
+    p.pitch *= 0.78;
+  } else p.pitch += p.pitchRate;
+  p.vertical += 0.44;
+  p.drop += p.vertical;
+  const floor = 394 + p.spec.width / 2;
+  const reach = (Math.abs(Math.sin(p.pitch)) * p.spec.length) / 2;
+  if (p.drop + reach >= floor) {
+    p.drop = floor - reach;
+    p.impact = Math.abs(p.vertical);
+    p.vertical = -p.impact * (0.31 - p.spec.grip * 0.001);
+    p.bounced = true;
+    Body.setVelocity(p, { x: p.velocity.x * 0.33, y: p.velocity.y * 0.33 });
+    Body.setAngularVelocity(p, p.angularVelocity * 0.35);
+    p.frictionAir = 0.14;
+    if (p.impact < 1.7 && reach < 2) {
+      p.landed = true;
+      p.drop = floor;
+      p.pitch = 0;
+    }
+  }
 }

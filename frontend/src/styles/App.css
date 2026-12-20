@@ -599,7 +599,7 @@ nav .free img + img {
   fill: #fffc;
 }
 .flickHand {
-  width: clamp(136px, 23vmin, 250px);
+  width: clamp(154px, 34vmin, 340px);
   overflow: visible;
   transform-origin: 0 0;
   filter: drop-shadow(5px 9px 5px #120a08ac);
@@ -630,5 +630,114 @@ aside.paused article {
   aside.afterMatch {
     align-items: end;
     padding-bottom: 4vh;
+  }
+}
+.introducing :is(.score, strong),
+.introducing + .controls {
+  display: none;
+}
+.duelIntro {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    #09090977,
+    transparent 23%,
+    transparent 60%,
+    #0d0808dd
+  );
+  border-block: 5vh solid #0c0909;
+  color: #fff4de;
+}
+.duelIntro button {
+  position: absolute;
+  bottom: 4%;
+  right: 5%;
+  padding: 10px 15px;
+  background: #120e0ac4;
+  border: 1px solid #fff5;
+  border-radius: 20px;
+}
+.duelCaption {
+  position: absolute;
+  bottom: 8%;
+  left: 6%;
+  border-left: 4px solid var(--orange);
+  padding-left: 16px;
+  animation: penReveal 0.36s ease-out;
+}
+.duelCaption span {
+  font-size: clamp(15px, 2vw, 23px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffc28a;
+  font-weight: bold;
+}
+.duelCaption h2 {
+  margin: 4px 0 0;
+  font: clamp(32px, 6vmin, 72px)/1.2 Anton;
+  text-transform: uppercase;
+}
+@keyframes penReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (max-width: 620px) {
+  .duelCaption {
+    bottom: 17%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duelCaption {
+    animation: none;
+  }
+}
+
+.match strong:empty {
+  display: none;
+}
+.followThrough .flickHand {
+  animation: releasePen 0.16s ease-out forwards;
+}
+@keyframes releasePen {
+  to {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+  }
+}
+.grip {
+  width: 12px;
+  height: 12px;
+  border-width: 1px;
+  box-shadow: none;
+}
+.tether {
+  opacity: 0.6;
+}
+.meter {
+  background: linear-gradient(90deg, #170d0888, transparent);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desk > .flickHand {
+    animation: prepareFinger 0.13s ease-out;
+  }
+  .followThrough .indexFinger {
+    transform-origin: 52px -69px;
+    animation: snapFinger 0.14s ease-out forwards;
+  }
+  @keyframes prepareFinger {
+    from {
+      opacity: 0;
+      scale: 1.08;
+    }
+  }
+  @keyframes snapFinger {
+    to {
+      transform: rotate(26deg);
+    }
   }
 }

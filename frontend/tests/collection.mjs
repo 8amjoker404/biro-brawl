@@ -38,7 +38,9 @@ try {
   assert.ok(mod.wrap);
   await click("Vs friend");
   await click("Start duel");
-  await p.waitForTimeout(1700);
+  await p.locator(".duelCaption").waitFor();
+  await p.screenshot({ path: "/tmp/duelPreview.jpg" });
+  await p.locator(".match:not(.introducing) .desk").waitFor();
   await click("Desk view");
   await p.waitForTimeout(600);
   await p.screenshot({ path: "/tmp/topM.jpg" });

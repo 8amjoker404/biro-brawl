@@ -1,7 +1,7 @@
 // The fingertip stays at (0, 0) as the knuckles draw back.
 export default function FlickHand({ cue, guide }) {
   const { sx, sy, angle, power, trail, shot } = cue;
-  const bend = power * 14;
+  const bend = power * 24;
   return (
     <>
       {guide && power >= 0.1 && (
@@ -23,67 +23,85 @@ export default function FlickHand({ cue, guide }) {
         viewBox="0 0 220 220"
         style={{
           left: sx,
+          "--dx": Math.cos(angle) * 26 + "px",
+          "--dy": Math.sin(angle) * 26 + "px",
           top: sy,
           transform: `rotate(${angle + Math.PI / 2}rad)`,
         }}
       >
         <defs>
-          <linearGradient id="skinLight" x2=".75" y2="1">
-            <stop stopColor="#efffff" stopOpacity=".88" />
-            <stop offset=".22" stopColor="#87e6fb" stopOpacity=".48" />
-            <stop offset=".52" stopColor="#174466" stopOpacity=".46" />
-            <stop offset=".85" stopColor="#bcfaff" stopOpacity=".3" />
-            <stop offset="1" stopColor="#eaffff" stopOpacity=".7" />
+          <linearGradient id="skinLight" x2=".22" y2="1">
+            <stop stopColor="#f1ffff" />
+            <stop offset=".1" stopColor="#8dbacb" />
+            <stop offset=".32" stopColor="#344b61" />
+            <stop offset=".68" stopColor="#162838" />
+            <stop offset="1" stopColor="#a3dbe8" />
           </linearGradient>
-          <linearGradient id="wristFade" x2="0" y2="1">
-            <stop offset=".58" stopColor="white" />
+          <linearGradient id="thumb" x2="1" y2=".1">
+            <stop stopColor="#cefbff" />
+            <stop offset=".36" stopColor="#5e849b" stopOpacity=".72" />
+            <stop offset="1" stopColor="#456078" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="finger" x2="1" y2=".3">
+            <stop stopColor="#e0ffff" />
+            <stop offset=".19" stopColor="#6698aa" />
+            <stop offset=".62" stopColor="#213444" />
+            <stop offset="1" stopColor="#acdce5" />
+          </linearGradient>
+          <linearGradient
+            id="fade"
+            gradientUnits="userSpaceOnUse"
+            x1="50"
+            y1="10"
+            x2="238"
+            y2="116"
+          >
+            <stop stopColor="white" />
             <stop offset="1" stopColor="black" />
           </linearGradient>
           <mask
             id="wrist"
             maskUnits="userSpaceOnUse"
-            x="-50"
-            y="-50"
-            width="300"
-            height="270"
+            x="-40"
+            y="-140"
+            width="340"
+            height="340"
           >
-            <rect
-              x="-40"
-              y="-48"
-              width="260"
-              height="232"
-              fill="url(#wristFade)"
-            />
+            <rect x="-40" y="-140" width="340" height="340" fill="url(#fade)" />
           </mask>
         </defs>
         <g
           mask="url(#wrist)"
-          stroke="#cefbff"
-          strokeWidth="1.25"
-          fill="url(#skinLight)"
+          opacity=".67"
+          stroke="#e1ffff"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
         >
-          {[0, 1, 2].map((i) => (
-            <path
-              key={i}
-              transform={`translate(${22 + i * 24} ${32 + i * 9 + bend}) rotate(${15 + i * 5}) scale(${1 - i * 0.09})`}
-              d="M0 0 Q-9 15 -5 41 L1 58 C6 71 24 64 22 51 L19 35 30 6Z"
-            />
-          ))}
+          <g fill="url(#finger)" transform={`translate(0 ${-bend * 0.55})`}>
+            <path d="M113 31 Q96 66 108 98 C110 113 92 116 89 102 Q74 65 92 23Z" />
+            <path d="M95 14 Q69 47 69 83 C67 104 47 100 46 86 Q43 36 70 4Z" />
+            <path d="M70 2 Q40 32 32 65 C27 87 6 83 8 63 Q13 18 46 -15Z" />
+          </g>
           <path
-            d={`M87 190 Q88 157 61 128 Q36 108 34 80 L22 56 Q14 39 31 29 L${64 + bend} ${-17 + bend} Q83 -30 101 -13 L138 21 Q153 37 157 72 L194 190`}
+            className="indexFinger"
+            fill="url(#skinLight)"
+            d={`M0 0 Q-13 -4 -7 -20 L${22 - bend} -65 Q${32 - bend} -83 53 -82 L99 -77 Q127 -76 161 -45 Q195 -14 272 40 L202 161 Q176 120 133 105 Q95 92 72 51 L29 1 Q17 -19 35 -32 Q47 -39 65 -27 L91 -19 Q74 -38 43 -43 L14 -7 Q9 1 0 0Z`}
           />
           <path
-            d={`M0 1 C-13 7 -7 23 2 34 L27 ${58 + bend} Q40 ${70 + bend} 56 ${57 + bend} L87 22 Q99 8 87 -5 Q74 -16 62 -4 L39 ${30 + bend} 17 6 Q10 -3 0 1Z`}
-          />
-          <path d="M72 92 Q64 66 42 45 L19 24 C5 12 15 -4 29 0 L58 15 Q79 22 96 54" />
-          <path
-            d="M16 8 Q20 1 28 4 L39 10 Q37 20 30 22 L21 16Z"
-            fill="#e9ffff55"
+            fill="url(#thumb)"
+            stroke="none"
+            d="M101 -10 Q73 -13 59 -26 C31 -47 12 -19 32 3 Q52 18 85 27 Q76 8 101 -10"
           />
           <path
-            d="M-4 14 Q-2 24 7 32 M96 -12 L128 19 Q142 33 146 60"
+            d="M29 -13 Q29 -30 44 -28 L56 -21 Q55 -10 42 -4Z"
+            fill="#e1ffff40"
+            stroke="#efffff99"
+          />
+          <path
+            d="M-5 -11 Q-8 -17 0 -28 M34 -30 Q44 -37 62 -26 Q78 -15 96 -16 M95 -74 Q122 -75 150 -51"
             stroke="white"
-            strokeWidth="2.5"
+            strokeWidth="3"
+            strokeLinecap="round"
             fill="none"
           />
         </g>

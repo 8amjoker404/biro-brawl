@@ -71,3 +71,27 @@ test("glancing flicks lose speed and opposite edges tip opposite ends", () => {
     assert.ok(body.velocity.x * (x - 300) > 0);
   }
 });
+
+test("half power settles within 0.65 seconds on classroom wood", () => {
+  const s = round(0, 0, 0),
+    p = s.pens[0];
+  shoot(s, impulse(p, -Math.PI / 2, 0.5, 0));
+  for (let i = 0; i < 78; i++) Matter.Engine.update(s.engine, 1000 / 120);
+  assert.ok(p.speed < 0.22);
+  assert.ok(420 - p.position.y > 65 && 420 - p.position.y < 90);
+});
+
+import { fixedClock } from "../src/game/clock.js";
+test("same contact and spin at 30, 60, 90 and 144 Hz", () => {
+  function replay(rate) {
+    const s = round(0, 0, 0, [0, 4]);
+    shoot(s, impulse(s.pens[0], -Math.PI / 2, 1, 17));
+    const advance = fixedClock(0);
+    for (let frame = 1; frame <= rate; frame++)
+      advance((frame * 1000) / rate, () => {
+        for (let j = 0; j < 2; j++) Matter.Engine.update(s.engine, 1000 / 120);
+      });
+    return s.pens.map((p) => [p.position.x, p.position.y, p.angle, p.roll]);
+  }
+  for (const hz of [30, 90, 144]) assert.deepEqual(replay(hz), replay(60));
+});

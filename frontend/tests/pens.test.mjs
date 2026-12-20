@@ -29,12 +29,32 @@ test("all four edges and two floor bounces", () => {
     assert.ok(outside({ x, y }));
   assert.ok(!outside({ x: 765, y: 40 }));
   const p = round(0, 0, 0).pens[0],
-    heights = [];
-  for (let n = 0; n < 78; n++) {
+    impacts = [];
+  for (let n = 0; n < 120; n++) {
     fall(p);
-    heights.push(p.drop);
+    if (p.impact) impacts.push(p.impact);
   }
-  assert.ok(heights[42] > heights[50] && heights[61] > heights[65]);
+  assert.ok(impacts.length >= 2 && impacts[0] > impacts[1]);
+  assert.ok(p.landed);
   assert.equal(p.pitch, 0);
-  assert.equal(p.drop, 401);
+  assert.equal(p.drop, 394 + p.spec.width / 2);
+});
+
+test("compound contact surfaces follow every model and shifted balance point", () => {
+  for (const { id } of models)
+    for (const weight of [-1, 0, 1]) {
+      const p = round(0, 0, 0, [id, 0], 0, { weight, wrap: true }).pens[0];
+      const longitudinal = p.parts
+        .slice(1)
+        .flatMap((part) =>
+          part.vertices.map(
+            (v) =>
+              (v.x - p.position.x) * Math.cos(p.angle) +
+              (v.y - p.position.y) * Math.sin(p.angle) +
+              p.spec.balance,
+          ),
+        );
+      assert.ok(Math.abs(Math.min(...longitudinal) + p.spec.length / 2) < 1e-6);
+      assert.ok(Math.abs(Math.max(...longitudinal) - p.spec.length / 2) < 1e-6);
+    }
 });
