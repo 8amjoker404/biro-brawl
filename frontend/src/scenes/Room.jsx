@@ -10,13 +10,21 @@ import { colors } from "../data/catalog";
 import { useEffect, useRef, useImperativeHandle } from "react";
 import * as T from "three";
 
-function build(canvas) {
+function build(canvas, onReady) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(39, 1, 1, 5000);
+  let ready = false;
+  function draw() {
+    renderer.render(world, cam);
+    if (!ready) {
+      ready = true;
+      onReady?.();
+    }
+  }
   const studio = new RoomEnvironment();
   const generator = new T.PMREMGenerator(renderer);
   const reflections = generator.fromScene(studio, 0.045, 0.1, 100, {
@@ -214,7 +222,7 @@ function build(canvas) {
       );
       tray(progress, opponent, collection, mods, 0, true, true);
       previousMode = mode;
-      renderer.render(world, cam);
+      draw();
       return;
     }
     if (!menu) tray(0, selected, collection, mods, 0);
@@ -237,7 +245,7 @@ function build(canvas) {
         pen.rotation.y = Math.PI / 2 + (i - 1) * (a < 0.85 ? 0.19 : 0.48);
       });
       previousMode = mode;
-      renderer.render(world, cam);
+      draw();
       return;
     }
     const game = mode === "desk" || mode === "top";
@@ -433,7 +441,7 @@ function build(canvas) {
       }
     }
     previousMode = mode;
-    renderer.render(world, cam);
+    draw();
   }
   return {
     paint,
@@ -495,9 +503,12 @@ export default function Room({
   selected,
   rot,
   venue = 0,
+  onReady,
 }) {
   const canvas = useRef(),
-    room = useRef();
+    room = useRef(),
+    onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   useImperativeHandle(
     api,
     () => ({
@@ -511,7 +522,7 @@ export default function Room({
     [],
   );
   useEffect(() => {
-    const scene = build(canvas.current);
+    const scene = build(canvas.current, () => onReadyRef.current?.());
     room.current = scene;
     const observer = new ResizeObserver(scene.resize);
     observer.observe(canvas.current);

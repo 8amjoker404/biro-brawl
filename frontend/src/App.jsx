@@ -40,6 +40,8 @@ const initial = {
   guide: true,
 };
 export default function App() {
+  const [sceneReady, setSceneReady] = useState(false);
+  const [showLoader, setShowLoader] = useState(true);
   const [d, save] = useState(() => ({
     ...initial,
     ...JSON.parse(localStorage.getItem("biro1")),
@@ -69,6 +71,12 @@ export default function App() {
   const model = ids.includes(inspected) ? inspected : d.pen;
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
+
+  useEffect(() => {
+    if (!sceneReady) return;
+    const timer = setTimeout(() => setShowLoader(false), 450);
+    return () => clearTimeout(timer);
+  }, [sceneReady]);
 
   const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
@@ -232,7 +240,29 @@ export default function App() {
                         : "home"
         }
         color={colors[page === "Starter" ? starter : d.pen]}
+        onReady={() => setSceneReady(true)}
       />
+      {showLoader && (
+        <div
+          className={`game-loader${sceneReady ? " is-leaving" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="loader-content">
+            <div className="loader-mark" aria-hidden="true">
+              <span />
+              <span />
+            </div>
+            <p className="loader-title">Biro Brawl</p>
+            <p className="loader-status">
+              {sceneReady ? "Ready to play" : "Preparing the classroom"}
+            </p>
+            <div className="loader-track" aria-hidden="true">
+              <span />
+            </div>
+          </div>
+        </div>
+      )}
       {claiming && (
         <PenReward
           api={api}
