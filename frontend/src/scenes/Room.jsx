@@ -1,43 +1,12 @@
+import { penModel } from "./penModel";
+import { drawer } from "./drawer";
+import { environment } from "./environment";
+import { venues } from "../data/venues";
 import { menuCamera } from "./menuCamera";
 import { colors } from "../data/catalog";
 import { useEffect, useRef, useImperativeHandle } from "react";
 import * as T from "three";
 
-function texture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 1536;
-  const g = c.getContext("2d");
-  g.fillStyle = "#a45631";
-  g.fillRect(0, 0, 1536, 1536);
-  for (let i = 0; i < 15500; i++) {
-    const x = Math.random() * 1750 - 350,
-      y = Math.random() * 1536;
-    g.fillStyle = Math.random() < 0.54 ? "#48190718" : "#ffbd7319";
-    g.fillRect(x, y, Math.random() * 690, Math.random() * 3);
-  }
-  for (let i = 0; i < 6; i++) {
-    g.fillStyle = "#34120a99";
-    g.fillRect(0, i * 256, 1536, 3);
-    g.fillStyle = "#ffd59f66";
-    g.fillRect(0, i * 256 + 3, 1536, 2);
-  }
-  for (let i = 0; i < 430; i++) {
-    g.save();
-    g.translate(Math.random() * 1536, Math.random() * 1536);
-    g.rotate(Math.random() * Math.PI);
-    g.fillStyle = "#ffe7c340";
-    g.fillRect(0, 0, Math.random() * 136, 1.4);
-    g.restore();
-  }
-  g.fillStyle = "#411d1499";
-  g.font = "italic bold 41px serif";
-  g.fillText("A + R", 1180, 1170);
-  g.fillText("Ⅲ Ⅲ Ⅱ", 100, 190);
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 function build(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
@@ -45,9 +14,10 @@ function build(canvas) {
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(39, 1, 1, 5000);
-  world.background = new T.Color("#ebcb9e");
-  world.fog = new T.FogExp2("#efcc94", 0.000096);
-  const wood = new T.MeshStandardMaterial({ map: texture(), roughness: 0.54 });
+  let location,
+    environmentModel,
+    follow,
+    entry = 0;
   function mesh(parent, geo, c, x, y, z) {
     const o = new T.Mesh(
       geo,
@@ -61,37 +31,20 @@ function build(canvas) {
   const box = (w, h, d, c, x, y, z, parent = world) =>
     mesh(parent, new T.BoxGeometry(w, h, d), c, x, y, z);
   const iron = "#203737";
-  function table(x, z) {
-    box(600, 24, 600, wood, x, -12, z);
-    for (const a of [-265, 265])
-      for (const b of [-265, 265]) box(20, 370, 20, iron, x + a, -209, z + b);
-    for (const a of [-186, 186]) box(16, 430, 18, iron, x + a, -120, z - 383);
-    box(425, 115, 20, wood, x, 53, z - 383);
-    box(410, 18, 228, wood, x, -130, z - 400);
-  }
-  table(0, 0);
-  for (let j = 0; j < 3; j++)
-    for (let i = -1; i <= 1; i++) if (i || j) table(i * 850, -j * 940);
-  box(3300, 10, 3900, "#948778", 0, -400, -880);
-  box(3300, 1000, 30, "#b3b18f", 0, 100, -2500);
-  box(1630, 640, 30, wood, 0, 165, -2475);
-  box(1590, 600, 35, "#164239", 0, 165, -2470);
-  for (let i = 0; i < 6; i++) box(22, 1390, 24, iron, 1290, 200, 500 - i * 590);
-  for (let i = 0; i < 3; i++) box(24, 18, 3600, iron, 1290, 200 * i, -900);
-  box(40, 530, 3600, "#477063", 1290, -265, -900);
-  world.add(new T.HemisphereLight(0xfff4e5, 0xffd2b0, 1.42));
+  const ambient = new T.HemisphereLight(0xfff4e5, 0xffd2b0, 1.42);
+  world.add(ambient);
   const sun = new T.DirectionalLight(0xffebca, 3.1);
-  sun.position.set(650, 580, -245);
+  sun.position.set(1950, 1740, -735);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     left: -570,
     right: 570,
     top: 540,
     bottom: -540,
-    far: 2000,
+    far: 5800,
   });
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.00018;
+  sun.shadow.bias = -0.000055;
   sun.shadow.normalBias = 0.36;
   world.add(sun);
   // Window shadows should never obstruct a rotating camera.
@@ -104,72 +57,14 @@ function build(canvas) {
     o.material.colorWrite = false;
     o.material.depthWrite = false;
   });
-  function biro(color, trim) {
-    const group = new T.Group();
-    world.add(group);
-    const body = new T.MeshStandardMaterial({ color, roughness: 0.22 });
-    const metal = new T.MeshStandardMaterial({
-      color: trim,
-      roughness: 0.26,
-      metalness: 0.38,
-    });
-    function part(x, len, r, c, r2 = r) {
-      const m = mesh(group, new T.CylinderGeometry(r, r2, len, 32), c, x, 0, 0);
-      m.rotation.z = -Math.PI / 2;
-    }
-    // Capped ballpoint with a visible ink refill and a snap-on pocket clip.
-    part(-47, 62, 7.2, body);
-    part(-77, 4, 7.15, body, 6.3);
-    part(-17, 3, 7.45, body);
-    part(-20, 1, 7.4, metal);
-    box(48, 2.1, 4, body, -47, 9, 0, group);
-    box(5, 4, 4, body, -69, 7, 0, group);
-    box(4, 2, 4, body, -25, 7, 0, group);
-    box(37, 0.55, 1, metal, -49, 10.1, 0, group);
-    part(29, 90, 2.5, body);
-    const clear = new T.MeshPhongMaterial({
-      color: "#e7f4ff",
-      transparent: true,
-      opacity: 0.35,
-      shininess: 90,
-      specular: 0xffffff,
-    });
-    part(28, 89, 5.7, clear);
-    part(74, 9, 5.75, body);
-    part(69, 1.5, 5.85, metal);
-    part(-11, 8, 5.75, body);
-    box(75, 0.32, 1.1, "#dce6ee", 30, 5.55, 0, group);
-    for (const x of [48, 51, 54]) part(x, 1.6, 5.8, body);
-    const shadow = mesh(
-      group,
-      new T.PlaneGeometry(158, 13),
-      new T.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0.16,
-        color: 0x210c04,
-      }),
-      -2,
-      -7.8,
-      1,
-    );
-    shadow.castShadow = false;
-    shadow.rotation.x = -Math.PI / 2;
-    group.userData.finish = (paint) => {
-      body.color.set(paint);
-      clear.color.set(
-        paint === colors[5] || paint === colors[6] ? paint : "#e7f4ff",
-      );
-      clear.opacity =
-        paint === colors[5] ? 1 : paint === colors[6] ? 0.86 : 0.35;
-      clear.transparent = clear.opacity < 1;
-    };
-    group.userData.finish(color);
-    return group;
-  }
-  const pens = [biro("#17191f", "#ffc56a"), biro("#aa171b", "#efebdd")];
-  const lineup = colors
-    .slice(4)
-    .map((c, i) => biro(c, ["#191724", "#6f7fab", "#e8f6ff"][i]));
+  const pens = Array.from({ length: 4 }, () => penModel(world));
+  const lineup = [4, 5, 6].map((i) => {
+    const pen = penModel(world);
+    pen.userData.build(i);
+    return pen;
+  });
+  const tray = drawer(world, box);
+  let drawerProgress = 0;
   const ray = new T.Raycaster(),
     plane = new T.Plane(new T.Vector3(0, 1, 0), -8);
   let last,
@@ -179,11 +74,16 @@ function build(canvas) {
     previousMode,
     moving = false,
     lockedYaw = 0;
-  const follow = menuCamera();
+
   let lastMenuFrame = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
-    if (view.mode !== "home" || document.hidden || reduced.matches) return;
+    if (
+      !["home", "drawer", "victory"].includes(view.mode) ||
+      document.hidden ||
+      reduced.matches
+    )
+      return;
     if (now - lastMenuFrame < 1000 / 30) {
       frame = requestAnimationFrame(animate);
       return;
@@ -191,7 +91,7 @@ function build(canvas) {
     paint();
   }
   function resume() {
-    if (view?.mode === "home") {
+    if (["home", "drawer", "victory"].includes(view?.mode)) {
       lastMenuFrame = 0;
       paint();
     }
@@ -210,14 +110,36 @@ function build(canvas) {
   function paint(
     config = view,
     items = last,
-    player = focus,
+    active = focus,
     travelling = moving,
   ) {
-    focus = player;
+    focus = active;
     cancelAnimationFrame(frame);
     view = config;
     last = items;
-    const { mode, color, enemy } = config;
+    const {
+      mode,
+      color,
+      venue,
+      player,
+      opponent,
+      mods,
+      collection,
+      selected,
+      rot,
+    } = config;
+    if (location !== venue) {
+      location = venue;
+      environmentModel?.dispose();
+      environmentModel = environment(world, venue);
+      follow = menuCamera(venue);
+      sun.color.set(venues[venue].light);
+      ambient.color.set(venues[venue].sky);
+      ambient.groundColor.set(venue === 5 ? 0x343595 : 0xffd2b0);
+      sun.intensity = [3.1, 2, 2.25, 2.7, 2.9, 1.85][venue];
+      ambient.intensity = venue === 1 ? 1.12 : 1.42;
+      slats.visible = [0, 3, 4].includes(venue);
+    }
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       a = w / h;
@@ -227,12 +149,37 @@ function build(canvas) {
       canvas.height !== Math.floor(h * renderer.getPixelRatio())
     )
       renderer.setSize(w, h, false);
-    if (cam.view?.enabled && mode !== "home") cam.clearViewOffset();
+    if (
+      cam.view?.enabled &&
+      mode !== "home" &&
+      mode !== "drawer" &&
+      mode !== "victory"
+    )
+      cam.clearViewOffset();
+    const preview = mode === "venue";
+    if (preview !== (previousMode === "venue")) {
+      const range = preview ? 2020 : 570;
+      Object.assign(sun.shadow.camera, {
+        left: -range,
+        right: range,
+        top: range,
+        bottom: -range,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    cam.fov = preview ? (a < 0.94 ? 68 : 51) : 39;
+    cam.near = 1;
     cam.aspect = a;
     cam.updateProjectionMatrix();
     const kit = mode === "starter";
     lineup.forEach((o) => (o.visible = kit));
-    pens.forEach((o) => (o.visible = !kit));
+    const menu = mode === "home" || mode === "drawer" || mode === "victory";
+    pens.forEach(
+      (o, i) =>
+        (o.visible = !kit && (mode === "victory" ? i === 0 : i < 2 || menu)),
+    );
+    if (!menu) tray(0, selected, collection, mods, 0);
+
     if (kit) {
       const distance = 520 / Math.max(1, a);
       cam.position.set(0, distance * 0.82, distance * 0.57);
@@ -256,17 +203,31 @@ function build(canvas) {
     }
     const game = mode === "desk" || mode === "top";
     const mobile = a < 0.95;
-    const menu = mode === "home";
+
     let replay;
-    if (menu) {
+    if (preview) {
+      cam.position.set(
+        a < 0.94 ? 65 : 172,
+        venue === 3 ? 384 : 306,
+        a < 0.94 ? 782 : 638,
+      );
+      cam.lookAt(0, venue === 3 ? 88 : 20, -430);
+    } else if (menu) {
       const now = performance.now();
       const dt =
-        lastMenuFrame && previousMode === mode
+        lastMenuFrame && ["home", "drawer", "victory"].includes(previousMode)
           ? (now - lastMenuFrame) / 1000
           : 0;
       lastMenuFrame = now;
-      replay = follow(cam, w, h, dt);
-      if (!document.hidden && !reduced.matches)
+      const shot = follow(cam, w, h, dt, mode === "drawer", reduced.matches);
+      replay = mode === "victory" ? [[0, 0, -0.45]] : shot.positions;
+      drawerProgress = shot.progress;
+      tray(drawerProgress, selected, collection, mods, rot);
+      if (
+        !document.hidden &&
+        !reduced.matches &&
+        (mode === "home" || drawerProgress < 1)
+      )
         frame = requestAnimationFrame(animate);
     } else if (game) {
       if (!items) return;
@@ -274,13 +235,22 @@ function build(canvas) {
         [u, v] = items[1 - focus];
       const gap = Math.hypot(u - x, v - z);
       const overhead = mode === "top";
+      if (previousMode !== "desk" && previousMode !== "top")
+        entry = performance.now();
+      if (overhead) entry = 0;
       const d = overhead
-        ? Math.max(1040, 955 / a)
+        ? mobile
+          ? Math.max(1580, 870 / a)
+          : Math.max(970, 1500 / a)
         : Math.max(405 / a, 450, gap * 1.34 + 250);
+      if (overhead && !items.some((p) => p[5])) {
+        cam.near = Math.max(1, d - 170);
+        cam.updateProjectionMatrix();
+      }
       const tilt = overhead ? 0.0001 : 0.79;
       if (!travelling) lockedYaw = Math.atan2(x - u, z - v);
       moving = travelling;
-      const yaw = overhead ? 0 : lockedYaw;
+      const yaw = overhead ? (mobile ? Math.PI / 2 : 0) : lockedYaw;
       const aim = overhead
         ? new T.Vector3()
         : new T.Vector3((x + u) * 0.5, 8, (z + v) * 0.5);
@@ -314,6 +284,18 @@ function build(canvas) {
           frame = requestAnimationFrame(() => paint());
       }
       cam.lookAt(target);
+      if (entry && !reduced.matches) {
+        const progress = Math.min(1, (performance.now() - entry) / 960);
+        const t = progress * progress * (3 - 2 * progress);
+        cam.position.lerpVectors(new T.Vector3(160, 217, 677), desired, t);
+        cam.lookAt(aim.clone().lerp(new T.Vector3(0, 55, -455), 1 - t));
+        cam.fov = 39 + (mobile ? 26 : 13) * (1 - t);
+        cam.updateProjectionMatrix();
+        if (progress < 1) {
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => paint());
+        } else entry = 0;
+      }
     } else {
       cam.position.set(0, mobile ? 235 : 164, mobile ? 415 : 327);
       cam.lookAt(0, 0, mobile ? 35 : 30);
@@ -322,42 +304,56 @@ function build(canvas) {
         cam.lookAt(35, 0, 15 - mode * 30);
       }
     }
-    const poses = menu
-      ? replay
-      : game
-        ? items
-        : mobile
-          ? [
-              [0, -39, 0.39],
-              [0, -138, -0.29],
-            ]
-          : [
-              [110, 81, -0.6],
-              [97, -53, 0.36],
-            ];
+    const poses = preview
+      ? [
+          [0, -150, 0.18],
+          [0, 32, -0.21],
+        ]
+      : menu
+        ? replay
+        : game
+          ? items
+          : mobile
+            ? [
+                [0, -39, 0.39],
+                [0, -138, -0.29],
+              ]
+            : [
+                [110, 81, -0.6],
+                [97, -53, 0.36],
+              ];
     if (!poses) return;
     pens.forEach((p, i) => {
-      const [x, z, r, drop = 0] = poses[i];
-      p.position.set(x, 8 - drop, z);
-      p.rotation.set(0, -r, Math.min(1.45, drop * 0.012));
-      p.scale.setScalar(game || menu ? 1 : mobile ? 1.04 : 1.28);
-      if (!game && !menu) p.position.y = p.scale.x * 8;
-      p.userData.finish(
-        menu
-          ? i
-            ? color === colors[4]
-              ? colors[0]
-              : colors[4]
-            : color
-          : game
-            ? i
-              ? enemy
-              : color
-            : i
-              ? "#b52721"
-              : "#161a20",
+      if (!p.visible) return;
+      const [x, z, r, drop = 0, pitch = 0] = poses[i];
+      const id = [player, opponent, 6, 3][i];
+      p.userData.build(id, i === 0 ? mods[id] : undefined);
+      p.scale.setScalar(mode === "victory" ? 1.45 : 1);
+      p.position.set(
+        x,
+        p.userData.radius * (mode === "victory" ? 1.45 : 1) - drop,
+        z,
       );
+      p.rotation.set(poses[i][6] || 0, -r, pitch, "YZX");
     });
+    if (game && !reduced.matches) {
+      const falling = items.find((item) => item[5] > 0);
+      if (falling) {
+        const [x, z, , drop, , age] = falling;
+        const t = Math.min(1, age / 30),
+          fade = t * t * (3 - 2 * t);
+        const direction =
+          Math.abs(x) > 480
+            ? new T.Vector3(Math.sign(x), 0, 0)
+            : new T.Vector3(0, 0, Math.sign(z));
+        const aim = new T.Vector3(x, 9 - drop, z);
+        const eye = aim.clone().addScaledVector(direction, mobile ? 490 : 270);
+        eye.y += 147;
+        cam.position.lerp(eye, fade);
+        cam.lookAt(target.clone().lerp(aim, fade));
+        cancelAnimationFrame(frame);
+      }
+    }
     previousMode = mode;
     renderer.render(world, cam);
   }
@@ -382,17 +378,29 @@ function build(canvas) {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resume);
       reduced.removeEventListener("change", resume);
+      environmentModel?.dispose();
       world.traverse((o) => {
         o.geometry?.dispose();
         o.material?.dispose();
       });
-      wood.map.dispose();
+
       sun.shadow.dispose();
       renderer.dispose();
     },
   };
 }
-export default function Room({ api, mode, color, enemy }) {
+export default function Room({
+  api,
+  mode,
+  color,
+  player,
+  opponent,
+  mods,
+  collection,
+  selected,
+  rot,
+  venue = 0,
+}) {
   const canvas = useRef(),
     room = useRef();
   useImperativeHandle(
@@ -417,8 +425,30 @@ export default function Room({ api, mode, color, enemy }) {
     };
   }, [api]);
   useEffect(
-    () => room.current.paint({ mode, color, enemy }),
-    [api, mode, color, enemy],
+    () =>
+      room.current.paint({
+        mode,
+        color,
+        player,
+        opponent,
+        mods,
+        collection,
+        selected,
+        rot,
+        venue,
+      }),
+    [
+      api,
+      mode,
+      color,
+      player,
+      opponent,
+      mods,
+      collection,
+      selected,
+      rot,
+      venue,
+    ],
   );
   return <canvas className="room" ref={canvas} />;
 }

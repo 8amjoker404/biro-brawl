@@ -29,19 +29,45 @@ test("Midnight resists spin while Ice Blue travels farther", () => {
   assert.ok(results[1].spin < results[0].spin);
   assert.ok(results[2].travel > results[0].travel);
 });
-import { exhibition } from "../src/game/exhibition.js";
+
 import { planShot } from "../src/game/rivals.js";
-test("menu exhibition cycles through fresh matches independently", () => {
-  const a = exhibition(),
-    b = exhibition();
-  const origin = b(0);
-  for (let i = 0; i < 240; i++) a(0.1);
-  assert.ok(a(0).series > 0);
-  assert.deepEqual(b(0), origin);
-});
 test("ranked opponents have distinct contact points and strength", () => {
   const shot = (rank) =>
     planShot({ x: 0, y: 120 }, { x: 0, y: 0 }, 2, rank, () => 0.5);
   assert.ok(shot(2)[0] > shot(1)[0]);
   assert.ok(shot(4)[2] < shot(5)[2]);
+});
+import { venues } from "../src/data/venues.js";
+test("identical 50% shots travel less with each increase in resistance", () => {
+  const measurements = venues
+    .map(({ name, drag }, id) => {
+      const s = round(0, 0, 0, [], id);
+      const p = s.pens[0];
+      shoot(s, impulse(p, -Math.PI / 2, 0.5, 0));
+      for (let i = 0; i < 800 && p.speed > 0.22; i++)
+        Matter.Engine.update(s.engine, 1000 / 120);
+      return { name, drag, distance: 420 - p.position.y };
+    })
+    .sort((a, b) => a.drag - b.drag);
+  console.table(measurements);
+  for (let i = 1; i < measurements.length; i++)
+    assert.ok(measurements[i].distance < measurements[i - 1].distance);
+});
+
+import { fall } from "../src/game/physics.js";
+test("glancing flicks lose speed and opposite edges tip opposite ends", () => {
+  const [p, q] = round(0, 0, 0).pens;
+  assert.ok(
+    Math.hypot(...Object.values(impulse(p, p.angle, 1, 0))) <
+      Math.abs(impulse(p, p.angle + Math.PI / 2, 1, 0).y),
+  );
+  for (const [body, x] of [
+    [p, 781],
+    [q, -181],
+  ]) {
+    Matter.Body.setPosition(body, { x, y: 300 });
+    fall(body);
+    assert.ok(body.pitch * (x - 300) < 0);
+    assert.ok(body.velocity.x * (x - 300) > 0);
+  }
 });

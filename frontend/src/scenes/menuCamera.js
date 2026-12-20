@@ -1,45 +1,50 @@
 import * as T from "three";
-import { exhibition } from "../game/exhibition";
 export function menuCamera() {
-  const simulate = exhibition();
-  const center = new T.Vector3(),
-    desired = new T.Vector3();
-  let previous = -1,
-    clock = 0;
-  return (cam, w, h, dt) => {
-    const { poses, series, time } = simulate(dt);
-    clock += dt;
-    const [[x, z], [u, v]] = poses;
+  let clock = 0,
+    progress = 0;
+  const positions = [
+    [34, 56, -0.38],
+    [-48, -56, 0.31],
+    [172, -82, 1.15],
+    [-211, 37, 0.72],
+  ];
+  return (cam, w, h, dt, open, reduced) => {
     const portrait = w / h < 0.95;
-    const yaw =
-      [-0.44, 0.69, -0.9, 0.25][series % 4] + Math.sin(clock * 0.37) * 0.29;
-    const elevation =
-      0.59 + 0.16 * Math.sin(clock * 0.52) + 0.18 * Math.min(1, time / 3);
-    const range = Math.max(
-      portrait ? (355 * h) / w : 370,
-      Math.hypot(x - u, z - v) * 1.24 + 169,
+    if (!reduced && !open) clock += dt * 0.127;
+    const goal = open ? 1 : 0;
+    progress = reduced
+      ? goal
+      : Math.min(
+          1,
+          Math.max(0, progress + ((open ? 1 : -1) * Math.min(0.08, dt)) / 1.16),
+        );
+    const t = progress * progress * (3 - 2 * progress);
+    const theta = clock - 0.65;
+    const range = portrait
+      ? Math.max(545, (281 * h) / w)
+      : 392 + 49 * Math.sin(clock * 1.45);
+    const eye = new T.Vector3(
+      Math.sin(theta) * range,
+      range * (0.49 + 0.11 * Math.sin(clock * 1.7)),
+      Math.cos(theta) * range,
     );
-    const ease = series === previous ? 1 - Math.exp(-dt * 4) : 1;
-    center.lerp(desired.set((x + u) / 2, 8, (z + v) / 2), ease);
-    desired
-      .set(
-        Math.sin(yaw) * Math.cos(elevation),
-        Math.sin(elevation),
-        Math.cos(yaw) * Math.cos(elevation),
-      )
-      .multiplyScalar(range)
-      .add(center);
-    cam.position.lerp(desired, ease);
-    cam.lookAt(center);
+    const focus = new T.Vector3(0, 6, 0);
+    const zoom = portrait
+      ? Math.max(805, (526 * h) / w)
+      : Math.max(700, (950 * h) / w);
+    eye.lerp(new T.Vector3(0, zoom - 103, 565), t);
+    eye.y += Math.sin(Math.PI * t) * 112;
+    focus.lerp(new T.Vector3(0, -84, 405), t);
+    cam.position.copy(eye);
+    cam.lookAt(focus);
     cam.setViewOffset(
       w,
       h,
-      portrait ? 0 : -w * 0.205,
-      portrait ? h * 0.24 : 0,
+      portrait ? 0 : -w * (0.2 - 0.03 * t),
+      portrait ? h * (0.237 + 0.012 * t) : 0,
       w,
       h,
     );
-    previous = series;
-    return poses;
+    return { positions, progress: t };
   };
 }

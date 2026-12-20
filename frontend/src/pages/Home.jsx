@@ -1,5 +1,7 @@
+import { venues } from "../data/venues";
 import {
   ArrowUpRight,
+  MapPin,
   Settings,
   Trophy,
   Coins,
@@ -10,7 +12,7 @@ import {
 } from "lucide-react";
 import { Pen } from "../components/Pen";
 import { face } from "../data/catalog";
-export default function Home({ d, go, story }) {
+export default function Home({ d, go, story, browse }) {
   return (
     <>
       <header>
@@ -79,6 +81,14 @@ export default function Home({ d, go, story }) {
           </button>
         </nav>
       </section>
+      <button
+        className="venueLink"
+        aria-label="Battle environments"
+        onClick={browse}
+      >
+        <MapPin size={18} />
+        {venues[d.venue].name}
+      </button>
       <button className="help" onClick={() => go("How to play")}>
         <HelpCircle size={18} />
         How to play

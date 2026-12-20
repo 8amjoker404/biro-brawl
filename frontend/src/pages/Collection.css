@@ -1,0 +1,140 @@
+.collection {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 4vh 4vw;
+  background: linear-gradient(90deg, #100d0de0, transparent 60%);
+}
+.caseHeading,
+.switchPen,
+.weights,
+.paintsRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.caseHeading {
+  font: 28px Anton;
+  text-transform: uppercase;
+}
+.caseHeading button:last-child {
+  margin-left: auto;
+  min-width: 94px;
+}
+.penPanel {
+  display: grid;
+  gap: 12px;
+  width: min(36vw, 415px);
+  margin: 7vh 0 10px;
+  padding: 18px;
+  background: #131010db;
+  border: 1px solid #fff2;
+  border-radius: 16px;
+}
+.switchPen {
+  text-align: center;
+}
+.switchPen small,
+.penPanel > small {
+  justify-content: center;
+  color: #ffaf76;
+}
+.switchPen select {
+  max-width: 100%;
+  background: none;
+  border: none;
+  color: #fff4df;
+  font: 25px Anton;
+  cursor: pointer;
+  text-align: center;
+}
+.switchPen option {
+  background: #211b19;
+  color: white;
+}
+.switchPen div {
+  min-width: 0;
+}
+.specs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.specs div {
+  background: #ffffff0d;
+  border-radius: 7px;
+  padding: 10px 6px;
+  font-size: 16px;
+}
+.specs small {
+  margin: 0 0 4px;
+  color: #c5b8b0;
+  font-size: 14px;
+}
+.inspect {
+  position: absolute;
+  inset: 21% 4% 12% 43%;
+  display: grid;
+  align-items: end;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.inspect small {
+  background: #16131ad6;
+  padding: 8px 16px;
+  border-radius: 30px;
+}
+.paintsRow button {
+  padding: 0;
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.penPanel [aria-pressed="true"] {
+  outline: 2px solid var(--orange);
+}
+.weights button {
+  flex: 1;
+  font-size: 16px;
+  padding: 9px 0;
+}
+@media (max-width: 800px) {
+  .collection {
+    background: linear-gradient(#110c0b80, transparent 36%, #110b0dcc 55%);
+    padding: 12px 4vw;
+  }
+  .caseHeading {
+    font-size: 21px;
+  }
+  .caseHeading small {
+    font-size: 13px;
+  }
+  .caseHeading button {
+    padding: 8px;
+  }
+  .inspect {
+    inset: 10% 0 54%;
+  }
+  .penPanel {
+    width: min(100%, 430px);
+    margin: calc(46dvh - 47px) auto 12px;
+    gap: 9px;
+    padding: 11px;
+  }
+  .penPanel button {
+    font-size: 18px;
+    padding-block: 8px;
+  }
+  .paintsRow button {
+    padding: 0;
+  }
+  .specs div {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .switchPen select {
+    font-size: 21px;
+  }
+}

@@ -1,3 +1,8 @@
+import Collection from "./pages/Collection";
+import { models } from "./data/pens";
+const allPens = models.map((p) => p.id);
+import { venues, homeCourts } from "./data/venues";
+import Venues from "./pages/Venues";
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, Volume2, ChevronRight, Camera, Pause } from "lucide-react";
 import Match from "./pages/Match";
@@ -25,6 +30,8 @@ const initial = {
   owned: [0],
   pen: 0,
   sound: true,
+  venue: 0,
+  mods: {},
   avatar: 0,
   rank: 0,
   rep: 0,
@@ -46,6 +53,18 @@ export default function App() {
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [scene, cut] = useState(0);
   const [starter, selectStarter] = useState(4);
+  const [venue, preview] = useState(d.venue),
+    [origin, returnTo] = useState("");
+  function browse() {
+    returnTo(page);
+    preview(d.venue);
+    go("Venues");
+  }
+  const [inspected, inspect] = useState(null),
+    [rot, rotate] = useState(0);
+  const drawer = page === "Shop" || page === "My pens";
+  const ids = page === "Shop" ? allPens : d.owned;
+  const model = ids.includes(inspected) ? inspected : d.pen;
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
 
@@ -53,9 +72,17 @@ export default function App() {
   const [attempt, restart] = useState(0);
   const story = () => go(d.started ? "Ladder" : "New story");
   const back = () => {
+    if (drawer) {
+      inspect(null);
+      rotate(0);
+      go("");
+      return;
+    }
     if (game && !result) pause(!paused);
     else if (result) exit();
+    else if (page === "Venues") go(origin);
     else if (page === "Free period" && d.started) go("Ladder");
+    else if (page === "Edit profile") go("Profile");
     else if (page === "Story look") go("New story");
     else if (page === "Starter") go("New story");
     else if (page === "Intro") go("Starter");
@@ -71,6 +98,7 @@ export default function App() {
   function play(mode, i) {
     const ladder = mode === "Ladder";
     setGame({
+      venue: ladder ? homeCourts[i] : d.venue,
       mode,
       i,
       level: ladder ? d.level : i,
@@ -157,23 +185,59 @@ export default function App() {
       }}
     >
       <Room
+        venue={
+          game?.venue ??
+          (page === "Venues"
+            ? venue
+            : page === "Ladder"
+              ? homeCourts[selected]
+              : d.venue)
+        }
         api={api}
+        player={result && !win ? game.reward : d.pen}
+        opponent={game?.reward ?? (d.pen === 4 ? 0 : 4)}
+        mods={d.mods}
+        collection={ids}
+        selected={model}
+        rot={rot}
         mode={
-          game
-            ? top
-              ? "top"
-              : "desk"
-            : page === "Intro"
-              ? scene
-              : page === "Starter"
-                ? "starter"
-                : "home"
+          result
+            ? "victory"
+            : drawer
+              ? "drawer"
+              : game
+                ? top
+                  ? "top"
+                  : "desk"
+                : page === "Intro"
+                  ? scene
+                  : page === "Starter"
+                    ? "starter"
+                    : page === "Venues"
+                      ? "venue"
+                      : "home"
         }
         color={colors[page === "Starter" ? starter : d.pen]}
-        enemy={colors[game?.reward === d.pen ? 2 : game?.reward]}
       />
-      {!game && !page && <Home {...{ d, go, story }} />}
-      {["Profile", "Story look"].includes(page) && (
+      {drawer && (
+        <Collection
+          {...{ d, edit, go, ids, rotate, back }}
+          shop={page === "Shop"}
+          id={model}
+          select={inspect}
+        />
+      )}
+      {!game && !page && <Home {...{ d, go, story, browse }} />}
+      {page === "Venues" && (
+        <Venues
+          {...{ venue, preview, back }}
+          confirm={() => {
+            edit({ venue });
+            back();
+          }}
+        />
+      )}
+      {["Edit profile", "Story look"].includes(page) && (
         <Look
           data={d}
           initialName={page === "Story look" ? draft : d.name}
@@ -206,7 +270,7 @@ export default function App() {
           }}
         />
       )}
-      {game && (
+      {game && !result && (
         <>
           <Match
             key={attempt}
@@ -215,6 +279,8 @@ export default function App() {
             rival={game.portrait}
             name={d.name}
             opponent={game.opponent}
+            venue={game.venue}
+            mod={d.mods[d.pen]}
             playerPen={d.pen}
             enemyPen={game.reward}
             rank={game.mode === "Ladder" ? game.i : undefined}
@@ -243,12 +309,14 @@ export default function App() {
         </>
       )}
       {((page &&
+        !drawer &&
         page !== "Intro" &&
+        page !== "Venues" &&
         page !== "Starter" &&
-        !["Profile", "Story look"].includes(page)) ||
+        !["Edit profile", "Story look"].includes(page)) ||
         paused ||
         result) && (
-        <aside>
+        <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
           <article role="dialog" aria-label={page || "Match"}>
             {!result && (
               <button className="back" aria-label="Back" onClick={back}>
@@ -266,6 +334,24 @@ export default function App() {
                   ? "Paused"
                   : page}
             </h2>
+            {page === "Profile" && (
+              <>
+                <button
+                  className="changeLook"
+                  onClick={() => go("Edit profile")}
+                >
+                  <img src={d.photo || face(d.avatar)} alt="" />
+                  {d.name} · Change name and look
+                </button>
+                <p>Class reputation · {d.rep}</p>
+                <p>Matches won · {d.wins}</p>
+                <p>Rivals beaten · {d.rank} / 10</p>
+                <p>Equipped · {pens[d.pen]}</p>
+                <button className="cta" onClick={() => go("My pens")}>
+                  My pens · {d.owned.length} / {models.length}
+                </button>
+              </>
+            )}
             {page === "New story" && (
               <form
                 onSubmit={(e) => {
@@ -299,6 +385,13 @@ export default function App() {
             )}
             {page === "Ladder" && (
               <Ladder {...{ d, selected, pick, difficulty, play, go }} />
+            )}
+            {["Free period", "Vs CPU", "Local duel"].includes(page) && (
+              <button className="chooseVenue" onClick={browse}>
+                {venues[d.venue].name}
+                <small>{venues[d.venue].surface}</small>
+                <ChevronRight />
+              </button>
             )}
             {["Free period", "Vs CPU"].includes(page) && (
               <>
@@ -349,51 +442,6 @@ export default function App() {
                 <p>Tap the camera to switch between desk and top views.</p>
                 <button className="cta" onClick={back}>
                   Got it
-                </button>
-              </>
-            )}
-            {["My pens", "Shop"].includes(page) && (
-              <>
-                <p>{d.cash} coins · Win 50 per solo match</p>
-                {pens.map((p, i) => {
-                  const owned = d.owned.includes(i),
-                    price = i * 50;
-                  return (
-                    (owned || page === "Shop") && (
-                      <button
-                        key={p}
-                        disabled={d.pen === i || (!owned && d.cash < price)}
-                        onClick={() =>
-                          edit(
-                            owned
-                              ? { pen: i }
-                              : {
-                                  pen: i,
-                                  cash: d.cash - price,
-                                  owned: [...d.owned, i],
-                                },
-                          )
-                        }
-                      >
-                        <span className="sample">
-                          <Pen color={colors[i]} />
-                        </span>
-                        {p}
-                        <small>
-                          {owned
-                            ? i === d.pen
-                              ? "Equipped"
-                              : "Equip"
-                            : "Buy · " + price}
-                        </small>
-                      </button>
-                    )
-                  );
-                })}
-                <button
-                  onClick={() => go(page === "Shop" ? "My pens" : "Shop")}
-                >
-                  {page === "Shop" ? "My pens" : "Shop"}
                 </button>
               </>
             )}

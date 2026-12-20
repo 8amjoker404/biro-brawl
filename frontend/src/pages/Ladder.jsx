@@ -1,3 +1,4 @@
+import { venues, homeCourts } from "../data/venues";
 import { Check, Lock, Rotate3D } from "lucide-react";
 import { pens, rivals, face, rankPens, colors } from "../data/catalog";
 import Character from "../components/Character";
@@ -83,6 +84,10 @@ export default function Ladder({ d, selected, pick, difficulty, play, go }) {
             </span>
           </div>
         </div>
+      </div>
+      <div className="court">
+        Home venue · {venues[homeCourts[selected]].name} ·{" "}
+        {venues[homeCourts[selected]].surface}
       </div>
       {difficulty}
       {d.rank === 10 && <p>Class champion! All ten ranks cleared.</p>}

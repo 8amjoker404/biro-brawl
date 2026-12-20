@@ -586,11 +586,49 @@ nav .free img + img {
 .arrow:after {
   border-color: #ff932b;
 }
+.shotTrail,
 .flickHand {
   position: fixed;
-  width: 104px;
-  margin: -7px 0 0 -14px;
-  transform-origin: 14px 7px;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px #19203055);
+  filter: drop-shadow(0 3px 3px #24130888);
+}
+.shotTrail {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #fffc;
+}
+.flickHand {
+  width: clamp(136px, 23vmin, 250px);
+  overflow: visible;
+  transform-origin: 0 0;
+  filter: drop-shadow(5px 9px 5px #120a08ac);
+}
+.tether {
+  border-top: 1.5px solid #fffd;
+}
+.score small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+aside.afterMatch,
+aside.paused {
+  backdrop-filter: none;
+  background: linear-gradient(90deg, #100b0cbd, transparent);
+}
+aside.afterMatch {
+  justify-items: start;
+  padding-left: 5vw;
+}
+aside.paused {
+  background: #0805078c;
+}
+aside.paused article {
+  background: #151112b0;
+}
+@media (max-width: 740px) {
+  aside.afterMatch {
+    align-items: end;
+    padding-bottom: 4vh;
+  }
 }

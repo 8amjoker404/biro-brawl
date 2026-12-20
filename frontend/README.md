@@ -19,6 +19,22 @@ Free period and CPU practice are also available directly. Vs friend shares one d
 
 Drag the 3D character preview or focus it and use the arrow keys. Redline has balanced handling, Midnight resists spin and Ice Blue glides farther. Wins unlock the rival’s pen. Reactions and progress are local.
 
-Run `node --test tests/physics.test.mjs` for mechanics tests. With Chrome installed and Vite running, run `node tests/smoke.mjs` for the browser flow or `node scripts/portraits.mjs` to regenerate portraits from the character models. Set GAME_URL if the server differs from http://localhost:5173.
+Run `node --test tests/*.test.mjs` for mechanics tests. With Chrome installed and Vite running, run `node tests/smoke.mjs` for the browser flow or `node scripts/portraits.mjs` to regenerate portraits from the character models. Set GAME_URL if the server differs from http://localhost:5173.
 
-The menu runs an isolated exhibition match in src/game/exhibition.js. Its camera is in src/scenes/menuCamera.js. Reduced motion disables background playback. Ladder tactics in src/game/rivals.js drive both the preview and CPU shots. Run `node tests/motion.mjs` to exercise these screens in Chrome.
+The menu camera circles stationary pens. Opening the collection moves it to the sliding drawer. Camera logic lives in src/scenes/menuCamera.js. Reduced motion disables background playback. Ladder tactics in src/game/rivals.js drive both the preview and CPU shots. Run `node tests/motion.mjs` to exercise these screens in Chrome.
+
+## Battle environments
+
+Open the location button on the home screen or change the venue before a CPU, free-period or local duel. Story ladder rivals have assigned home courts. The venue stays fixed through a match and rematches.
+
+Venue names, surfaces, relative drag and rival assignments are in src/data/venues.js. Resistance is a tuned simulation multiplier on Matter.js damping, not a lab measurement. Classroom oak is 1.00×. Libraries and cafeterias reward controlled shots, while the examination hall and arena shorten slides. The 3D architecture and generated surface maps live in src/scenes/environment.js and src/scenes/surfaces.js.
+
+Run `node tests/venues.mjs` with Chrome and the dev server running to check venue selection, persistence and a local shot.
+
+## Pen collection
+
+Open My pens for owned models or Shop for all 32. Navigate with arrows or use the model selector. Drag the drawer view to rotate the selected pen. Customize saves the finish, grip tape and optional 2 g end weight per model on this device. Earn coins in solo matches. All models are available to preview.
+
+Data lives in src/data/pens.js. The models use eight construction families with distinct dimensions, barrel finishes, clips, caps and grips. The balance offset moves the Matter.js center of mass. Weight and inertia affect launch speed and spin, while grip affects damping and contact friction. Values are tuned game parameters. The overhead camera frames the 960 × 540 table. Once a pen crosses an edge, its planar motion continues with a scripted vertical fall and two bounces.
+
+Run `node tests/collection.mjs` with Chrome and Vite running for the drawer, saved customization, top view and a deliberate knockout.

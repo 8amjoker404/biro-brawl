@@ -1,13 +1,18 @@
+import FlickHand from "../components/FlickHand";
+import { pens } from "../data/catalog";
+import { venues } from "../data/venues";
 import { planShot } from "../game/rivals";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
-import { round, impulse, shoot } from "../game/physics";
+import { round, impulse, shoot, outside, fall } from "../game/physics";
 const { Engine, Body } = Matter;
 export default function Match({
   name,
   opponent,
   local,
+  mod,
+  venue,
   playerPen,
   enemyPen,
   rank,
@@ -22,7 +27,7 @@ export default function Match({
   finish,
 }) {
   const [state, set] = useState(() =>
-    round(0, 0, level, [playerPen, enemyPen]),
+    round(0, 0, level, [playerPen, enemyPen], venue, mod),
   );
   const [scores, score] = useState([0, 0]);
   const [turn, next] = useState(0);
@@ -47,6 +52,14 @@ export default function Match({
       );
     const shot = impulse(p, angle, power, offset);
     return {
+      trail: Array.from({ length: 10 }, (_, i) => {
+        const t = (i + 1) * 1.6;
+        const travel = (1 - Math.pow(1 - p.frictionAir, t)) / p.frictionAir;
+        return api.current.project(
+          p.position.x + shot.x * travel,
+          p.position.y + shot.y * travel,
+        );
+      }),
       sx: a.x,
       sy: a.y,
       angle: Math.atan2(b.y - a.y, b.x - a.x),
@@ -88,10 +101,13 @@ export default function Match({
       api.current.paint(
         undefined,
         s.pens.map((p) => [
-          p.position.x - 300,
-          p.position.y - 300,
+          p.position.x - 300 - p.spec.balance * Math.cos(p.angle),
+          p.position.y - 300 - p.spec.balance * Math.sin(p.angle),
           p.angle,
           p.drop || 0,
+          p.pitch || 0,
+          p.air || 0,
+          p.roll || 0,
         ]),
         local ? s.turn : 0,
         s.moving,
@@ -102,7 +118,16 @@ export default function Match({
     if (message) {
       const id = setTimeout(() => {
         const first = (scores[0] + scores[1]) % 2;
-        set(round(first, scores[0] + scores[1], level, [playerPen, enemyPen]));
+        set(
+          round(
+            first,
+            scores[0] + scores[1],
+            level,
+            [playerPen, enemyPen],
+            venue,
+            mod,
+          ),
+        );
         next(first);
         say("");
         move(false);
@@ -137,23 +162,27 @@ export default function Match({
         return;
       }
       for (let j = 0; j < 2; j++) Engine.update(s.engine, 1000 / 120);
-      const out = s.pens.map(
-        ({ position: { x, y } }) => x < 0 || y < 0 || x > 600 || y > 600,
-      );
+      const out = s.pens.map((p) => !!p.air || outside(p.position));
       s.pens.forEach((p, i) => {
-        if (out[i]) p.collisionFilter.mask = 0;
-        if (out[i])
-          p.drop = Math.min(
-            390,
-            (p.drop || 0) + (p.accel = (p.accel || 0) + 0.85),
-          );
+        if (!out[i]) {
+          // Only transverse motion rolls the barrel. Grippy wraps resist rolling.
+          const cross =
+            p.velocity.y * Math.cos(p.angle) - p.velocity.x * Math.sin(p.angle);
+          p.roll =
+            (p.roll || 0) +
+            (cross * (1 - p.spec.grip / 110) * 0.55) / p.spec.width;
+          return;
+        }
+        p.collisionFilter.mask = 0;
+        fall(p);
+        if (p.air === 43 || p.air === 62) sound?.(p.air === 43 ? 117 : 86);
       });
       render();
       if (out.some(Boolean)) {
         s.fell ??= out;
         s.fell = s.fell.map((v, i) => v || out[i]);
         if (
-          s.pens.every((p, i) => (s.fell[i] ? p.drop > 220 : p.speed < 0.22))
+          s.pens.every((p, i) => (s.fell[i] ? p.air >= 78 : p.speed < 0.22))
         ) {
           clearInterval(timer);
           done(s.fell);
@@ -189,6 +218,8 @@ export default function Match({
     api,
     top,
     ready,
+    venue,
+    mod,
     playerPen,
     enemyPen,
   ]);
@@ -208,10 +239,13 @@ export default function Match({
     const dx = x - p.position.x,
       dy = y - p.position.y;
     const offset = Math.max(
-      -76,
-      Math.min(76, dx * Math.cos(p.angle) + dy * Math.sin(p.angle)),
+      -p.spec.length / 2 - p.spec.balance,
+      Math.min(
+        p.spec.length / 2 - p.spec.balance,
+        dx * Math.cos(p.angle) + dy * Math.sin(p.angle),
+      ),
     );
-    const anchor = guideLine(p, offset, 0, 0);
+    const anchor = guideLine(p, offset, turn ? Math.PI / 2 : -Math.PI / 2, 0);
     if (
       Math.hypot(anchor.sx - e.clientX, anchor.sy - e.clientY) >
       (e.pointerType === "touch" ? 23 : 14)
@@ -266,11 +300,17 @@ export default function Match({
       <div className="score">
         <span className={!turn ? "hot" : ""}>
           <img src={photo} />
-          {name}
+          <div>
+            {name}
+            <small>{pens[playerPen]}</small>
+          </div>
         </span>
         <b>{scores.join(" : ")}</b>
         <span className={turn ? "hot" : ""}>
-          {opponent}
+          <div>
+            {opponent}
+            <small>{pens[enemyPen]}</small>
+          </div>
           <img src={"/faces/" + rival + ".webp"} />
         </span>
       </div>
@@ -283,29 +323,7 @@ export default function Match({
       >
         {cue && (
           <>
-            <svg
-              aria-hidden="true"
-              className="flickHand"
-              viewBox="0 0 116 98"
-              style={{
-                left: cue.sx,
-                top: cue.sy,
-                transform: "rotate(" + (cue.angle + Math.PI / 2) + "rad)",
-              }}
-            >
-              <path
-                d="M89 96L105 69Q110 55 96 41L70 16Q61 8 53 15L37 30 27 24 24 10Q21 1 13 4Q6 7 10 20L14 38 26 49 21 56Q18 69 32 73L52 84 61 96"
-                fill="#76cefa44"
-                stroke="#d5f5ff"
-                strokeWidth="2"
-              />
-              <path
-                d="M26 49L51 38 64 43 53 54 33 58M37 30L51 38M68 26L54 35M76 33L65 42M86 42L70 55"
-                stroke="#d5f5ff"
-                strokeWidth="2"
-                fill="none"
-              />
-            </svg>
+            <FlickHand cue={cue} guide={guide} />
             <div className="grip" style={{ left: cue.sx, top: cue.sy }} />
             {power >= 0.1 && (
               <>
@@ -346,7 +364,7 @@ export default function Match({
       <strong>
         {message ||
           (!ready
-            ? "Round 1 · First to two"
+            ? venues[venue].name + " · " + venues[venue].surface
             : rolling
               ? "In motion"
               : aim
