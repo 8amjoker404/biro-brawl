@@ -103,7 +103,9 @@ function build(canvas, onReady) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
     if (
-      !["home", "drawer", "workshop", "victory"].includes(view.mode) ||
+      !["home", "drawer", "workshop", "victory", "market"].includes(
+        view.mode,
+      ) ||
       document.hidden ||
       reduced.matches
     )
@@ -115,7 +117,7 @@ function build(canvas, onReady) {
     paint();
   }
   function resume() {
-    if (["home", "drawer", "workshop", "victory"].includes(view?.mode)) {
+    if (["home", "drawer", "workshop", "victory", "market"].includes(view?.mode)) {
       lastMenuFrame = 0;
       paint();
     }
@@ -152,6 +154,7 @@ function build(canvas, onReady) {
       selected,
       rot,
     } = config;
+    const market = mode === "market";
     if (location !== venue) {
       location = venue;
       environmentModel?.dispose();
@@ -192,7 +195,7 @@ function build(canvas, onReady) {
       });
       sun.shadow.camera.updateProjectionMatrix();
     }
-    cam.fov = preview ? (a < 0.94 ? 68 : 51) : 39;
+    cam.fov = preview ? (a < 0.94 ? 68 : 51) : market ? (a < 0.95 ? 55 : 48) : 39;
     cam.near = 1;
     cam.aspect = a;
     cam.updateProjectionMatrix();
@@ -205,7 +208,9 @@ function build(canvas, onReady) {
       mode === "victory";
     pens.forEach(
       (o, i) =>
-        (o.visible = !kit && (mode === "victory" ? i === 0 : i < 2 || menu)),
+        (o.visible = market
+          ? i === 0
+          : !kit && (mode === "victory" ? i === 0 : i < 2 || menu)),
     );
     if (mode === "reward") {
       if (previousMode !== "reward") rewardTime = 0;
@@ -225,7 +230,7 @@ function build(canvas, onReady) {
       draw();
       return;
     }
-    if (!menu) tray(0, selected, collection, mods, 0);
+    if (!menu && !market) tray(0, selected, collection, mods, 0);
 
     if (kit) {
       const distance = 520 / Math.max(1, a);
@@ -259,6 +264,18 @@ function build(canvas, onReady) {
         a < 0.94 ? 782 : 638,
       );
       cam.lookAt(0, venue === 3 ? 88 : 20, -430);
+    } else if (market) {
+      const focusX = a < 0.95 ? 0 : -105;
+      const distance = a < 0.95 ? 580 : 370;
+      const focusY = a < 0.95 ? -78 : -18;
+      cam.position.set(
+        focusX,
+        focusY + distance * 0.64,
+        distance * 0.72,
+      );
+      cam.lookAt(focusX, focusY, 0);
+      if (!document.hidden && !reduced.matches)
+        frame = requestAnimationFrame(animate);
     } else if (menu) {
       const now = performance.now();
       const dt =
@@ -395,6 +412,8 @@ function build(canvas, onReady) {
         ]
       : menu
         ? replay
+        : market
+          ? [[0, 0, 0]]
         : game
           ? items
           : mobile
@@ -407,15 +426,26 @@ function build(canvas, onReady) {
                 [97, -53, 0.36],
               ];
     if (!poses) return;
+    const marketTurn = reduced.matches ? 0.18 : performance.now() * 0.00038;
     pens.forEach((p, i) => {
       if (!p.visible) return;
       const [x, z, r, drop = 0, pitch = 0] = poses[i];
-      const id = [player, opponent, 6, 3][i];
-      p.userData.build(id, i === 0 ? mods[id] : undefined);
-      p.scale.setScalar(mode === "victory" ? 1.45 : 1);
+      const id = market ? selected : [player, opponent, 6, 3][i];
+      p.userData.build(id, market || i === 0 ? mods[id] : undefined);
+      const scale = mode === "victory" ? 1.45 : market ? 1.28 : 1;
+      p.scale.setScalar(scale);
+      if (market) {
+        p.position.set(
+          0,
+          p.userData.radius * scale + 8,
+          0,
+        );
+        p.rotation.set(0, marketTurn + rot, 0.14, "YXZ");
+        return;
+      }
       p.position.set(
         x,
-        p.userData.radius * (mode === "victory" ? 1.45 : 1) - drop,
+        p.userData.radius * scale - drop,
         z,
       );
       p.rotation.set(poses[i][6] || 0, -r, pitch, "YZX");

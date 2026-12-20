@@ -23,6 +23,7 @@ import Look from "./pages/Look";
 import Starter from "./pages/Starter";
 import Ladder from "./pages/Ladder";
 import Home from "./pages/Home";
+import BlackMarket from "./pages/BlackMarket";
 import { penSound } from "./lib/audio";
 const initial = {
   name: "Guest",
@@ -33,6 +34,7 @@ const initial = {
   sound: true,
   venue: 0,
   mods: {},
+  skins: [],
   avatar: 0,
   rank: 0,
   rep: 0,
@@ -42,6 +44,13 @@ const initial = {
 export default function App() {
   const [sceneReady, setSceneReady] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
+  const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
+  const [assetLoad, setAssetLoad] = useState({
+    loaded: 0,
+    total: 14,
+    failures: 0,
+    ready: false,
+  });
   const [d, save] = useState(() => ({
     ...initial,
     ...JSON.parse(localStorage.getItem("biro1")),
@@ -66,17 +75,83 @@ export default function App() {
   const [inspected, inspect] = useState(null),
     [rot, rotate] = useState(0);
   const [modify, setModify] = useState(false);
-  const drawer = page === "Shop" || page === "My pens";
-  const ids = page === "Shop" ? allPens : d.owned;
+  const isMarket = ["Shop", "Black market"].includes(page);
+  const drawer = isMarket || page === "My pens";
+  const ids = isMarket ? allPens : d.owned;
   const model = ids.includes(inspected) ? inspected : d.pen;
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
 
   useEffect(() => {
-    if (!sceneReady) return;
+    let active = true;
+    let loaded = 0;
+    let failures = 0;
+    const images = Array.from({ length: 11 }, (_, i) => face(i));
+    const fonts = [
+      "400 34px Anton",
+      "600 15px Barlow",
+      '800 21px "Barlow Condensed"',
+    ];
+    const total = images.length + fonts.length;
+    const settle = (success) => {
+      if (!active) return;
+      loaded += 1;
+      if (!success) failures += 1;
+      setAssetLoad({
+        loaded,
+        total,
+        failures,
+        ready: loaded === total,
+      });
+    };
+    const monitor = (request) => {
+      let timeout;
+      Promise.race([
+        request,
+        new Promise((resolve) => {
+          timeout = setTimeout(() => resolve(false), 8000);
+        }),
+      ])
+        .then(settle, () => settle(false))
+        .finally(() => clearTimeout(timeout));
+    };
+
+    images.forEach((src) => {
+      const request = new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => resolve(true);
+        image.onerror = () => resolve(false);
+        image.src = src;
+        if (image.complete) resolve(image.naturalWidth > 0);
+      });
+      monitor(request);
+    });
+
+    fonts.forEach((font) => {
+      monitor(
+        document.fonts && typeof document.fonts.load === "function"
+          ? document.fonts.load(font).then(
+              () => true,
+              () => false,
+            )
+          : Promise.resolve(true),
+      );
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sceneReady || !assetLoad.ready || !minimumLoadTimeElapsed) return;
     const timer = setTimeout(() => setShowLoader(false), 450);
     return () => clearTimeout(timer);
-  }, [sceneReady]);
+  }, [sceneReady, assetLoad.ready, minimumLoadTimeElapsed]);
+
+  const loadProgress = Math.round(
+    ((assetLoad.loaded + Number(sceneReady)) / (assetLoad.total + 1)) * 100,
+  );
 
   const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
@@ -223,6 +298,8 @@ export default function App() {
             ? "reward"
             : result
               ? "victory"
+              : isMarket
+                ? "market"
               : drawer
                 ? modify
                   ? "workshop"
@@ -244,21 +321,56 @@ export default function App() {
       />
       {showLoader && (
         <div
-          className={`game-loader${sceneReady ? " is-leaving" : ""}`}
+          className={`game-loader${sceneReady && assetLoad.ready && minimumLoadTimeElapsed ? " is-leaving" : ""}`}
           role="status"
           aria-live="polite"
         >
+          <span
+            className="loader-dwell"
+            aria-hidden="true"
+            onAnimationEnd={() => setMinimumLoadTimeElapsed(true)}
+          />
           <div className="loader-content">
-            <div className="loader-mark" aria-hidden="true">
-              <span />
-              <span />
+            <div className="loader-kicker">
+              <span className="loader-live-dot" />
+              Game startup
             </div>
-            <p className="loader-title">Biro Brawl</p>
-            <p className="loader-status">
-              {sceneReady ? "Ready to play" : "Preparing the classroom"}
+            <div className="loader-action" aria-hidden="true">
+              <span className="loader-streak" />
+              <span className="loader-pen">
+                <i />
+              </span>
+            </div>
+            <p className="loader-title">
+              <span>BIRO</span>
+              <span>BRAWL</span>
             </p>
-            <div className="loader-track" aria-hidden="true">
-              <span />
+            <p className="loader-status">
+              {!assetLoad.ready
+                ? "Loading game assets"
+                : !sceneReady
+                  ? assetLoad.failures
+                    ? "Building classroom with fallback assets"
+                    : "Building the classroom"
+                  : !minimumLoadTimeElapsed
+                    ? "Finalizing the classroom"
+                    : assetLoad.failures
+                      ? "Ready with fallback assets"
+                      : "Ready to play"}
+            </p>
+            <div
+              className="loader-track"
+              role="progressbar"
+              aria-label="Game loading progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={loadProgress}
+            >
+              <span style={{ width: `${loadProgress}%` }} />
+            </div>
+            <div className="loader-readout">
+              <span>LOADING</span>
+              <span className="loader-percent">{loadProgress}%</span>
             </div>
           </div>
         </div>
@@ -272,13 +384,24 @@ export default function App() {
           onDone={() => claim(false)}
         />
       )}
-      {drawer && (
-        <Collection
-          {...{ d, edit, go, ids, rotate, back, modify, setModify }}
-          shop={page === "Shop"}
+      {isMarket ? (
+        <BlackMarket
+          d={d}
+          edit={edit}
           id={model}
           select={inspect}
+          rotate={rotate}
+          back={back}
         />
+      ) : (
+        drawer && (
+          <Collection
+            {...{ d, edit, go, ids, rotate, back, modify, setModify }}
+            shop={page === "Shop"}
+            id={model}
+            select={inspect}
+          />
+        )
       )}
       {!game && !page && <Home {...{ d, go, story, browse }} />}
       {page === "Venues" && (
@@ -290,7 +413,10 @@ export default function App() {
           }}
         />
       )}
-      {["Edit profile", "Story look"].includes(page) && (
+      {[
+        "Edit profile",
+        "Story look",
+      ].includes(page) && (
         <Look
           data={d}
           initialName={page === "Story look" ? draft : d.name}
@@ -539,7 +665,7 @@ export default function App() {
                     Rematch
                   </button>
                   <button onClick={exit}>
-                    {["Free period", "Ladder"].includes(game.mode)
+                    {game.mode === "Free period" || game.mode === "Ladder"
                       ? "Back to rankings"
                       : "Main menu"}
                   </button>

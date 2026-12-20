@@ -29,87 +29,266 @@ aside {
   inset: 0;
   display: grid;
   place-items: center;
-  background:
-    linear-gradient(135deg, transparent 0 49.8%, #ff772f 50% 50.35%, transparent 50.5%),
-    #171311;
+  overflow: hidden;
+  background: linear-gradient(160deg, #26201e, #171311 55%, #100f11);
   opacity: 1;
   transition: opacity 280ms ease;
+}
+.game-loader::before {
+  position: absolute;
+  inset: -50%;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 47px,
+    #fff 48px,
+    transparent 49px 96px
+  );
+  content: "";
+  opacity: 0.035;
+  pointer-events: none;
+}
+.game-loader::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--orange);
+  content: "";
+  box-shadow: 0 0 28px #ff772f88;
 }
 .game-loader.is-leaving {
   opacity: 0;
   pointer-events: none;
 }
+.loader-dwell {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  animation: loader-dwell 1.8s linear;
+}
 .loader-content {
+  position: relative;
+  z-index: 1;
   display: grid;
   justify-items: center;
-  gap: 12px;
-  width: min(280px, calc(100vw - 48px));
+  gap: 10px;
+  width: min(360px, calc(100vw - 48px));
   text-align: center;
 }
-.loader-mark {
+.loader-kicker {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 68px;
-  height: 68px;
-  margin-bottom: 10px;
-  border: 1px solid #fff3db40;
-  border-radius: 50%;
-  background: #251e1a;
-  box-shadow: 0 0 0 8px #ffffff08;
-}
-.loader-mark span {
-  width: 7px;
-  height: 36px;
-  border-radius: 4px;
-  background: var(--orange);
-  transform: rotate(38deg);
-}
-.loader-mark span + span {
-  margin-left: 9px;
-  height: 27px;
-  background: var(--paper);
-  transform: rotate(-38deg);
-}
-.loader-title {
-  margin: 0;
-  color: var(--paper);
-  font: 400 34px/1 Anton, sans-serif;
+  gap: 9px;
+  color: #d7c8b7;
+  font: 800 12px "Barlow Condensed", sans-serif;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
 }
+.loader-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 12px #ff772f;
+  animation: loader-pulse 900ms ease-in-out infinite alternate;
+}
+.loader-action {
+  position: relative;
+  width: 176px;
+  height: 138px;
+  margin: 8px 0 2px;
+}
+.loader-action::before {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  height: 3px;
+  background: #a77a57;
+  content: "";
+  box-shadow: 0 8px 0 #ffffff0a;
+}
+.loader-action::after {
+  position: absolute;
+  right: 31px;
+  bottom: 22px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--orange);
+  border-radius: 50%;
+  content: "";
+  opacity: 0;
+  animation: loader-impact 1.35s ease-out infinite;
+}
+.loader-pen {
+  position: absolute;
+  bottom: 27px;
+  left: 83px;
+  width: 13px;
+  height: 96px;
+  border: 1px solid #ffbd7d;
+  border-radius: 7px 7px 3px 3px;
+  background: linear-gradient(90deg, #ca4e27, var(--orange) 50%, #ffb36c);
+  box-shadow: 0 0 24px #ff772f42;
+  transform: rotate(30deg);
+  transform-origin: 50% 90%;
+  animation: loader-flick 1.35s cubic-bezier(0.55, 0, 0.45, 1) infinite;
+}
+.loader-pen::before {
+  position: absolute;
+  top: 8px;
+  left: 3px;
+  width: 5px;
+  height: 14px;
+  border-radius: 3px;
+  background: #fff4df;
+  content: "";
+}
+.loader-pen i {
+  position: absolute;
+  right: 2px;
+  bottom: -7px;
+  left: 2px;
+  height: 9px;
+  background: #d8c6ad;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.loader-streak {
+  position: absolute;
+  top: 49px;
+  left: 42px;
+  width: 90px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ffb36c);
+  opacity: 0;
+  transform: rotate(-30deg);
+  transform-origin: right;
+  animation: loader-streak 1.35s ease-out infinite;
+}
+.loader-title {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  color: var(--paper);
+  font: 400 52px/1 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.loader-title span:last-child {
+  color: var(--orange);
+}
 .loader-status {
+  min-height: 21px;
   margin: 0;
   color: #d6cabb;
   font: 600 15px Barlow, sans-serif;
 }
 .loader-track {
-  position: relative;
   width: 100%;
-  height: 3px;
-  margin-top: 12px;
+  height: 7px;
+  margin-top: 13px;
   overflow: hidden;
-  background: #fff3db26;
+  border: 1px solid #fff3db35;
+  background: #090807;
 }
 .loader-track span {
-  position: absolute;
-  inset: 0 auto 0 -38%;
-  width: 38%;
-  background: var(--orange);
-  animation: loader-progress 1.15s ease-in-out infinite;
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d44f29, #ff9a4f);
+  transition: width 180ms ease-out;
 }
-@keyframes loader-progress {
+.loader-readout {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  color: #c1b2a1;
+  font: 800 12px "Barlow Condensed", sans-serif;
+  letter-spacing: 1px;
+}
+.loader-percent {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes loader-flick {
+  0%,
+  38% {
+    transform: rotate(30deg) translateY(0);
+  }
+  58%,
+  76% {
+    transform: rotate(-36deg) translateY(-8px);
+  }
+  100% {
+    transform: rotate(30deg) translateY(0);
+  }
+}
+@keyframes loader-streak {
+  0%,
+  43% {
+    opacity: 0;
+    transform: translateX(-14px) rotate(-30deg) scaleX(0.4);
+  }
+  57% {
+    opacity: 1;
+    transform: translateX(12px) rotate(-30deg) scaleX(1);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translateX(24px) rotate(-30deg) scaleX(0.65);
+  }
+}
+@keyframes loader-impact {
+  0%,
+  48% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  62% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+@keyframes loader-pulse {
   to {
-    transform: translateX(365%);
+    opacity: 0.45;
+  }
+}
+@keyframes loader-dwell {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+@media (max-width: 420px) {
+  .loader-content {
+    width: calc(100vw - 56px);
+  }
+  .loader-title {
+    gap: 8px;
+    font-size: 42px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .game-loader {
     transition: none;
   }
-  .loader-track span {
+  .loader-live-dot,
+  .loader-pen,
+  .loader-streak,
+  .loader-action::after {
     animation: none;
-    inset: 0;
-    width: 100%;
+  }
+  .loader-streak,
+  .loader-action::after {
+    display: none;
+  }
+  .loader-track span {
+    transition: none;
   }
 }
 main:after {

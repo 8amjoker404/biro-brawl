@@ -67,7 +67,7 @@ export default function Collection({
             go(shop ? "My pens" : "Shop");
           }}
         >
-          {shop ? "My pens" : "Shop"}
+          {shop ? "My pens" : "Black market"}
         </button>
       </div>
       <div

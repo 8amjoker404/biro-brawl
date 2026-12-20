@@ -77,7 +77,7 @@ export default function Home({ d, go, story, browse }) {
           </button>
           <button onClick={() => go("Shop")}>
             <ShoppingBag />
-            Shop
+            Black market
           </button>
         </nav>
       </section>
