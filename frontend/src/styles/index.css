@@ -1,0 +1,43 @@
+@import "@fontsource/anton/latin.css";
+@import "@fontsource/barlow/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-800.css";
+* {
+  box-sizing: border-box;
+}
+body {
+  color: white;
+  font:
+    600 18px Barlow,
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  border: 2px solid #516698;
+  background: #101f46;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 4px #03091e;
+  transition:
+    filter 0.15s,
+    translate 0.15s;
+}
+button:hover:enabled {
+  filter: brightness(1.24);
+  translate: 0 -2px;
+}
+button:active:enabled {
+  translate: 0 3px;
+}
+button:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
