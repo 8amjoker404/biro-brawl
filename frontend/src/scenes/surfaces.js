@@ -19,10 +19,10 @@ export function desktop(id, venue) {
     g.fillRect(0, 0, 1536, 1536);
     const wood = [0, 1, 3].includes(id);
     if (wood) {
-      for (let i = 0; i < 5600; i++) {
-        const y = i * 0.28;
+      for (let i = 0; i < 2100; i++) {
+        const y = i * 0.74;
         g.beginPath();
-        for (let x = 0; x <= 1540; x += 12) {
+        for (let x = 0; x <= 1540; x += 32) {
           const knot = Math.exp(
             -((x - 973) ** 2 / 22000 + (y - 510) ** 2 / 4100),
           );
@@ -34,7 +34,7 @@ export function desktop(id, venue) {
               knot * (y - 510) * 0.8,
           );
         }
-        g.strokeStyle = rand() < 0.5 ? "#37140619" : "#ffd99817";
+        g.strokeStyle = rand() < 0.5 ? "#37140630" : "#ffd9982a";
         g.lineWidth = 0.15 + rand() * 0.94;
         g.stroke();
       }

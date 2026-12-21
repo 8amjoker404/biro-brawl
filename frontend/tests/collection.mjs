@@ -17,16 +17,19 @@ try {
   await p.locator(".home").waitFor();
   await p.waitForTimeout(600);
   await p.screenshot({ path: "/tmp/orbit.jpg" });
-  await click("Shop");
+  await click("Black market");
   await p.waitForTimeout(3500);
   await p.screenshot({ path: "/tmp/drawer.jpg" });
-  const list = p.getByLabel("Pen model");
-  assert.equal(await list.locator("option").count(), 32);
-  await list.selectOption("31");
+  await p
+    .getByText(/PEN .*\/ 32/i)
+    .first()
+    .waitFor();
+  await p.getByLabel("Previous pen").click();
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForTimeout(500);
   await p.screenshot({ path: "/tmp/drawerM.jpg" });
-  await list.selectOption("0");
+  await p.getByLabel("Back", { exact: true }).click();
+  await click("My pens");
   await click("Customize");
   await p.getByLabel("Finish 2").click();
   await click("Rear +2g");

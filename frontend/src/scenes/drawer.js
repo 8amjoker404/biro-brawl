@@ -98,7 +98,10 @@ export function drawer(world, box) {
   );
   ball.rotation.set(0.44, 0.15, -0.41);
   const slots = Array.from({ length: 3 }, () => penModel(tray));
-  let previous, since;
+  let angle = 0,
+    lastTime = 0,
+    previousRot = 0,
+    manualUntil = 0;
   return (
     progress,
     id,
@@ -110,36 +113,39 @@ export function drawer(world, box) {
     work = 0,
   ) => {
     const now = performance.now();
-    if (previous !== id || !progress) {
-      previous = id;
-      since = now;
-    }
-    const lift = reduced
-      ? 1
-      : T.MathUtils.smoothstep(now - since, 0, 490) *
-        T.MathUtils.smoothstep(progress, 0.55, 1);
+    if (rot !== previousRot) manualUntil = now + 2400;
+    previousRot = rot;
+    if (progress > 0 && !reserved && !reduced && now > manualUntil && lastTime)
+      angle += Math.min(120, now - lastTime) * 0.00084;
+    lastTime = progress > 0 ? now : 0;
     tray.position.z = 101 + progress * 323;
     const index = ids.indexOf(id);
     const start = Math.max(0, Math.min(index - 1, ids.length - 3));
     slots.forEach((slot, i) => {
-      const n = ids[i + start];
+      const n = reserved
+        ? ids[i + start]
+        : i === 1
+          ? id
+          : ids.length < 2 || (i === 0 && ids.length === 2)
+            ? undefined
+            : ids[(index + i - 1 + ids.length) % ids.length];
       slot.visible = n !== undefined && progress > 0 && !(reserved && n === id);
       if (!slot.visible) return;
       slot.userData.build(n, mods[n]);
       const active = n === id;
-      slot.position.set(0, active ? -96 + 27 * lift : -96, -31 + i * 65);
+      slot.position.set(0, active ? -86 : -96, -31 + i * 65);
       if (active) {
         slot.position.lerp(new T.Vector3(0, 10, 94 - tray.position.z), work);
         slot.position.y += 122 * Math.sin(work * Math.PI);
       }
-      slot.scale.setScalar(active ? 1 + 0.25 * lift * (1 - work) : 1);
+      slot.scale.setScalar(active ? 1 + 0.32 * (1 - work) : 1);
       slot.rotation.set(
-        active ? rot + (1 - lift) * 1.4 : 0,
+        active ? rot + angle : 0,
         active ? -0.045 - 0.26 * work : 0,
         0,
         "YXZ",
       );
     });
-    return progress > 0 && lift < 1;
+    return progress > 0 && !reserved && !reduced;
   };
 }

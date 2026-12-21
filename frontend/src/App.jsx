@@ -51,6 +51,7 @@ export default function App() {
     failures: 0,
     ready: false,
   });
+  const [marketPreview, setMarketPreview] = useState(null);
   const [d, save] = useState(() => ({
     ...initial,
     ...JSON.parse(localStorage.getItem("biro1")),
@@ -76,6 +77,7 @@ export default function App() {
     [rot, rotate] = useState(0);
   const [modify, setModify] = useState(false);
   const isMarket = ["Shop", "Black market"].includes(page);
+
   const drawer = isMarket || page === "My pens";
   const ids = isMarket ? allPens : d.owned;
   const model = ids.includes(inspected) ? inspected : d.pen;
@@ -144,10 +146,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!sceneReady || !assetLoad.ready || !minimumLoadTimeElapsed) return;
+    if (!sceneReady || !assetLoad.ready) return;
+    const timer = setTimeout(() => setMinimumLoadTimeElapsed(true), 900);
+    return () => clearTimeout(timer);
+  }, [sceneReady, assetLoad.ready]);
+
+  useEffect(() => {
+    if (!minimumLoadTimeElapsed) return;
     const timer = setTimeout(() => setShowLoader(false), 450);
     return () => clearTimeout(timer);
-  }, [sceneReady, assetLoad.ready, minimumLoadTimeElapsed]);
+  }, [minimumLoadTimeElapsed]);
 
   const loadProgress = Math.round(
     ((assetLoad.loaded + Number(sceneReady)) / (assetLoad.total + 1)) * 100,
@@ -163,6 +171,7 @@ export default function App() {
       return;
     }
     if (drawer) {
+      setMarketPreview(null);
       setModify(false);
       inspect(null);
       rotate(0);
@@ -289,7 +298,14 @@ export default function App() {
         api={api}
         player={result && !win ? game.reward : d.pen}
         opponent={game?.reward ?? (d.pen === 4 ? 0 : 4)}
-        mods={d.mods}
+        mods={
+          isMarket && marketPreview
+            ? {
+                ...d.mods,
+                [d.pen]: { ...d.mods[d.pen], ...marketPreview },
+              }
+            : d.mods
+        }
         collection={ids}
         selected={claiming ? game.reward : model}
         rot={rot}
@@ -325,11 +341,6 @@ export default function App() {
           role="status"
           aria-live="polite"
         >
-          <span
-            className="loader-dwell"
-            aria-hidden="true"
-            onAnimationEnd={() => setMinimumLoadTimeElapsed(true)}
-          />
           <div className="loader-content">
             <div className="loader-kicker">
               <span className="loader-live-dot" />
@@ -392,6 +403,7 @@ export default function App() {
           select={inspect}
           rotate={rotate}
           back={back}
+          setPreview={setMarketPreview}
         />
       ) : (
         drawer && (

@@ -25,16 +25,22 @@ function polygon(p) {
     )
     .join(" ");
 }
-export default function Radar({ stock, current }) {
+export default function Radar({ stock, current, compact = false }) {
   return (
     <svg
-      className="penRadar"
-      viewBox="0 0 310 156"
+      className={compact ? "penRadar compact" : "penRadar"}
+      viewBox={compact ? "92 14 126 128" : "0 0 310 156"}
       role="img"
       aria-label="Stock (dashed) and current pen statistics"
     >
       {[0.33, 0.66, 1].map((k) => (
-        <polygon key={k} points={polygon(k)} stroke="#fff4" fill="none" />
+        <polygon
+          key={k}
+          className="radar-grid"
+          points={polygon(k)}
+          stroke="#fff4"
+          fill="none"
+        />
       ))}
       {axes.map(([label, key, , unit], i) => {
         const [x, y] = point(i, 1.28),
@@ -46,36 +52,44 @@ export default function Radar({ stock, current }) {
         return (
           <g key={key}>
             <path d={`M155 78L${a} ${b}`} stroke="#fff3" />
-            <text
-              x={x}
-              y={y + 4}
-              fill="#ffebcf"
-              fontSize="12"
-              textAnchor={i % 3 === 0 ? "middle" : i < 3 ? "start" : "end"}
-            >
-              {label} {value}
-            </text>
+            {!compact && (
+              <text
+                x={x}
+                y={y + 4}
+                fill="#ffebcf"
+                fontSize="12"
+                textAnchor={i % 3 === 0 ? "middle" : i < 3 ? "start" : "end"}
+              >
+                {label} {value}
+              </text>
+            )}
           </g>
         );
       })}
       <polygon
+        className="radar-current"
         points={polygon(current)}
         stroke="#ff913e"
         strokeWidth="3"
         fill="#ff832841"
       />
       <polygon
+        className="radar-stock"
         points={polygon(stock)}
         stroke="#fff5db"
         strokeDasharray="4 4"
         fill="none"
       />
-      <text x="5" y="151" fill="#fff5db" fontSize="11">
-        - - Stock
-      </text>
-      <text x="250" y="151" fill="#ffae64" fontSize="11">
-        ━ Current
-      </text>
+      {!compact && (
+        <>
+          <text x="5" y="151" fill="#fff5db" fontSize="11">
+            - - Stock
+          </text>
+          <text x="250" y="151" fill="#ffae64" fontSize="11">
+            ━ Current
+          </text>
+        </>
+      )}
     </svg>
   );
 }

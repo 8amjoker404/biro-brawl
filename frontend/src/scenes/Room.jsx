@@ -7,6 +7,7 @@ import { environment } from "./environment";
 import { venues } from "../data/venues";
 import { menuCamera } from "./menuCamera";
 import { colors } from "../data/catalog";
+
 import { useEffect, useRef, useImperativeHandle } from "react";
 import * as T from "three";
 
@@ -86,6 +87,10 @@ function build(canvas, onReady) {
     return pen;
   });
   const tray = drawer(world, box);
+  let marketAngle = 0,
+    marketTime = 0,
+    resumeSpin = 0,
+    lastRotation = 0;
   let drawerProgress = 0;
   const ray = new T.Raycaster(),
     plane = new T.Plane(new T.Vector3(0, 1, 0), -8);
@@ -99,7 +104,10 @@ function build(canvas, onReady) {
 
   let lastCameraFrame = 0,
     switchView;
-  let lastMenuFrame = 0;
+  let lastMenuFrame = 0,
+    marketCameraTransition = null,
+    marketSelection = null,
+    marketSelectionStarted = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
     if (
@@ -117,7 +125,9 @@ function build(canvas, onReady) {
     paint();
   }
   function resume() {
-    if (["home", "drawer", "workshop", "victory", "market"].includes(view?.mode)) {
+    if (
+      ["home", "drawer", "workshop", "victory", "market"].includes(view?.mode)
+    ) {
       lastMenuFrame = 0;
       paint();
     }
@@ -155,6 +165,10 @@ function build(canvas, onReady) {
       rot,
     } = config;
     const market = mode === "market";
+    if (market && selected !== marketSelection) {
+      marketSelection = selected;
+      marketSelectionStarted = performance.now();
+    }
     if (location !== venue) {
       location = venue;
       environmentModel?.dispose();
@@ -195,7 +209,15 @@ function build(canvas, onReady) {
       });
       sun.shadow.camera.updateProjectionMatrix();
     }
-    cam.fov = preview ? (a < 0.94 ? 68 : 51) : market ? (a < 0.95 ? 55 : 48) : 39;
+    cam.fov = preview
+      ? a < 0.94
+        ? 68
+        : 51
+      : market
+        ? a < 0.95
+          ? 55
+          : 48
+        : 39;
     cam.near = 1;
     cam.aspect = a;
     cam.updateProjectionMatrix();
@@ -266,14 +288,42 @@ function build(canvas, onReady) {
       cam.lookAt(0, venue === 3 ? 88 : 20, -430);
     } else if (market) {
       const focusX = a < 0.95 ? 0 : -105;
-      const distance = a < 0.95 ? 580 : 370;
+      const distance =
+        a < 0.95 ? Math.max(550, 318 / a) : Math.max(390, 490 / a);
       const focusY = a < 0.95 ? -78 : -18;
-      cam.position.set(
+      const marketEye = new T.Vector3(
         focusX,
         focusY + distance * 0.64,
         distance * 0.72,
       );
-      cam.lookAt(focusX, focusY, 0);
+      const marketFocus = new T.Vector3(focusX, focusY, 0);
+      if (mode !== previousMode && !reduced.matches) {
+        const direction = cam.getWorldDirection(new T.Vector3());
+        marketCameraTransition = {
+          started: performance.now(),
+          fromEye: cam.position.clone(),
+          fromFocus: cam.position.clone().addScaledVector(direction, distance),
+        };
+      }
+      if (marketCameraTransition) {
+        const blend = T.MathUtils.smoothstep(
+          performance.now() - marketCameraTransition.started,
+          0,
+          480,
+        );
+        cam.position.lerpVectors(
+          marketCameraTransition.fromEye,
+          marketEye,
+          blend,
+        );
+        cam.lookAt(
+          marketCameraTransition.fromFocus.clone().lerp(marketFocus, blend),
+        );
+        if (blend === 1) marketCameraTransition = null;
+      } else {
+        cam.position.copy(marketEye);
+        cam.lookAt(marketFocus);
+      }
       if (!document.hidden && !reduced.matches)
         frame = requestAnimationFrame(animate);
     } else if (menu) {
@@ -296,7 +346,7 @@ function build(canvas, onReady) {
       replay = mode === "victory" ? [[0, 0, -0.45]] : shot.positions;
       drawerProgress = shot.progress;
       if (drawerProgress > 0.68) pens.forEach((p) => (p.visible = false));
-      const lifting = tray(
+      const rotating = tray(
         drawerProgress,
         selected,
         collection,
@@ -309,7 +359,10 @@ function build(canvas, onReady) {
       if (
         !document.hidden &&
         !reduced.matches &&
-        (mode === "home" || drawerProgress < 1 || lifting || shot.transitioning)
+        (mode === "home" ||
+          drawerProgress < 1 ||
+          rotating ||
+          shot.transitioning)
       )
         frame = requestAnimationFrame(animate);
     } else if (game) {
@@ -414,40 +467,54 @@ function build(canvas, onReady) {
         ? replay
         : market
           ? [[0, 0, 0]]
-        : game
-          ? items
-          : mobile
-            ? [
-                [0, -39, 0.39],
-                [0, -138, -0.29],
-              ]
-            : [
-                [110, 81, -0.6],
-                [97, -53, 0.36],
-              ];
+          : game
+            ? items
+            : mobile
+              ? [
+                  [0, -39, 0.39],
+                  [0, -138, -0.29],
+                ]
+              : [
+                  [110, 81, -0.6],
+                  [97, -53, 0.36],
+                ];
     if (!poses) return;
-    const marketTurn = reduced.matches ? 0.18 : performance.now() * 0.00038;
+    if (market) {
+      const now = performance.now();
+      if (previousMode !== "market") {
+        marketAngle = -0.28;
+        marketTime = now;
+        lastRotation = rot;
+        resumeSpin = 0;
+      }
+      if (lastRotation !== rot) resumeSpin = now + 1800;
+      if (!reduced.matches && now > resumeSpin)
+        marketAngle += Math.min(120, now - marketTime) * 0.00068;
+      lastRotation = rot;
+      marketTime = now;
+    }
     pens.forEach((p, i) => {
       if (!p.visible) return;
       const [x, z, r, drop = 0, pitch = 0] = poses[i];
       const id = market ? selected : [player, opponent, 6, 3][i];
       p.userData.build(id, market || i === 0 ? mods[id] : undefined);
-      const scale = mode === "victory" ? 1.45 : market ? 1.28 : 1;
+      const marketScale = T.MathUtils.lerp(
+        0.78,
+        0.95,
+        T.MathUtils.smoothstep(
+          performance.now() - marketSelectionStarted,
+          0,
+          210,
+        ),
+      );
+      const scale = mode === "victory" ? 1.45 : market ? marketScale : 1;
       p.scale.setScalar(scale);
       if (market) {
-        p.position.set(
-          0,
-          p.userData.radius * scale + 8,
-          0,
-        );
-        p.rotation.set(0, marketTurn + rot, 0.14, "YXZ");
+        p.position.set(0, 18, 0);
+        p.rotation.set(0, marketAngle + rot, 0, "YXZ");
         return;
       }
-      p.position.set(
-        x,
-        p.userData.radius * scale - drop,
-        z,
-      );
+      p.position.set(x, p.userData.radius * scale - drop, z);
       p.rotation.set(poses[i][6] || 0, -r, pitch, "YZX");
     });
     if (game && !reduced.matches) {
@@ -538,7 +605,7 @@ export default function Room({
   const canvas = useRef(),
     room = useRef(),
     onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
+  useEffect(()=>{onReadyRef.current=onReady;},[onReady]);
   useImperativeHandle(
     api,
     () => ({

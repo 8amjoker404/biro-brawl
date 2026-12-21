@@ -72,10 +72,16 @@ export default function Collection({
       </div>
       <div
         className="inspect"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerDown={(e) => {
+          e.currentTarget.dataset.x = e.clientX;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId))
-            rotate((x) => x + e.movementX * 0.025);
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            const delta = e.clientX - Number(e.currentTarget.dataset.x);
+            e.currentTarget.dataset.x = e.clientX;
+            rotate((x) => x + delta * 0.025);
+          }
         }}
       >
         <small>
