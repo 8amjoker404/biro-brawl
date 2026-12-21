@@ -3,12 +3,21 @@ import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
 export const braking = 2.2;
-export function round(first, index, level, kit = [], venue = 0, mod = {}) {
+export function round(
+  first,
+  index,
+  level,
+  kit = [],
+  venue = 0,
+  mod = {},
+  lineup,
+) {
   const shift = [0, 32, -28][index] + level * 12;
   const engine = Engine.create();
   engine.gravity.y = 0;
-  const pens = [420, 180].map((y, i) => {
-    const spec = tune(kit[i] ?? 0, i ? {} : mod);
+  const pens = (lineup?.map((p) => p.y) ?? [420, 180]).map((y, i) => {
+    const item = lineup?.[i];
+    const spec = tune(item?.id ?? kit[i] ?? 0, item?.mod ?? (i ? {} : mod));
     const { r, sections } = profile(spec);
     const parts = sections.map(([a, b, u, v]) => {
       const points = [
@@ -28,8 +37,11 @@ export function round(first, index, level, kit = [], venue = 0, mod = {}) {
     });
     p.spec = spec;
     Body.setCentre(p, { x: spec.balance, y: 0 });
-    Body.setPosition(p, { x: 300 + (i ? shift : -shift), y });
-    Body.setAngle(p, i ? 0.12 + index * 0.12 : -0.33 + index * 0.24);
+    Body.setPosition(p, { x: item?.x ?? 300 + (i ? shift : -shift), y });
+    Body.setAngle(
+      p,
+      item?.angle ?? (i ? 0.12 + index * 0.12 : -0.33 + index * 0.24),
+    );
     Body.setMass(p, spec.mass);
     Body.setInertia(p, spec.inertia);
     return p;

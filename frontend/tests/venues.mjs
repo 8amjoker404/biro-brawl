@@ -30,10 +30,10 @@ try {
     await page.locator(".venueLink").innerText(),
     "Tournament arena",
   );
-  await page.getByText("Vs friend").click();
+  await page.getByText("VS Friends").click();
   await page.getByText("Start duel").click();
   await page.locator(".desk").waitFor();
-  await page.waitForTimeout(1500);
+  await page.locator(".match:not(.introducing) .desk").waitFor();
   await page.screenshot({ path: "/tmp/arenaGame.jpg" });
   await page.mouse.move(195, 548);
   await page.mouse.down();

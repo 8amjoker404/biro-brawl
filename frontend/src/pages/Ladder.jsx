@@ -6,8 +6,15 @@ import { Pen } from "../components/Pen";
 import { tactics } from "../game/rivals";
 import "./Ladder.css";
 
-export default function Ladder({ d, selected, pick, difficulty, play, go }) {
-  const need = Math.max(0, selected * 150 + 50 - d.rep);
+export default function Ladder({
+  d,
+  selected,
+  pick,
+  difficulty,
+  play,
+  practice,
+}) {
+  const need = selected===0 && d.bellStarted?0:Math.max(0, selected * 150 + 50 - d.rep);
   const [style, line, offset, power] = tactics[selected];
   const pen = rankPens[selected];
   const locked = selected > d.rank;
@@ -95,15 +102,15 @@ export default function Ladder({ d, selected, pick, difficulty, play, go }) {
         <p>Beat {rivals[d.rank]} to climb the ladder.</p>
       ) : need > 0 ? (
         <p>
-          Earn {need} more rep in free period to challenge {rivals[selected]}.
+          Earn {need} more rep in practice to challenge {rivals[selected]}.
         </p>
       ) : (
         <button className="cta" onClick={() => play("Ladder", selected)}>
           Challenge {rivals[selected]}
         </button>
       )}
-      <button className={ready ? "" : "cta"} onClick={() => go("Free period")}>
-        Play a free period
+      <button className={ready ? "" : "cta"} onClick={practice}>
+        Practice for reputation
       </button>
     </>
   );

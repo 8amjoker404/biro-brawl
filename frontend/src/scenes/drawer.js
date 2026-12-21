@@ -1,37 +1,21 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { artwork, timber } from "./surfaces";
+import { edgeOcclusion, woodUV } from "./surfaces";
 import * as T from "three";
+import { linerY } from "./contact";
 import { penModel } from "./penModel";
-export function drawer(world, box) {
+export function drawer(world, box, wood) {
   const tray = new T.Group();
   world.add(tray);
-  const grain = artwork(1536, 384, (g) => {
-    g.fillStyle = "#81452c";
-    g.fillRect(0, 0, 1536, 384);
-    for (let i = 0; i < 1250; i++) {
-      g.strokeStyle = i % 2 ? "#240f0920" : "#ffc18a22";
-      const y = i * 0.31;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.bezierCurveTo(
-        390,
-        y + 12 * Math.sin(y * 0.18),
-        812,
-        y - 8 * Math.sin(y * 0.18),
-        1536,
-        y,
-      );
-      g.stroke();
-    }
-  });
-  const walnut = timber(grain, 0.38),
+  const walnut = wood.material(),
     brass = new T.MeshStandardMaterial({
       color: "#d9ad68",
       metalness: 0.76,
       roughness: 0.28,
     });
   function bevel(w, h, d, mat, x, y, z, r = 2) {
-    const mesh = new T.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+    const geo = new RoundedBoxGeometry(w, h, d, 3, r);
+    if (mat === walnut) woodUV(geo, w, h, d);
+    const mesh = new T.Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(x, y, z);
     tray.add(mesh);
@@ -42,9 +26,13 @@ export function drawer(world, box) {
     370,
     2,
     306,
-    new T.MeshStandardMaterial({ color: "#976c45", roughness: 0.94 }),
+    new T.MeshStandardMaterial({
+      color: "#976c45",
+      roughness: 0.94,
+      aoMap: edgeOcclusion(0.92),
+    }),
     0,
-    -104,
+    linerY - 1,
     0,
     0.65,
   );
@@ -133,17 +121,15 @@ export function drawer(world, box) {
       if (!slot.visible) return;
       slot.userData.build(n, mods[n]);
       const active = n === id;
-      slot.position.set(0, active ? -86 : -96, -31 + i * 65);
-      if (active) {
-        slot.position.lerp(new T.Vector3(0, 10, 94 - tray.position.z), work);
-        slot.position.y += 122 * Math.sin(work * Math.PI);
-      }
-      slot.scale.setScalar(active ? 1 + 0.32 * (1 - work) : 1);
-      slot.rotation.set(
-        active ? rot + angle : 0,
-        active ? -0.045 - 0.26 * work : 0,
+      const t = active ? work : 0;
+      slot.userData.place(
         0,
-        "YXZ",
+        T.MathUtils.lerp(-31 + i * 65, 94 - tray.position.z, t),
+        active ? -0.045 - 0.26 * t : 0,
+        active ? rot + angle : 0,
+        active ? 1 + 0.32 * (1 - t) : 1,
+        linerY * (1 - t),
+        122 * Math.sin(t * Math.PI),
       );
     });
     return progress > 0 && !reserved && !reduced;

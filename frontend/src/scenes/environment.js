@@ -1,10 +1,12 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import { venues } from "../data/venues";
-import { artwork, desktop, timber as woodFinish } from "./surfaces";
+import { deskY, floorY } from "./contact";
+import { desk } from "../game/physics";
+import { artwork, desktop, woodUV } from "./surfaces";
 
 // Batch the architectural details so shelves, seats and fixtures share draw calls.
-export function environment(world, id) {
+export function environment(world, id, wood) {
   const v = venues[id],
     root = new T.Group(),
     blocks = [],
@@ -71,22 +73,32 @@ export function environment(world, id) {
     arena ? "#101232" : library ? "#795333" : "#efdcc7",
     0.00013,
   );
-  const map = desktop(id, v);
-  const surface = [0, 1, 3].includes(id)
-    ? woodFinish(map, v.rough)
-    : new T.MeshStandardMaterial({
-        map,
-        roughness: v.rough,
-      });
-  const top = mesh(
-    new RoundedBoxGeometry(960, 24, 540, 3, 4),
-    surface,
+  const wooden = [0, 1, 3].includes(id);
+  const surface = wooden
+    ? wood.material(id)
+    : new T.MeshStandardMaterial({ map: desktop(id, v), roughness: v.rough });
+  const thickness = 26;
+  const slab = new RoundedBoxGeometry(
+    desk.width,
+    thickness,
+    desk.depth,
+    4,
+    4.5,
+  );
+  if (wooden) woodUV(slab, desk.width, thickness, desk.depth, true);
+  const top = mesh(slab, surface, 0, deskY - thickness / 2, 0);
+  top.castShadow = top.receiveShadow = true;
+  const lip = mesh(
+    new RoundedBoxGeometry(952, 5, 532, 2, 2),
+    new T.MeshStandardMaterial({
+      color: arena ? "#111834" : "#55301e",
+      roughness: 0.58,
+    }),
     0,
-    -12,
+    deskY - thickness - 2.5,
     0,
   );
-  top.castShadow = top.receiveShadow = true;
-  block(957, 7, 538, arena ? "#111834" : "#63351f", 0, -26, 0);
+  lip.castShadow = lip.receiveShadow = true;
   for (const x of [-345, 345]) {
     block(265, 90, 15, arena ? "#192638" : "#764025", x, -74, 256);
     block(86, 9, 8, "#b69252", x, -70, 271);
@@ -100,7 +112,7 @@ export function environment(world, id) {
         : cafe
           ? "#adc7be"
           : "#aea595";
-  block(4600, 20, 4800, floor, 0, -404, -350);
+  block(4600, 20, 4800, floor, 0, floorY - 10, -350);
   for (let i = -6; i <= 6; i++) {
     block(4500, 1, 3, "#000000", 0, -393, i * 355);
     if (!library) block(3, 1, 4500, "#343137", i * 355, -393, 0);
@@ -409,7 +421,8 @@ export function environment(world, id) {
         o.geometry?.dispose();
         o.material?.map?.dispose();
         o.material?.aoMap?.dispose();
-        o.material?.bumpMap?.dispose();
+        o.material?.normalMap?.dispose();
+        o.material?.roughnessMap?.dispose();
         o.material?.dispose();
       });
     },

@@ -1,0 +1,25 @@
+.lastBell{--fade:1;--bar:1;--matte:clamp(44px,9svh,98px);position:absolute;inset:0;z-index:9;overflow:hidden;isolation:isolate;background:linear-gradient(0deg,#0d0908fa 2%,transparent 39%,transparent 75%,#130d0d55);color:#fff2dc}
+.lastBell:before,.lastBell:after{content:"";position:absolute;inset:0;pointer-events:none}
+.lastBell:before{background:linear-gradient(#090709 0 var(--matte),transparent var(--matte) calc(100% - var(--matte)),#090709 calc(100% - var(--matte)));opacity:var(--bar)}
+.lastBell:after{background:#090709;opacity:var(--fade)}
+.filmFrame{position:absolute;inset:0;pointer-events:none;animation:caption var(--span) both}
+.filmTools{display:flex;position:absolute;top:max(env(safe-area-inset-top),calc(var(--matte)/2 - 21px));right:3%;z-index:2;gap:4px}
+.filmTools button{font-size:15px;min-width:42px;height:42px;padding:8px;gap:5px;border:none;box-shadow:none;background:#100d0b88}
+.filmTools svg{width:17px}
+.filmLine{position:absolute;bottom:calc(var(--matte) + 3.4svh);width:max-content;max-width:min(92%,840px);display:flex;align-items:center;gap:15px;left:50%;transform:translateX(-50%);text-align:center;font:600 clamp(19px,2.2vw,31px)/1.24 Barlow;text-shadow:0 2px 6px black,0 0 16px #120805;text-wrap:balance}
+.filmLine:has(img){text-align:left}
+.filmLine img{width:clamp(60px,8vw,88px);aspect-ratio:1;object-fit:cover;border:2px solid #ff9853;border-radius:50%;box-shadow:0 4px 14px #0d020589}
+.filmLine small,.filmTitle small,.chapterSlate{display:block;color:#ffad68;font:800 clamp(14px,1.4vw,20px) "Barlow Condensed";text-transform:uppercase;letter-spacing:.14em;margin-bottom:6px;overflow-wrap:anywhere}
+.filmTitle,.chapterSlate{position:absolute;text-align:center;top:43%;left:0;width:100%;text-shadow:0 2px 16px #170a04;animation:filmPush var(--span) both}
+.filmTitle{font:clamp(44px,10vw,142px)/1.1 Anton;text-transform:uppercase;letter-spacing:-.025em}
+.filmTitle small{letter-spacing:.34em;margin-bottom:15px}
+.logoReveal{font-style:italic;letter-spacing:-.045em;filter:drop-shadow(0 6px 0 #280b05)}
+.logoReveal em{color:#ff742c}
+.logoReveal svg{height:.82em;margin-right:.09em}
+.chapterSlate{top:17%;color:white;letter-spacing:.075em;font-size:clamp(18px,2vw,29px)}
+.filmProgress{position:absolute;inset:auto 5% max(10px,env(safe-area-inset-bottom)) 5%;height:2px;background:#fff2}
+.filmProgress div{height:100%;background:#ff9e58;transform-origin:left;transform:scaleX(0)}
+@keyframes caption{0%,100%{opacity:0;translate:0 6px}12%,85%{opacity:1;translate:0}}
+@keyframes filmPush{from{transform:translateY(-50%) scale(.93)}to{transform:translateY(-50%) scale(1.05)}}
+@media(max-height:500px){.filmLine{bottom:12%;font-size:16px}.filmLine img{width:48px}.filmTitle{font-size:15vh}}
+@media(prefers-reduced-motion:reduce){.filmTitle,.filmFrame,.chapterSlate{animation:none}}

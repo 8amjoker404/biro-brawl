@@ -29,6 +29,11 @@ try {
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
   const click = (t) => p.getByText(t, { exact: true }).click();
   await p.getByText(/Story/).first().click();
+  await click("Practice for reputation");
+  await p.keyboard.press("Escape");
+  await click("Open ladder");
+  await click("Practice for reputation");
+  await p.keyboard.press("Escape");
   await click("Challenge Chip");
   await click("Finish test");
   await p.getByText("Added to My pens").waitFor();
@@ -37,9 +42,11 @@ try {
   await p.getByRole("button", { name: /^Equip / }).click();
   await click("Rematch");
   await click("Finish test");
-  await p.getByText("Already in My pens").waitFor();
+  await p.getByText(/Rival already beaten/).waitFor();
   const saved = await p.evaluate(() => JSON.parse(localStorage.biro1));
   assert.deepEqual(saved.owned, [0, 5, 4]);
+  assert.equal(saved.cash, 50);
+  assert.equal(saved.rep, 200);
   assert.equal(saved.pen, 4);
   assert.equal(saved.rank, 1);
   assert.deepEqual(errors, []);

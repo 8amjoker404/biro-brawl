@@ -3,15 +3,19 @@ export function artwork(w, h, draw) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  draw(c.getContext("2d"));
+  const ctx = c.getContext("2d");
+  ctx.save();
+  draw(ctx);
+  ctx.restore();
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   return map;
 }
-export function desktop(id, venue) {
-  return artwork(3072, 1728, (g) => {
-    g.scale(2, 1.125);
+export function desktop(id, venue, grain) {
+  const width = grain?.width || 1536;
+  return artwork(width, (width * 9) / 16, (g) => {
+    g.scale(width / 1536, ((width / 1536) * 9) / 16);
     let seed = 111 + id;
     const rand = () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -19,30 +23,28 @@ export function desktop(id, venue) {
     g.fillRect(0, 0, 1536, 1536);
     const wood = [0, 1, 3].includes(id);
     if (wood) {
-      for (let i = 0; i < 2100; i++) {
-        const y = i * 0.74;
-        g.beginPath();
-        for (let x = 0; x <= 1540; x += 32) {
-          const knot = Math.exp(
-            -((x - 973) ** 2 / 22000 + (y - 510) ** 2 / 4100),
-          );
-          g.lineTo(
-            x,
-            y +
-              2 * Math.sin(x * 0.011 + y * 0.06) +
-              6 * Math.sin(0.003 * x + 0.02 * y) +
-              knot * (y - 510) * 0.8,
-          );
-        }
-        g.strokeStyle = rand() < 0.5 ? "#37140630" : "#ffd9982a";
-        g.lineWidth = 0.15 + rand() * 0.94;
-        g.stroke();
+      if (grain) {
+        g.drawImage(
+          grain,
+          0,
+          width * (1 - woodOffset(id) - 9 / 16),
+          width,
+          (width * 9) / 16,
+          0,
+          0,
+          1536,
+          1536,
+        );
+        g.fillStyle = ["#bc794967", "#220f0b65", "", "#ffe1ac70"][id];
+        g.fillRect(0, 0, 1536, 1536);
       }
-      for (let i = 0; i < 340; i++) {
+      for (let j = 0; j < 52; j++) {
         const x = rand() * 1536,
           y = rand() * 1536;
-        g.fillStyle = "#32120026";
-        g.fillRect(x, y, rand() * 26, 0.85);
+        g.fillStyle = "#fee5c361";
+        g.fillRect(x, y + 2, 2 + rand() * 6, 2);
+        g.fillStyle = "#38160978";
+        g.fillRect(x, y, 2 + rand() * 6, 2);
       }
       for (let edge = 0; edge < 4; edge++) {
         g.save();
@@ -58,29 +60,6 @@ export function desktop(id, venue) {
         for (let j = 0; j < 130; j++)
           g.fillRect(rand() * 1536, 0, rand() * 18, rand() * 6);
         g.restore();
-      }
-      for (let n = 0; n < 5600; n++) {
-        const x = rand() * 2000 - 550,
-          y = rand() * 1536;
-        g.strokeStyle = rand() < 0.52 ? "#36120521" : "#ffe2ac1c";
-        g.lineWidth = rand() * 3;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.bezierCurveTo(
-          x + 175,
-          y + 8 * Math.sin(y / 50),
-          x + 300,
-          y + rand() * 4,
-          x + rand() * 780,
-          y + 2,
-        );
-        g.stroke();
-      }
-      for (let y = 0; y < 1536; y += id === 0 ? 256 : 512) {
-        g.fillStyle = "#20080870";
-        g.fillRect(0, y, 1536, 3);
-        g.fillStyle = "#ffe4b240";
-        g.fillRect(0, y + 3, 1536, 2);
       }
     } else if (id === 4) {
       const chips = [
@@ -206,28 +185,121 @@ export function desktop(id, venue) {
   });
 }
 
-export function timber(map, roughness) {
-  const relief = artwork(1536, 864, (g) => {
-    g.filter = "grayscale(1) contrast(1.45)";
-    g.drawImage(map.image, 0, 0, 1536, 864);
+const woodOffset = (id) => [0.13, 0.36, 0, 0.02][id];
+// Keep the same texel density on the worktop, bevels and drawer faces.
+export function woodUV(geometry, w, h, d, top = false) {
+  const uv = geometry.attributes.uv;
+  const dims = [
+    [d, h],
+    [d, h],
+    [w, d],
+    [w, d],
+    [w, h],
+    [w, h],
+  ];
+  for (let i = 0; i < uv.count; i++) {
+    const face = Math.floor((i * 6) / uv.count);
+    if (top && face === 2) continue;
+    const [width, height] = dims[face];
+    uv.setXY(
+      i,
+      0.5 + ((uv.getX(i) - 0.5) * width) / 960,
+      (top ? 0.04 : 0.29) + ((0.5 - uv.getY(i)) * -height) / (top ? 540 : 960),
+    );
+  }
+  return geometry;
+}
+
+export function woodLibrary(redraw) {
+  const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
+  const width = mobile ? 1024 : 2048;
+  let disposed = false;
+  const jobs = [];
+  function load(name, size, base) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+    const img = new Image();
+    img.src = (mobile ? "/materials/mobile/" : "/materials/") + name + ".jpg";
+    jobs.push(
+      img
+        .decode()
+        .then(() => ctx.drawImage(img, 0, 0, size, size))
+        .catch(() => console.warn("Missing wood map", name)),
+    );
+    return canvas;
+  }
+  const grain = load("grain", width, "#965337"),
+    normal = load("fibre", width / 2, "#8080ff"),
+    rough = load("varnish", width / 2, "#888888");
+  const active = new Set();
+  let ready = false;
+  Promise.all(jobs).then(() => {
+    if (disposed) return;
+    ready = true;
+    for (const update of active) update();
+    redraw();
   });
-  relief.colorSpace = T.NoColorSpace;
-  const occlusion = artwork(512, 256, (g) => {
-    g.fillStyle = "white";
-    g.fillRect(0, 0, 512, 256);
-    g.lineWidth = 5;
+  function material(id) {
+    const drawer = id === undefined;
+    const map = drawer
+      ? new T.CanvasTexture(grain)
+      : desktop(id, { base: "#995639" }, grain);
+    map.colorSpace = T.SRGBColorSpace;
+    const normalMap = new T.CanvasTexture(normal),
+      roughnessMap = new T.CanvasTexture(rough);
+    for (const tex of [map, normalMap, roughnessMap]) {
+      tex.anisotropy = mobile ? 2 : 4;
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!drawer && tex !== map) {
+        tex.repeat.y = 9 / 16;
+        tex.offset.y = woodOffset(id);
+      }
+    }
+    const finish = new T.MeshStandardMaterial({
+      map,
+      normalMap,
+      roughnessMap,
+      normalScale: new T.Vector2(0.44, 0.44),
+      roughness: drawer ? 1 : id === 1 ? 0.8 : id === 3 ? 0.94 : 1,
+      color: drawer ? 0xb18e80 : 0xffffff,
+      envMapIntensity: 1.15,
+    });
+    if (!drawer) {
+      finish.aoMap = edgeOcclusion(0.24);
+    }
+    const update = () => {
+      if (!drawer) {
+        const painted = desktop(id, { base: "#995639" }, grain);
+        map.image = painted.image;
+        painted.dispose();
+      }
+      for (const tex of [map, normalMap, roughnessMap]) tex.needsUpdate = true;
+    };
+    if (!ready) active.add(update);
+    finish.addEventListener("dispose", () => active.delete(update));
+    return finish;
+  }
+  return {
+    material,
+    dispose() {
+      disposed = true;
+      active.clear();
+    },
+  };
+}
+
+export function edgeOcclusion(strength) {
+  const map = artwork(256, 192, (g) => {
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 256, 192);
+    g.lineWidth = 8;
+    g.strokeStyle = g.shadowColor = "rgba(0,0,0," + strength + ")";
     g.shadowBlur = 13;
-    g.shadowColor = "#000";
-    g.strokeRect(-3, -3, 518, 262);
+    g.strokeRect(-4, -4, 264, 200);
   });
-  occlusion.colorSpace = T.NoColorSpace;
-  return new T.MeshStandardMaterial({
-    map,
-    roughness: Math.min(1, roughness * 1.7),
-    bumpMap: relief,
-    bumpScale: 0.42,
-    roughnessMap: relief,
-    aoMap: occlusion,
-    aoMapIntensity: 0.63,
-  });
+  map.colorSpace = T.NoColorSpace;
+  return map;
 }

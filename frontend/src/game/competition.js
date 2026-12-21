@@ -1,0 +1,441 @@
+import Matter from "matter-js";
+import { round, shoot, impulse, outside, fall } from "./physics.js";
+import { tune } from "../data/pens.js";
+
+export const today = () => new Date().toISOString().slice(0, 10);
+export const modes = [
+  ["Classic Duel", "Win two rounds. Knock the other pen off the desk."],
+  [
+    "Extreme Rules",
+    "First to three. Weighted tips, taped grips and a faster surface.",
+  ],
+  [
+    "Squad Battle",
+    "Choose three pens. Tap any surviving teammate to take the shot. Eliminate all three rivals.",
+  ],
+  [
+    "Ink Break",
+    "Crack a cap, barrel or tail twice to break it. Ring-outs also win.",
+  ],
+  [
+    "Survival Rally",
+    "One pen, ten rivals. Survive every duel without losing a round.",
+  ],
+  ["Battle Royale", "Six independent pens. Last one on the desk wins."],
+  [
+    "King of the Desk",
+    "Hold the centre against five challengers. After six shots, closest to centre wins.",
+  ],
+  [
+    "Trick Shot",
+    "Land three hits in six attempts. Strike from the tip, centre, then tail.",
+  ],
+  ["Sudden Death", "One round. One knockout."],
+  ["Mystery Battle", "Random pens, arena and friction. First to two wins."],
+];
+export const levels = ["Rookie", "Skilled", "Expert", "Master", "Adaptive"];
+export const styles = ["Aggressive", "Defensive", "Tactical", "Unpredictable"];
+const centre = (p) => Math.hypot(p.x - 300, p.y - 300);
+const safety = (p) =>
+  Math.min(480 - Math.abs(p.x - 300), 270 - Math.abs(p.y - 300));
+const team = (m, i) => (m === 5 ? i : i % 2);
+export const owns = (s, i) =>
+  s.pieces[i] && !s.pieces[i].out && team(s.mode, i) === s.turn;
+export const goal = (m) => [2, 3, 1, 1, 10, 1, 5, 3, 1, 2][m];
+const unit = (id, x, y, angle, mod = {}) => ({
+  id,
+  x,
+  y,
+  angle,
+  mod,
+  damage: [0, 0, 0],
+});
+function setup(s) {
+  const { mode: m, kit, score, mods } = s;
+  const n = score[0] + score[1],
+    king = m === 6;
+  const a = kit[0],
+    b = s.foe ?? (4 + n * 7) % 32;
+  const enemy = b === a && s.foe == null ? (b + 1) % 32 : b;
+  const mk = (id, i, x, y) =>
+    unit(id, x, y, i % 2 ? 0.15 : -0.24, {
+      ...(i % 2 ? {} : mods[id]),
+      ...(m === 1 ? { weight: -1, wrap: true } : {}),
+    });
+  s.pieces = [
+    mk(a, 0, 300, king ? 300 : 420),
+    mk(enemy, 1, 300, king ? 105 : 180),
+  ];
+  if (m === 2 || m === 5) {
+    s.pieces = Array.from({ length: 6 }, (_, i) => {
+      const x = 300 + [0, -265, 265][i >> 1];
+      return mk(
+        m === 2 && i % 2 === 0 ? kit[i >> 1] : i ? (a + i * 5) % 32 : a,
+        i,
+        x,
+        i % 2 ? 158 : 442,
+      );
+    });
+  }
+  if (m === 7) {
+    s.pieces[0].angle = 0;
+    s.pieces[1].x = 300 + [-54, 0, 54][score[0]];
+    s.pieces[1].y = 254;
+  }
+  s.turn = m === 7 ? 0 : king ? 1 : (n + s.first) % 2;
+  s.moves = 0;
+  return s;
+}
+export function start({
+  mode = 0,
+  kit = [0],
+  venue = 0,
+  mods = {},
+  level = 1,
+  foe,
+  first = 0,
+  seed = Math.floor(Math.random() * 1e8),
+} = {}) {
+  const mystery = mode === 9;
+  return setup({
+    mode,
+    kit: mystery ? [seed % 32] : kit,
+    mods: mystery ? {} : mods,
+    venue: mystery ? Math.floor(seed / 32) % 6 : venue,
+    level,
+    foe: mystery ? (seed + 13) % 32 : foe,
+    first,
+    seed,
+    drag:
+      mode === 1 ? 0.78 : mystery ? [0.7, 1.35][Math.floor(seed / 192) % 2] : 1,
+    score: [0, 0],
+    serial: 0,
+    winner: null,
+    stats: Array.from({ length: 6 }, () => ({
+      shots: 0,
+      hits: 0,
+      outs: 0,
+      spin: 0,
+    })),
+  });
+}
+export function frame(pieces) {
+  return pieces.map((p) => [
+    p.x - 300 - tune(p.id, p.mod).balance * Math.cos(p.angle),
+    p.y - 300 - tune(p.id, p.mod).balance * Math.sin(p.angle),
+    p.angle,
+    p.drop || 0,
+    p.pitch || 0,
+    p.air || 0,
+    p.roll || 0,
+    p.id,
+    p.mod,
+    p.out,
+    p.damage,
+  ]);
+}
+export function legal(s, { index, angle, power, offset }) {
+  if (
+    s.winner !== null ||
+    !Number.isInteger(index) ||
+    !owns(s, index) ||
+    ![angle, power, offset].every(Number.isFinite) ||
+    power < 0.1 ||
+    power > 1 ||
+    Math.abs(angle) > 100
+  )
+    return false;
+  const p = s.pieces[index],
+    spec = tune(p.id, p.mod);
+  return Math.abs(offset + spec.balance) <= spec.length / 2 + 0.001;
+}
+function simulate(s, shot, preview) {
+  const pieces = structuredClone(s.pieces);
+  const world = round(shot.index, 0, 0, [], s.venue, {}, pieces);
+  const { engine, pens } = world;
+  pens.forEach((p, i) => {
+    if (pieces[i].out) Matter.Composite.remove(engine.world, p);
+    p.slot = i;
+    p.frictionAir *= s.drag;
+  });
+  const hit = new Set(),
+    frames = [],
+    contacts = [];
+  Matter.Events.on(engine, "collisionStart", ({ pairs }) => {
+    for (const pair of pairs) {
+      const a = pair.bodyA.parent,
+        b = pair.bodyB.parent;
+      const speed = Math.hypot(
+        a.velocity.x - b.velocity.x,
+        a.velocity.y - b.velocity.y,
+      );
+      const pt = pair.collision.supports[0];
+      if (!pt || speed < 0.25) continue;
+      for (const [p, q] of [
+        [a, b],
+        [b, a],
+      ]) {
+        if (q.slot === shot.index) hit.add(p.slot);
+        if (s.mode === 3 && !pieces[p.slot].cracked && speed > 1) {
+          const along =
+            (pt.x - p.position.x) * Math.cos(p.angle) +
+            (pt.y - p.position.y) * Math.sin(p.angle) +
+            p.spec.balance;
+          const zone =
+            along < -p.spec.length / 6 ? 0 : along > p.spec.length / 6 ? 2 : 1;
+          if (!contacts.some((c) => c.index === p.slot)) {
+            contacts.push({ index: p.slot, zone });
+            if (++pieces[p.slot].damage[zone] >= 2)
+              pieces[p.slot].cracked = true;
+          }
+        }
+      }
+    }
+  });
+  const kick = impulse(pens[shot.index], shot.angle, shot.power, shot.offset);
+  shoot(world, kick);
+  let still = 0,
+    contactAt = -1;
+  for (let t = 0; t < (preview ? 65 : 300); t++) {
+    for (let j = 0; j < 2; j++) Matter.Engine.update(engine, 1000 / 120);
+    if (hit.size && contactAt < 0) contactAt = t;
+    pens.forEach((p, i) => {
+      const v = pieces[i];
+      if (v.out) return;
+      if (outside(p.position) || p.air) {
+        p.collisionFilter.mask = 0;
+        if (preview) v.out = true;
+        else fall(p);
+      }
+      Object.assign(v, {
+        x: p.position.x,
+        y: p.position.y,
+        angle: p.angle,
+        roll: p.roll,
+        drop: p.drop,
+        pitch: p.pitch,
+        air: p.air,
+      });
+    });
+    if (!preview) frames.push(frame(pieces));
+    still = pens.every(
+      (p, i) =>
+        pieces[i].out ||
+        (p.speed < 0.045 && p.angularSpeed < 0.0006 && (!p.air || p.landed)),
+    )
+      ? still + 1
+      : 0;
+    if (still >= 5) break;
+  }
+  for (const v of pieces) if (v.air || v.cracked) v.out = true;
+  return {
+    pieces,
+    frames,
+    hits: hit.size,
+    spin: Math.abs(kick.spin),
+    contactAt,
+  };
+}
+export function playTurn(s, shot) {
+  if (!legal(s, shot)) throw Error("Invalid shot");
+  const sim = simulate(s, shot, false),
+    m = s.mode;
+  const next = {
+    ...s,
+    pieces: sim.pieces,
+    serial: s.serial + 1,
+    moves: s.moves + 1,
+    stats: structuredClone(s.stats),
+    score: [...s.score],
+  };
+  const stats = next.stats[s.turn];
+  stats.shots++;
+  stats.hits += sim.hits;
+  stats.spin = Math.max(stats.spin, sim.spin);
+  const alive = [];
+  next.pieces.forEach((p, i) => {
+    if (!p.out) alive.push(i);
+    else if (!s.pieces[i].out && team(m, i) !== s.turn) stats.outs++;
+  });
+  if (
+    (m === 2 || m === 5) &&
+    alive.length > 1 &&
+    next.moves >= 9 &&
+    (next.moves - 9) % 4 === 0 &&
+    new Set(alive.map((i) => team(m, i))).size > 1
+  ) {
+    alive.sort((a, b) => centre(next.pieces[a]) - centre(next.pieces[b]));
+    next.pieces[alive.pop()].out = true;
+  }
+  const sides = new Set(alive.map((i) => team(m, i)));
+  const limit = m === 6 ? 6 : m === 2 || m === 5 ? 42 : 18;
+  let win = null;
+  if (m === 7) {
+    const spec = tune(s.pieces[0].id, s.pieces[0].mod);
+    const x = shot.offset + spec.balance;
+    const zone = Math.abs(x) < spec.length / 6 ? 1 : x < 0 ? 0 : 2;
+    if (sim.hits && zone === s.score[0] && !next.pieces[0].out) next.score[0]++;
+    else next.score[1]++;
+    if (next.score[0] === 3 || next.serial === 6)
+      next.winner = next.score[0] === 3 ? 0 : 1;
+    else setup(next);
+  } else {
+    if (!alive.length) {
+      setup(next);
+      next.turn = 1 - (s.turn % 2);
+    } else if (sides.size === 1) win = [...sides][0];
+    else if (next.moves >= limit) {
+      const sorted = alive.sort(
+        (a, b) => centre(next.pieces[a]) - centre(next.pieces[b]),
+      );
+      win = team(m, sorted[0]);
+      if (m === 2) {
+        const count = alive.filter((i) => i % 2 === 0).length;
+        if (count * 2 !== alive.length) win = count * 2 > alive.length ? 0 : 1;
+      }
+    } else {
+      next.turn = (s.turn + 1) % (m === 5 ? 6 : 2);
+      while (!sides.has(next.turn)) next.turn = (next.turn + 1) % 6;
+    }
+    if (win !== null) {
+      if (m === 5) next.score[win === 0 ? 0 : 1] = 1;
+      else next.score[win]++;
+      if (
+        next.score[win === 0 ? 0 : 1] >= goal(m) ||
+        ([4, 6].includes(m) && win !== 0)
+      )
+        next.winner = win;
+      else setup(next);
+    }
+  }
+  return { state: next, frames: sim.frames, contactAt: sim.contactAt, shot };
+}
+export function choose(
+  s,
+  side = s.turn,
+  style = side % 4,
+  random = Math.random,
+) {
+  const player = s.stats[0];
+  const level =
+    s.level === 4
+      ? Math.min(
+          3,
+          Math.floor(
+            1 +
+              (2 * player.hits) / Math.max(1, player.shots) +
+              (s.score[0] > s.score[1] ? 1 : 0),
+          ),
+        )
+      : s.level;
+  let best = -Infinity,
+    choice;
+  const actors = s.pieces.map((_, i) => i).filter((i) => owns(s, i));
+  for (let k = 0; k < [3, 6, 12, 22][level]; k++) {
+    const index = actors[k % actors.length],
+      a = s.pieces[index],
+      spec = tune(a.id, a.mod);
+    const rivals = s.pieces
+      .filter((p, i) => !p.out && team(s.mode, i) !== side)
+      .sort(
+        (b, c) =>
+          Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(a.x - c.x, a.y - c.y),
+      );
+    const b = rivals[Math.floor(k / 4) % rivals.length];
+    const escape = k % 7 === 6;
+    // For a combination, strike the first rival on the side opposite the second.
+    const chain = level >= 2 && rivals.length > 1 && k % 4 === 3;
+    const target = chain ? rivals.find((p) => p !== b) : null;
+    const axis = Math.atan2(b.y - a.y, b.x - a.x);
+    const cut = target
+      ? Math.sin(Math.atan2(target.y - b.y, target.x - b.x) - axis)
+      : 0;
+    const lead =
+      !chain && level >= 2 && k % 3 === 1
+        ? (k % 2 ? 1 : -1) * tune(b.id, b.mod).length * 0.33
+        : 0;
+    const aim = escape
+      ? { x: 300, y: 300 }
+      : {
+          x: b.x + lead * Math.cos(b.angle),
+          y: b.y + lead * Math.sin(b.angle),
+        };
+    const noise = [0.54, 0.26, 0.11, 0.045][level];
+    const offset =
+      s.mode === 7
+        ? [-0.33, 0, 0.33][s.score[0]] * spec.length - spec.balance
+        : Math.min(
+            spec.length / 2 - spec.balance,
+            Math.max(
+              -spec.length / 2 - spec.balance,
+              chain || k % 4 === 0 ? 0 : (random() - 0.5) * spec.length * 0.68,
+            ),
+          );
+    const shot = {
+      index,
+      angle:
+        Math.atan2(aim.y - a.y, aim.x - a.x) +
+        (random() - 0.5) * noise +
+        (chain ? -cut * 0.15 : k % 5 === 4 ? 0.18 : 0),
+      power: Math.min(
+        1,
+        (escape ? 0.48 : k % 4 === 0 ? 1 : 0.55 + random() * 0.5) *
+          (level === 0 && k !== 0 ? 0.85 : 1),
+      ),
+      offset,
+    };
+    const sim = simulate(s, shot, true);
+    let score =
+      sim.hits * [70, 12, 42, 30][style] + (style === 3 ? random() * 125 : 0);
+    sim.pieces.forEach((p, i) => {
+      if (s.pieces[i].out) return;
+      const friend = team(s.mode, i) === side;
+      const loss = p.out ? 1200 : safety(s.pieces[i]) - safety(p);
+      score += loss * (friend ? -[0.65, 1.7, 1, 1][style] : 1);
+      if (p.out && friend) score -= 900;
+      if (
+        s.mode === 6 ||
+        s.moves >= 16 ||
+        ([2, 5].includes(s.mode) && s.moves >= 8)
+      )
+        score += (friend ? -1 : 1) * (centre(p) - centre(s.pieces[i])) * 1.5;
+      if (s.mode === 3)
+        score += (friend ? -1 : 1) * p.damage.reduce((v, n) => v + n * 55, 0);
+    });
+    // Test an immediate counter from the closest surviving adversary.
+    if (level >= 2 && !sim.pieces[index].out && k % 3 === 0) {
+      const me = sim.pieces[index];
+      let enemy = -1,
+        nearest = Infinity;
+      sim.pieces.forEach((p, i) => {
+        if (p.out || team(s.mode, i) === side) return;
+        const distance = Math.hypot(me.x - p.x, me.y - p.y);
+        if (distance < nearest) {
+          nearest = distance;
+          enemy = i;
+        }
+      });
+      if (enemy >= 0) {
+        const source = sim.pieces[enemy];
+        const reply = simulate(
+          { ...s, pieces: sim.pieces },
+          {
+            index: enemy,
+            offset: 0,
+            power: 1,
+            angle: Math.atan2(me.y - source.y, me.x - source.x),
+          },
+          true,
+        );
+        score -= reply.pieces[index].out
+          ? 610
+          : Math.max(0, safety(me) - safety(reply.pieces[index])) * 0.45;
+      }
+    }
+    if (score > best) {
+      choice = shot;
+      best = score;
+    }
+  }
+  return choice;
+}

@@ -3,7 +3,7 @@ import { introDuration } from "../scenes/duelCamera";
 import FlickHand from "../components/FlickHand";
 import { pens } from "../data/catalog";
 import { venues } from "../data/venues";
-import { planShot } from "../game/rivals";
+import { choose, start } from "../game/competition.js";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
@@ -40,7 +40,7 @@ export default function Match({
   const pointer = useRef(null);
   const [rolling, move] = useState(false);
   const [preview, show] = useState(null);
-  const [phase, setPhase] = useState("far");
+  const [phase, setPhase] = useState(rank===undefined?"far":"play");
   const ready = phase === "play";
   useEffect(() => {
     if (ready || paused) return;
@@ -213,8 +213,22 @@ export default function Match({
         if (!local && s.turn === 1) {
           s.wait = (s.wait || 0) + 1;
           if (s.wait > 28) {
-            const [a, b] = s.pens.map((p) => p.position);
-            s.plan ??= planShot(a, b, level, rank);
+            if (!s.plan) {
+              const model = start({
+                level: Math.min(3, level + (rank >= 6 ? 1 : 0)),
+                venue,
+              });
+              model.turn = 1;
+              model.pieces = s.pens.map((p, i) => ({
+                ...model.pieces[i],
+                ...p.position,
+                angle: p.angle,
+                id: p.spec.id,
+                mod: i ? {} : mod || {},
+              }));
+              const shot = choose(model, 1, (rank ?? level) % 4);
+              s.plan = [shot.offset, shot.angle, shot.power];
+            }
             const hint = botAim(
               s.plan[0],
               s.plan[1],

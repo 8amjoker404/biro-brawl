@@ -1,13 +1,17 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
-import { tune, profile } from "../data/pens";
+import { tune, profile } from "../data/pens.js";
+import { supports, contactShadow, deskY, floorY } from "./contact.js";
 export function penModel(parent) {
-  const group = new T.Group();
-  parent.add(group);
+  const root = new T.Group(),
+    group = new T.Group(),
+    shadow = contactShadow();
+  root.add(group, shadow);
+  parent.add(root);
   let previous = "";
-  group.userData.build = (id, mod = {}) => {
+  root.userData.build = (id, mod = {}) => {
     const p = tune(id, mod),
-      key = [id, p.color, p.wrap, p.weight].join("/");
+      key = [id, p.color, p.wrap, p.weight, mod.damage?.join("")].join("/");
     if (previous === key) return;
     previous = key;
     group.children.forEach((o) => {
@@ -147,7 +151,61 @@ export function penModel(parent) {
       part(x - 3, x + 3, r * 1.1, coat("#dda958", 0.23, 0.75));
       part(x - 0.52, x + 0.52, r * 1.11, rubber);
     }
-    group.userData.radius = r;
+    mod.damage?.forEach((damage, i) => {
+      if (!damage) return;
+      const x = (i - 1) * L * 0.64,
+        ink = coat("#111444", 0.16);
+      for (let k = 0; k < 4; k++) {
+        const mark = part(x + k - 2, x + k - 1, r * 1.08, ink);
+        mark.rotation.x = k * 0.32;
+      }
+      const blob = put(
+        new T.SphereGeometry(1, 14, 9),
+        ink,
+        x,
+        -r * 0.77,
+        r * 0.5,
+      );
+      blob.scale.set(damage * 10, 1.6, damage * 7);
+    });
+    const support = supports(group, p.balance);
+    shadow.scale.set(p.length * 1.14, p.width * 3.2, 1);
+    root.userData.place = (
+      x,
+      z,
+      yaw,
+      roll = 0,
+      scale = 1,
+      surface = deskY,
+      lift = 0,
+      pitch = 0,
+      drop = 0,
+    ) => {
+      const { tilt, height } = support(roll);
+      const flying = drop > 0;
+      const landed = drop >= -floorY + r - 0.001;
+      const angle = flying && !landed ? pitch : tilt + pitch;
+      root.rotation.set(0, yaw, 0);
+      root.scale.setScalar(scale);
+      group.rotation.set(roll, 0, angle, "YZX");
+      const y = flying
+        ? Math.max(
+            floorY + height + L * Math.abs(Math.sin(pitch)),
+            height - drop,
+          )
+        : surface + scale * height + lift;
+      root.position.set(x, y, z);
+      shadow.visible = !flying && Math.abs(lift) < 18;
+      if (shadow.visible) {
+        shadow.position.y = (surface - y + 0.12) / scale;
+        shadow.material.uniforms.strength.value =
+          0.6 * (1 - Math.abs(lift) / 18);
+        shadow.material.uniforms.bounds.value.set(
+          surface < 0 ? 183 : 475,
+          surface < 0 ? 1000 : 265,
+        );
+      }
+    };
   };
-  return group;
+  return root;
 }

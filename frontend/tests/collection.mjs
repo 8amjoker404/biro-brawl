@@ -39,7 +39,7 @@ try {
   const mod = await p.evaluate(() => JSON.parse(localStorage.biro1).mods[0]);
   assert.equal(mod.weight, 1);
   assert.ok(mod.wrap);
-  await click("Vs friend");
+  await click("VS Friends");
   await click("Start duel");
   await p.locator(".duelCaption").waitFor();
   await p.screenshot({ path: "/tmp/duelPreview.jpg" });

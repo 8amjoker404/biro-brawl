@@ -49,7 +49,7 @@ try {
   await click("Done");
   await wait(800);
   await p.keyboard.press("Escape");
-  await click("Vs friend");
+  await click("VS Friends");
   await click("Start duel");
   await p.locator(".match:not(.introducing) .desk").waitFor();
   for (const y of [710, 365]) {
@@ -64,7 +64,7 @@ try {
       await wait(3200);
       await p.getByLabel("Pause").click();
       await click("Quit match");
-      await click("Vs friend");
+      await click("VS Friends");
       await click("Start duel");
       await p.getByText(/Skip intro/).click();
       await wait(500);

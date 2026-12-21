@@ -23,6 +23,7 @@ try {
   });
   await p.reload();
   await p.locator(".story").click();
+  await p.getByText("Open ladder").click();
   await p.getByLabel("View Maya").click();
   await p.waitForTimeout(950);
   await p.screenshot({ path: "/tmp/maya.jpg" });

@@ -1,3 +1,10 @@
+import Film from "./story/Film";
+import {storyFilm} from "./story/timeline";
+import ModeSelect from "./components/ModeSelect";
+import Online from "./pages/Online";
+import Arena from "./pages/Arena";
+import { start, today } from "./game/competition";
+import "./styles/competition.css";
 import PenReward from "./components/PenReward";
 import Collection from "./pages/Collection";
 import { models } from "./data/pens";
@@ -64,10 +71,15 @@ export default function App() {
     [paused, pause] = useState(false),
     [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
-    [scene, cut] = useState(0);
+    [film, screen] = useState(null);
   const [starter, selectStarter] = useState(4);
   const [venue, preview] = useState(d.venue),
     [origin, returnTo] = useState("");
+  const [practiceOrigin, setPracticeOrigin] = useState("History");
+  function practice() {
+    setPracticeOrigin(page);
+    go("Practice");
+  }
   function browse() {
     returnTo(page);
     preview(d.venue);
@@ -164,8 +176,49 @@ export default function App() {
   const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
   const [attempt, restart] = useState(0);
-  const story = () => go(d.started ? "Ladder" : "New story");
+  const [competition, launch] = useState(null);
+  const [modeIndex, selectMode] = useState(0);
+  const [paid, rewarded] = useState(false);
+  const sealed = useRef(false);
+  const story = () => go(d.started ? "History" : "New story");
+  const hub = ["Computer", "Online"].includes(page);
+  function home() {
+    launch(null);
+    go("");
+    pause(false);
+    view(false);
+  }
+  function begin(options) {
+    selectMode(options.mode);
+    launch({ initial: start(options), options });
+    restart((n) => n + 1);
+  }
+  function record(s) {
+    if (s.winner !== 0) return;
+    const records = {
+      ...d.records,
+      [s.mode]: Math.min(d.records?.[s.mode] ?? Infinity, s.stats[0].shots),
+    };
+    const daily = competition.options.daily;
+    edit({
+      records,
+      wins: d.wins + 1,
+      ...(daily === today() && d.daily !== daily
+        ? { daily, cash: d.cash + 50 }
+        : {}),
+    });
+  }
   const back = () => {
+    if(film){screen(null);return;}
+    if (hub) {
+      const scope = document.querySelector(".arenaOverlay") || document;
+      scope.querySelector("[data-back]")?.click();
+      return;
+    }
+    if (page === "Ladder") {
+      go("History");
+      return;
+    }
     if (claiming) {
       claim(false);
       return;
@@ -181,11 +234,11 @@ export default function App() {
     if (game && !result) pause(!paused);
     else if (result) exit();
     else if (page === "Venues") go(origin);
-    else if (page === "Free period" && d.started) go("Ladder");
+    else if (page === "Practice") go(practiceOrigin);
     else if (page === "Edit profile") go("Profile");
     else if (page === "Story look") go("New story");
     else if (page === "Starter") go("New story");
-    else if (page === "Intro") go("Starter");
+
     else go("");
   };
   useEffect(() => {
@@ -195,8 +248,12 @@ export default function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  function play(mode, i) {
+  function play(mode, i, alreadyPaid = false,starterProfile=null) {
+    sealed.current = false;
+    rewarded(false);
+    view(false);
     const ladder = mode === "Ladder";
+    if(ladder) screen(storyFilm(starterProfile?"opening":"intro",starterProfile||d,i));
     setGame({
       venue: ladder ? homeCourts[i] : d.venue,
       mode,
@@ -204,6 +261,7 @@ export default function App() {
       level: ladder ? d.level : i,
       opponent: mode === "Local" ? "Player 2" : ladder ? rivals[i] : peers[i],
       portrait: ladder ? 10 - i : [3, 8, 1][i],
+      alreadyPaid,
       hadPen: d.owned.includes(rankPens[i]),
       reward: ladder ? rankPens[i] : [4, 6, 5][i],
     });
@@ -212,40 +270,45 @@ export default function App() {
     end(null);
     go("");
   }
-  function exit() {
-    go(["Free period", "Ladder"].includes(game.mode) ? "Ladder" : "");
+  function exit(quit = false) {
+    view(false);
+    go(
+      quit || game.mode === "Local"
+        ? ""
+        : game.mode === "Practice"
+          ? practiceOrigin
+          : "Ladder",
+    );
     setGame(null);
     end(null);
     pause(false);
     pick(Math.min(d.rank, 9));
   }
   function finish(scores) {
+    if (sealed.current) return;
+    sealed.current = true;
     const won = scores[0] === 2;
     const advance = game.mode === "Ladder" && game.i === d.rank;
-    if (won && game.mode !== "Local")
-      edit({
+    const pay =
+      won && !game.alreadyPaid && (advance || game.mode === "Practice");
+    rewarded(pay);
+    const changes=pay?{
         wins: d.wins + 1,
         cash: d.cash + 50,
-        rep: d.rep + (game.mode === "Free period" ? 50 : advance ? 100 : 0),
+        rep: d.rep + (game.mode === "Practice" ? 50 : advance ? 100 : 0),
         rank: d.rank + Number(advance),
         owned: [...new Set([...d.owned, game.reward])],
-      });
-    claim(won && game.mode === "Ladder");
+      }:{};
+    if(game.mode==="Ladder"){
+       const prior=d.encounters?.[game.i]||{};
+       const memory={wins:(prior.wins||0)+Number(won),losses:(prior.losses||0)+Number(!won),last:won?"win":"loss"};
+       changes.encounters={...d.encounters,[game.i]:memory};
+       screen(storyFilm("outro",{...d,...changes},game.i,scores));
+    }
+    if(Object.keys(changes).length)edit(changes);
+    claim(won && advance);
     end(scores);
   }
-  const lines = [
-    "Everyone at this school knows the sound of a pen hitting the floor.",
-    d.name + ", the last desk is yours. For now.",
-    "The bell rings. A challenger slides a pen across your desk.",
-  ];
-  useEffect(() => {
-    if (page !== "Intro") return;
-    const t = setTimeout(
-      () => (scene === 2 ? go("Starter") : cut(scene + 1)),
-      3400,
-    );
-    return () => clearTimeout(t);
-  }, [page, scene]);
   useEffect(() => {
     if (reaction) {
       const t = setTimeout(() => react(""), 1300);
@@ -281,13 +344,16 @@ export default function App() {
   );
   return (
     <main
-      className={game ? "playing" : ""}
+      className={game || film ? "playing" : ""}
       onClick={(e) => {
         if (d.sound && e.target.closest("button")) penSound("button");
       }}
     >
       <Room
         venue={
+          (film ? homeCourts[film.i] : undefined) ??
+          competition?.initial.venue ??
+          (page === "Online" ? 0 : undefined) ??
           game?.venue ??
           (page === "Venues"
             ? venue
@@ -310,27 +376,27 @@ export default function App() {
         selected={claiming ? game.reward : model}
         rot={rot}
         mode={
-          claiming
-            ? "reward"
-            : result
-              ? "victory"
-              : isMarket
-                ? "market"
-              : drawer
-                ? modify
-                  ? "workshop"
-                  : "drawer"
-                : game
-                  ? top
-                    ? "top"
-                    : "desk"
-                  : page === "Intro"
-                    ? scene
-                    : page === "Starter"
-                      ? "starter"
-                      : page === "Venues"
-                        ? "venue"
-                        : "home"
+          film?"film":competition || page === "Online"
+            ? "contest"
+            : claiming
+              ? "reward"
+              : result
+                ? "victory"
+                : isMarket
+                  ? "market"
+                  : drawer
+                    ? modify
+                      ? "workshop"
+                      : "drawer"
+                    : game
+                      ? top
+                        ? "top"
+                        : "desk"
+                      : page === "Starter"
+                          ? "starter"
+                          : page === "Venues"
+                            ? "venue"
+                            : "home"
         }
         color={colors[page === "Starter" ? starter : d.pen]}
         onReady={() => setSceneReady(true)}
@@ -386,7 +452,8 @@ export default function App() {
           </div>
         </div>
       )}
-      {claiming && (
+      {film && <Film film={film} api={api} enabled={d.storySound??d.sound} toggle={()=>edit({storySound:!(d.storySound??d.sound)})} done={()=>screen(null)}/>}
+      {!film && claiming && (
         <PenReward
           api={api}
           game={game}
@@ -416,6 +483,23 @@ export default function App() {
         )
       )}
       {!game && !page && <Home {...{ d, go, story, browse }} />}
+      {page === "Computer" &&
+        (competition ? (
+          <Arena
+            key={attempt}
+            api={api}
+            d={d}
+            preview={competition.options.preview}
+            initial={competition.initial}
+            quit={home}
+            complete={record}
+            again={() => begin(competition.options)}
+            menu={() => launch(null)}
+          />
+        ) : (
+          <ModeSelect initial={modeIndex} launch={begin} d={d} home={home} />
+        ))}
+      {page === "Online" && <Online api={api} home={home} d={d} />}
       {page === "Venues" && (
         <Venues
           {...{ venue, preview, back }}
@@ -425,10 +509,7 @@ export default function App() {
           }}
         />
       )}
-      {[
-        "Edit profile",
-        "Story look",
-      ].includes(page) && (
+      {["Edit profile", "Story look"].includes(page) && (
         <Look
           data={d}
           initialName={page === "Story look" ? draft : d.name}
@@ -440,28 +521,23 @@ export default function App() {
           }}
         />
       )}
-      {page === "Intro" && (
-        <div className="intro">
-          <div>{lines[scene]}</div>
-          <button onClick={() => go("Starter")}>Skip</button>
-        </div>
-      )}
       {page === "Starter" && (
         <Starter
           selected={starter}
           select={selectStarter}
           back={() => go("New story")}
           confirm={() => {
-            edit({
-              started: true,
+            const profile={
+              started: true,bellStarted:true,
               owned: [...new Set([...d.owned, starter])],
               pen: starter,
-            });
-            go("Ladder");
+            };
+            edit(profile);
+            play("Ladder",0,false,{...d,...profile});
           }}
         />
       )}
-      {game && !result && (
+      {!film && game && !result && (
         <>
           <Match
             key={attempt}
@@ -500,14 +576,15 @@ export default function App() {
         </>
       )}
       {((page &&
+        !hub &&
         !drawer &&
-        page !== "Intro" &&
+
         page !== "Venues" &&
         page !== "Starter" &&
         !["Edit profile", "Story look"].includes(page)) ||
         paused ||
         result) &&
-        !claiming && (
+        !claiming && !film && (
           <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
             <article role="dialog" aria-label={page || "Match"}>
               {!result && (
@@ -549,8 +626,7 @@ export default function App() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     edit({ name: draft.trim() || "Guest" });
-                    cut(0);
-                    go("Intro");
+                    go("Starter");
                   }}
                 >
                   <button
@@ -575,23 +651,45 @@ export default function App() {
                   <button className="cta">Begin</button>
                 </form>
               )}
-              {page === "Ladder" && (
-                <Ladder {...{ d, selected, pick, difficulty, play, go }} />
+              {page === "History" && (
+                <>
+                  <h3>Story · {d.rank} / 10 rivals</h3>
+                  <p>
+                    {d.rep} rep ·{" "}
+                    {d.rank === 10
+                      ? "Class champion"
+                      : "Next rival · " + rivals[d.rank]}
+                  </p>
+                  <button className="cta" onClick={() => go("Ladder")}>
+                    Open ladder
+                  </button>
+                  <button onClick={()=>screen(storyFilm("opening",d))}>Replay The Last Bell</button>
+                  <button onClick={practice}>Practice for reputation</button>
+                  {rivals
+                    .slice(0, d.rank)
+                    .reverse()
+                    .map((r, i) => (
+                      <small key={r}>
+                        Defeated {r} · {pens[rankPens[d.rank - i - 1]]}
+                      </small>
+                    ))}
+                </>
               )}
-              {["Free period", "Vs CPU", "Local duel"].includes(page) && (
+              {page === "Ladder" && (
+                <Ladder
+                  {...{ d, selected, pick, difficulty, play, practice }}
+                />
+              )}
+              {["Practice", "Local duel"].includes(page) && (
                 <button className="chooseVenue" onClick={browse}>
                   {venues[d.venue].name}
                   <small>{venues[d.venue].surface}</small>
                   <ChevronRight />
                 </button>
               )}
-              {["Free period", "Vs CPU"].includes(page) && (
+              {page === "Practice" && (
                 <>
-                  <p>
-                    {page === "Free period"
-                      ? "Choose a rival. Win their pen and 50 rep."
-                      : "Choose your practice opponent."}
-                  </p>
+                  <p>Choose a rival. Win their pen and 50 rep.</p>
                   {peers.map((r, i) => (
                     <button key={r} onClick={() => play(page, i)}>
                       <img className="portrait" src={face([3, 8, 1][i])} />
@@ -644,7 +742,7 @@ export default function App() {
                     Resume
                   </button>
                   {settings}
-                  <button onClick={exit}>Quit match</button>
+                  <button onClick={() => exit(true)}>Quit match</button>
                 </>
               )}
               {result && (
@@ -652,7 +750,7 @@ export default function App() {
                   <p>
                     {d.name} {result.join(" – ")} {game.opponent}
                   </p>
-                  {win && !local && (
+                  {paid && !local && (
                     <>
                       <Pen color={colors[game.reward]} />
                       {game.mode === "Ladder" && (
@@ -666,20 +764,27 @@ export default function App() {
                       )}
                       <p>
                         {pens[game.reward]} · +50 coins{" "}
-                        {game.mode === "Free period" && "· +50 rep"}
+                        {game.mode === "Practice" && "· +50 rep"}
                       </p>
                     </>
                   )}
+                  {win && !paid && !local && (
+                    <small>Rival already beaten · Reward claimed</small>
+                  )}
                   <button
                     className="cta"
-                    onClick={() => play(game.mode, game.i)}
+                    onClick={() =>
+                      play(game.mode, game.i, paid || game.alreadyPaid)
+                    }
                   >
                     Rematch
                   </button>
-                  <button onClick={exit}>
-                    {game.mode === "Free period" || game.mode === "Ladder"
-                      ? "Back to rankings"
-                      : "Main menu"}
+                  <button onClick={() => exit()}>
+                    {game.mode === "Practice" && practiceOrigin === "History"
+                      ? "Back to story"
+                      : game.mode === "Practice" || game.mode === "Ladder"
+                        ? "Back to rankings"
+                        : "Main menu"}
                   </button>
                 </>
               )}

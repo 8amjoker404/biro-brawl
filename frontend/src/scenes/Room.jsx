@@ -1,3 +1,5 @@
+import {director} from "../story/director";
+import { woodLibrary } from "./surfaces";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { rewardCamera } from "./rewardCamera";
 import { duelCamera } from "./duelCamera";
@@ -32,7 +34,7 @@ function build(canvas, onReady) {
     size: 64,
   });
   world.environment = reflections.texture;
-  world.environmentIntensity = 0.22;
+  world.environmentIntensity = 0.32;
   generator.dispose();
   studio.dispose();
   let location,
@@ -65,8 +67,9 @@ function build(canvas, onReady) {
     bottom: -540,
     far: 5800,
   });
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 4;
+  const shadowSize = matchMedia("(pointer:coarse)").matches ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  sun.shadow.radius = 5.5;
   sun.shadow.bias = -0.000055;
   sun.shadow.normalBias = 0.36;
   world.add(sun);
@@ -80,13 +83,17 @@ function build(canvas, onReady) {
     o.material.colorWrite = false;
     o.material.depthWrite = false;
   });
-  const pens = Array.from({ length: 4 }, () => penModel(world));
+  const pens = Array.from({ length: 6 }, () => penModel(world));
+  const cinema=director(renderer,world,cam,pens,sun);
   const lineup = [4, 5, 6].map((i) => {
     const pen = penModel(world);
     pen.userData.build(i);
     return pen;
   });
-  const tray = drawer(world, box);
+  const wood = woodLibrary(() => {
+    if (ready) draw();
+  });
+  const tray = drawer(world, box, wood);
   let marketAngle = 0,
     marketTime = 0,
     resumeSpin = 0,
@@ -148,6 +155,7 @@ function build(canvas, onReady) {
     items = last,
     active = focus,
     travelling = moving,
+    introProgress = 1,
   ) {
     focus = active;
     cancelAnimationFrame(frame);
@@ -172,13 +180,13 @@ function build(canvas, onReady) {
     if (location !== venue) {
       location = venue;
       environmentModel?.dispose();
-      environmentModel = environment(world, venue);
+      environmentModel = environment(world, venue, wood);
       follow = menuCamera(venue);
       sun.color.set(venues[venue].light);
       ambient.color.set(venues[venue].sky);
       ambient.groundColor.set(venue === 5 ? 0x343595 : 0xffd2b0);
-      sun.intensity = [2.35, 1.7, 2, 2.3, 2.4, 1.6][venue];
-      ambient.intensity = venue === 1 ? 1.2 : 1.68;
+      sun.intensity = [2.24, 1.6, 2, 2.1, 2.4, 1.6][venue];
+      ambient.intensity = venue === 1 ? 1.35 : 1.81;
       slats.visible = [0, 3, 4].includes(venue);
     }
     const w = canvas.clientWidth,
@@ -232,8 +240,44 @@ function build(canvas, onReady) {
       (o, i) =>
         (o.visible = market
           ? i === 0
-          : !kit && (mode === "victory" ? i === 0 : i < 2 || menu)),
+          : !kit && (mode === "victory" ? i === 0 : i < 2 || (menu && i < 4))),
     );
+    if(mode==="film"){
+      tray(0,selected,collection,mods,0);
+      previousMode=mode;
+      return;
+    }
+    if(previousMode==="film")cinema.release();
+    if (mode === "contest") {
+      tray(0, selected, collection, mods, 0);
+      if (!items?.[0]?.[8]) return;
+      const many = items.length > 2;
+      const portrait = a < 0.85;
+      const height = many
+        ? Math.max(1280, portrait ? 840 / a : 1520 / a)
+        : Math.max(1040, 710 / a);
+      const blend = T.MathUtils.smoothstep(introProgress, 0, 1);
+      const angle = (portrait && many ? Math.PI / 2 : 0) + 0.55 * (1 - blend);
+      const tilt = 0.26 + 0.57 * (1 - blend);
+      const range = height * (0.45 + 0.55 * blend);
+      cam.position.set(
+        Math.sin(angle) * Math.sin(tilt) * range,
+        range * Math.cos(tilt),
+        Math.cos(angle) * Math.sin(tilt) * range,
+      );
+      cam.lookAt(0, 0, 0);
+      pens.forEach((p, i) => {
+        const pose = items[i];
+        p.visible = !!pose && !pose[9];
+        if (!p.visible) return;
+        const [x, z, r, drop, pitch, , roll, id, mod, , damage] = pose;
+        p.userData.build(id, { ...mod, damage });
+        p.userData.place(x, z, -r, roll, 1, 0, 0, pitch, drop);
+      });
+      previousMode = mode;
+      draw();
+      return;
+    }
     if (mode === "reward") {
       if (previousMode !== "reward") rewardTime = 0;
       pens.forEach((pen, i) => (pen.visible = i === 1));
@@ -263,13 +307,13 @@ function build(canvas, onReady) {
         const selected = colors[4 + i] === color;
         const scale =
           Math.min(distance * 0.002, width * 0.0041) * (selected ? 1.07 : 1);
-        pen.scale.setScalar(scale);
-        pen.position.set(
+        pen.userData.place(
           (i - 1) * width * 0.32,
-          scale * 8 + (selected ? 5 : 0),
           -distance * 0.075,
+          Math.PI / 2 + (i - 1) * (a < 0.85 ? 0.19 : 0.48),
+          0,
+          scale,
         );
-        pen.rotation.y = Math.PI / 2 + (i - 1) * (a < 0.85 ? 0.19 : 0.48);
       });
       previousMode = mode;
       draw();
@@ -453,10 +497,7 @@ function build(canvas, onReady) {
     } else {
       cam.position.set(0, mobile ? 235 : 164, mobile ? 415 : 327);
       cam.lookAt(0, 0, mobile ? 35 : 30);
-      if (typeof mode === "number") {
-        cam.position.set(10 + mode * 46, 47 + mode * 14, 195 - mode * 28);
-        cam.lookAt(35, 0, 15 - mode * 30);
-      }
+
     }
     const poses = preview
       ? [
@@ -508,14 +549,17 @@ function build(canvas, onReady) {
         ),
       );
       const scale = mode === "victory" ? 1.45 : market ? marketScale : 1;
-      p.scale.setScalar(scale);
-      if (market) {
-        p.position.set(0, 18, 0);
-        p.rotation.set(0, marketAngle + rot, 0, "YXZ");
-        return;
-      }
-      p.position.set(x, p.userData.radius * scale - drop, z);
-      p.rotation.set(poses[i][6] || 0, -r, pitch, "YZX");
+      p.userData.place(
+        x,
+        z,
+        market ? marketAngle + rot : -r,
+        poses[i][6] || 0,
+        scale,
+        0,
+        0,
+        pitch,
+        drop,
+      );
     });
     if (game && !reduced.matches) {
       const falling = items.find((item) => item[5] > 0);
@@ -543,6 +587,9 @@ function build(canvas, onReady) {
   return {
     paint,
     project,
+    film(movie,time){
+       if(view?.mode==="film")cinema.render(movie,time,view.mods,reduced.matches);
+    },
     reward(t) {
       rewardTime = t;
       if (view.mode === "reward") paint();
@@ -575,10 +622,13 @@ function build(canvas, onReady) {
       document.removeEventListener("visibilitychange", resume);
       reduced.removeEventListener("change", resume);
       environmentModel?.dispose();
+      cinema.dispose();
+      wood.dispose();
       world.traverse((o) => {
         o.geometry?.dispose();
         o.material?.map?.dispose();
-        o.material?.bumpMap?.dispose();
+        o.material?.normalMap?.dispose();
+        o.material?.roughnessMap?.dispose();
         o.material?.aoMap?.dispose();
         o.material?.dispose();
       });
@@ -605,11 +655,14 @@ export default function Room({
   const canvas = useRef(),
     room = useRef(),
     onReadyRef = useRef(onReady);
-  useEffect(()=>{onReadyRef.current=onReady;},[onReady]);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
   useImperativeHandle(
     api,
     () => ({
       paint: (...args) => room.current.paint(...args),
+      film: (movie,time)=>room.current?.film(movie,time),
       reward: (t) => room.current?.reward(t),
       introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),

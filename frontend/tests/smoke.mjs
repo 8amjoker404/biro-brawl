@@ -53,7 +53,7 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await click("Midnight");
   await click("Equip Midnight");
-  await click("Play a free period");
+  await click("Practice for reputation");
   await p.getByText("Theo").click();
   await p.getByText(/Skip intro/).click();
   await p.getByText(/Your flick/).waitFor();

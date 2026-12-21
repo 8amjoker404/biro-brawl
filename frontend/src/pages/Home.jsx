@@ -9,8 +9,9 @@ import {
   PenLine,
   Users,
   HelpCircle,
+  Cpu,
 } from "lucide-react";
-import { Pen } from "../components/Pen";
+
 import { face } from "../data/catalog";
 export default function Home({ d, go, story, browse }) {
   return (
@@ -49,27 +50,23 @@ export default function Home({ d, go, story, browse }) {
         </h1>
         <nav>
           <button className="poster story" onClick={story}>
-            <img src={face(10)} />
+            <img src="/art/0.webp" alt="" />
             <small>{d.started ? "Continue" : "Start here"}</small>Story
             <span>{d.rank} / 10 rivals</span>
             <ArrowUpRight />
           </button>
-          <button className="poster free" onClick={() => go("Free period")}>
-            <img src={face(3)} />
-            <img src={face(7)} />
-            <small>Quick play</small>Free period<span>Win a pen</span>
+          <button className="poster online" onClick={() => go("Online")}>
+            <img src="/art/1.webp" alt="" />
+            <small>Live duels</small>Online<span>Ranked & casual</span>
             <ArrowUpRight />
           </button>
           <button onClick={() => go("Local duel")}>
-            Vs friend
+            VS Friends
             <Users />
           </button>
-          <button onClick={() => go("Vs CPU")}>
-            Vs CPU
-            <span className="mini">
-              <Pen color="#bd2735" />
-              <Pen color="#498ee4" />
-            </span>
+          <button onClick={() => go("Computer")}>
+            VS Computer
+            <Cpu />
           </button>
           <button onClick={() => go("My pens")}>
             <PenLine />
