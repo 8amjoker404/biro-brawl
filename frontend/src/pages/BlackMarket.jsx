@@ -126,7 +126,7 @@ export default function BlackMarket({
         ? selectedStock
           ? `Sell for ${salePrice(selectedStock.id)} coins`
           : "Earn spare pens in solo matches"
-        : `${currentPen.material} · ${currentPen.length} mm`;
+        : `${currentPen.type || currentPen.material} · ${currentPen.length} mm`;
   const productCounter =
     tab === "Skins"
       ? `FINISH ${skinIndex + 1} / ${skins.length}`
@@ -366,7 +366,9 @@ export default function BlackMarket({
             <header className="market-stats-menu-heading">
               <div>
                 <h3 id="market-stats-heading">{currentPen.name}</h3>
-                <small>{currentPen.material} · Pen specs</small>
+                <small>
+                  {currentPen.type || currentPen.material} · Pen specs
+                </small>
               </div>
               <button
                 aria-label="Close stats"

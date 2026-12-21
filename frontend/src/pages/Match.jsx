@@ -1,3 +1,6 @@
+import { profile } from "../data/pens";
+import RivalArt from "../components/RivalArt";
+import { equipment } from "../story/elite";
 import { fixedClock } from "../game/clock";
 import { introDuration } from "../scenes/duelCamera";
 import FlickHand from "../components/FlickHand";
@@ -28,8 +31,18 @@ export default function Match({
   sound,
   finish,
 }) {
+  const observed = useRef(null);
   const [state, set] = useState(() =>
-    round(0, 0, level, [playerPen, enemyPen], venue, mod),
+    round(
+      0,
+      0,
+      level,
+      [playerPen, enemyPen],
+      venue,
+      mod,
+      undefined,
+      equipment[rank],
+    ),
   );
   const [scores, score] = useState([0, 0]);
   const [turn, next] = useState(0);
@@ -40,7 +53,7 @@ export default function Match({
   const pointer = useRef(null);
   const [rolling, move] = useState(false);
   const [preview, show] = useState(null);
-  const [phase, setPhase] = useState(rank===undefined?"far":"play");
+  const [phase, setPhase] = useState(rank === undefined ? "far" : "play");
   const ready = phase === "play";
   useEffect(() => {
     if (ready || paused) return;
@@ -70,9 +83,20 @@ export default function Match({
     const normal = Math.abs(Math.sin(angle - p.angle));
     const along = Math.cos(angle - p.angle);
     const endRoom =
-      p.spec.length / 2 + Math.sign(along) * (offset + p.spec.balance);
+      along > 0
+        ? offset + p.spec.balance - p.spec.front
+        : p.spec.rear - offset - p.spec.balance;
+    const { sections, r } = profile(p.spec);
+    const axial = offset + p.spec.balance;
+    const radius = sections.reduce(
+      (max, [a, b, u, v]) =>
+        axial < a || axial > b
+          ? max
+          : Math.max(max, r * (u + ((v - u) * (axial - a)) / (b - a))),
+      0,
+    );
     const depth = Math.min(
-      (p.spec.width * 0.46) / Math.max(0.01, normal),
+      radius / Math.max(0.01, normal),
       Math.max(0, endRoom) / Math.max(0.01, Math.abs(along)),
     );
     const a = api.current.project(
@@ -176,6 +200,8 @@ export default function Match({
             [playerPen, enemyPen],
             venue,
             mod,
+            undefined,
+            equipment[rank],
           ),
         );
         next(first);
@@ -219,12 +245,14 @@ export default function Match({
                 venue,
               });
               model.turn = 1;
+              model.storyRank = rank;
+              model.lastFlick = observed.current;
               model.pieces = s.pens.map((p, i) => ({
                 ...model.pieces[i],
                 ...p.position,
                 angle: p.angle,
                 id: p.spec.id,
-                mod: i ? {} : mod || {},
+                mod: i ? equipment[rank] || {} : mod || {},
               }));
               const shot = choose(model, 1, (rank ?? level) % 4);
               s.plan = [shot.offset, shot.angle, shot.power];
@@ -319,9 +347,9 @@ export default function Match({
     const dx = x - p.position.x,
       dy = y - p.position.y;
     const offset = Math.max(
-      -p.spec.length / 2 - p.spec.balance,
+      p.spec.front - p.spec.balance,
       Math.min(
-        p.spec.length / 2 - p.spec.balance,
+        p.spec.rear - p.spec.balance,
         dx * Math.cos(p.angle) + dy * Math.sin(p.angle),
       ),
     );
@@ -377,6 +405,7 @@ export default function Match({
     if (!release) return draw({ ...line, x: e.clientX, y: e.clientY });
     cancel();
     if (power < 0.1) return;
+    observed.current = { power, offset: grip.offset };
     releaseHand(line);
     shoot(state, line.shot);
     move(true);
@@ -422,7 +451,11 @@ export default function Match({
             {opponent}
             <small>{pens[enemyPen]}</small>
           </div>
-          <img src={"/faces/" + rival + ".webp"} />
+          {rank != null ? (
+            <RivalArt i={rank} />
+          ) : (
+            <img src={"/faces/" + rival + ".webp"} />
+          )}
         </span>
       </div>
       <div

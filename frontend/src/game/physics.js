@@ -11,13 +11,17 @@ export function round(
   venue = 0,
   mod = {},
   lineup,
+  rivalKit = {},
 ) {
   const shift = [0, 32, -28][index] + level * 12;
   const engine = Engine.create();
   engine.gravity.y = 0;
   const pens = (lineup?.map((p) => p.y) ?? [420, 180]).map((y, i) => {
     const item = lineup?.[i];
-    const spec = tune(item?.id ?? kit[i] ?? 0, item?.mod ?? (i ? {} : mod));
+    const spec = tune(
+      item?.id ?? kit[i] ?? 0,
+      item?.mod ?? (i ? rivalKit : mod),
+    );
     const { r, sections } = profile(spec);
     const parts = sections.map(([a, b, u, v]) => {
       const points = [

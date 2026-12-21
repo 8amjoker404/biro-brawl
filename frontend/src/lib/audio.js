@@ -2,6 +2,12 @@ let audio;
 // Each transient excites several short, inharmonic barrel resonances.
 // [delay in ms, body frequency, decay in ms, level]
 const sounds = {
+  stamp: [
+    [0, 185, 22, 1],
+    [8, 452, 12, 0.7],
+    [81, 1450, 21, 0.55],
+    [145, 2180, 18, 0.4],
+  ],
   button: [
     [0, 1180, 7, 0.55],
     [35, 1840, 9, 0.75],

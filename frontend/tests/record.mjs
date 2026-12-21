@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 const browser = await chromium.launch({
   channel: "chrome",
@@ -24,6 +25,7 @@ try {
   await p.goto(process.env.GAME_URL || "http://localhost:5174", {
     timeout: 90000,
   });
+  if (!process.env.STATIC) await dismissRegister(p);
   await p.screenshot({ path: "/tmp/market-loaded.jpg" });
   await click("Black market");
   await wait(2900);

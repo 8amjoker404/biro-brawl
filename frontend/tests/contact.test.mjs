@@ -44,3 +44,31 @@ test("mesh contact across finishes, clip angles, weights, drawer and floor", () 
       }
     }
 });
+import { roster } from "../src/data/roster.js";
+test("signature builds and stacked accessories rest on the desk through roll", () => {
+  const pen = penModel(new T.Group()),
+    bounds = new T.Box3();
+  for (const r of roster)
+    for (const mod of [
+      r.kit,
+      {
+        cap: 1,
+        weight: 1,
+        eraser: -1,
+        bands: true,
+        coin: -0.5,
+        double: true,
+        pair: true,
+        tape: true,
+        sleeve: true,
+      },
+    ]) {
+      pen.userData.build(r.pen, mod);
+      for (const roll of [0, 0.6, 1.35, 2.5, Math.PI, 4.5]) {
+        pen.userData.place(0, 0, 0.25, roll);
+        pen.updateMatrixWorld(true);
+        bounds.setFromObject(pen.children[0], true);
+        assert.ok(Math.abs(bounds.min.y) < 1e-5, r.name + " roll " + roll);
+      }
+    }
+});

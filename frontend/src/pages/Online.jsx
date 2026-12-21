@@ -1,16 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import Arena from "./Arena";
-async function send(body) {
-  const r = await fetch("/api/play", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, token: localStorage.biroSession }),
-    keepalive: body.action === "leave",
-  });
-  if (!r.ok) throw Error("Match unavailable");
-  return r.json();
-}
+import { connect, send } from "../lib/session";
 export default function Online({ d, api, home }) {
   const [info, set] = useState({}),
     [status, report] = useState("Connecting…"),
@@ -22,11 +13,8 @@ export default function Online({ d, api, home }) {
       timer;
     async function poll() {
       try {
-        if (!localStorage.biroSession) {
-          const login = await send({ action: "register" });
-          if (!alive) return;
-          localStorage.biroSession = login.token;
-        }
+        await connect();
+        if (!alive) return;
         const version = revision.current;
         const data = await send({ action: "status" });
         if (alive && version === revision.current && !pending.current) {

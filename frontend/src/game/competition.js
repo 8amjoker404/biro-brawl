@@ -1,6 +1,8 @@
+import { roster } from "../data/roster.js";
+import { planShot } from "./rivals.js";
 import Matter from "matter-js";
 import { round, shoot, impulse, outside, fall } from "./physics.js";
-import { tune } from "../data/pens.js";
+import { tune, models } from "../data/pens.js";
 
 export const today = () => new Date().toISOString().slice(0, 10);
 export const modes = [
@@ -54,12 +56,14 @@ function setup(s) {
   const { mode: m, kit, score, mods } = s;
   const n = score[0] + score[1],
     king = m === 6;
+  const challenger = [4, 6].includes(m) ? roster[score[0]] : null;
   const a = kit[0],
-    b = s.foe ?? (4 + n * 7) % 32;
-  const enemy = b === a && s.foe == null ? (b + 1) % 32 : b;
+    b = challenger?.pen ?? s.foe ?? (4 + n * 7) % models.length;
+  const enemy =
+    !challenger && b === a && s.foe == null ? (b + 1) % models.length : b;
   const mk = (id, i, x, y) =>
     unit(id, x, y, i % 2 ? 0.15 : -0.24, {
-      ...(i % 2 ? {} : mods[id]),
+      ...(i % 2 ? challenger?.kit || {} : mods[id]),
       ...(m === 1 ? { weight: -1, wrap: true } : {}),
     });
   s.pieces = [
@@ -70,7 +74,11 @@ function setup(s) {
     s.pieces = Array.from({ length: 6 }, (_, i) => {
       const x = 300 + [0, -265, 265][i >> 1];
       return mk(
-        m === 2 && i % 2 === 0 ? kit[i >> 1] : i ? (a + i * 5) % 32 : a,
+        m === 2 && i % 2 === 0
+          ? kit[i >> 1]
+          : i
+            ? (a + i * 5) % models.length
+            : a,
         i,
         x,
         i % 2 ? 158 : 442,
@@ -99,11 +107,11 @@ export function start({
   const mystery = mode === 9;
   return setup({
     mode,
-    kit: mystery ? [seed % 32] : kit,
+    kit: mystery ? [seed % models.length] : kit,
     mods: mystery ? {} : mods,
     venue: mystery ? Math.floor(seed / 32) % 6 : venue,
     level,
-    foe: mystery ? (seed + 13) % 32 : foe,
+    foe: mystery ? (seed + 13) % models.length : foe,
     first,
     seed,
     drag:
@@ -147,7 +155,10 @@ export function legal(s, { index, angle, power, offset }) {
     return false;
   const p = s.pieces[index],
     spec = tune(p.id, p.mod);
-  return Math.abs(offset + spec.balance) <= spec.length / 2 + 0.001;
+  return (
+    offset + spec.balance >= spec.front - 0.001 &&
+    offset + spec.balance <= spec.rear + 0.001
+  );
 }
 function simulate(s, shot, preview) {
   const pieces = structuredClone(s.pieces);
@@ -316,6 +327,10 @@ export function choose(
   style = side % 4,
   random = Math.random,
 ) {
+  const rank =
+    s.storyRank ?? ([4, 6].includes(s.mode) ? s.score[0] : undefined);
+  const personality = roster[rank]?.ai;
+  if (personality) style = personality.strategy;
   const player = s.stats[0];
   const level =
     s.level === 4
@@ -384,14 +399,38 @@ export function choose(
       ),
       offset,
     };
+    if (personality && (!escape || rank < 4)) {
+      const [offset, angle, power] = planShot(
+        b,
+        a,
+        level,
+        rank,
+        random,
+        k,
+        s.lastFlick,
+      );
+      Object.assign(shot, { offset, angle, power });
+    }
     const sim = simulate(s, shot, true);
     let score =
       sim.hits * [70, 12, 42, 30][style] + (style === 3 ? random() * 125 : 0);
+    if (personality) {
+      const me = sim.pieces[index];
+      const rotation = Math.abs(me.angle - a.angle);
+      if (rank === 3) score += Math.min(2, rotation) * 18;
+      if (rank === 4) score -= centre(me) * 0.45;
+      if (rank === 6)
+        score += Math.min(160, Math.hypot(me.x - b.x, me.y - b.y)) * 0.24;
+      if (rank === 7) score += sim.hits * Math.min(2, rotation) * 24;
+      if (rank === 8 && s.lastFlick?.power > 0.8) score += safety(me) * 0.18;
+    }
     sim.pieces.forEach((p, i) => {
       if (s.pieces[i].out) return;
       const friend = team(s.mode, i) === side;
       const loss = p.out ? 1200 : safety(s.pieces[i]) - safety(p);
-      score += loss * (friend ? -[0.65, 1.7, 1, 1][style] : 1);
+      score +=
+        loss *
+        (friend ? -(personality?.caution ?? [0.65, 1.7, 1, 1][style]) : 1);
       if (p.out && friend) score -= 900;
       if (
         s.mode === 6 ||

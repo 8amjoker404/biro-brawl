@@ -1,3 +1,5 @@
+import Hardware from "../components/Hardware";
+import { finishesById } from "../data/register";
 import Radar from "../components/Radar";
 import { ArrowLeft, ChevronLeft, ChevronRight, Rotate3D } from "lucide-react";
 import { useEffect } from "react";
@@ -100,7 +102,7 @@ export default function Collection({
           </button>
           <div>
             <small>
-              {pos + 1} / {ids.length} · {p.material}
+              {pos + 1} / {ids.length} · {p.type || p.material}
             </small>
             <select
               aria-label="Pen model"
@@ -129,11 +131,22 @@ export default function Collection({
         <Radar stock={tune(id)} current={p} />
         {modify && owned ? (
           <>
+            <Hardware mod={mod} change={change} p={p} />
             <div className="paintsRow">
-              {[models[id].color, ...finishes].map((c, i) => (
+              {[
+                models[id].color,
+                ...finishes,
+                ...d.skins.map((id) => finishesById[id]).filter(Boolean),
+              ].map((c, i) => (
                 <button
                   key={i}
-                  aria-label={"Finish " + (i + 1)}
+                  aria-label={
+                    c === finishesById.lagoon
+                      ? "Lagoon skin"
+                      : c === finishesById.sakura
+                        ? "Sakura skin"
+                        : "Finish " + (i + 1)
+                  }
                   aria-pressed={p.color === c}
                   style={{ background: c }}
                   onClick={() => change({ color: c })}
@@ -151,9 +164,18 @@ export default function Collection({
                 </button>
               ))}
             </div>
-            <button onClick={() => change({ wrap: !mod.wrap })}>
-              Grip tape · {p.wrap ? "On" : "Off"}
+            <button onClick={() => change({ wrap: mod.wrap !== true })}>
+              Grip tape · {p.wrap === true ? "On" : "Off"}
             </button>
+            {d.copper && (
+              <button
+                onClick={() =>
+                  change({ wrap: mod.wrap === "copper" ? false : "copper" })
+                }
+              >
+                Copper grip · {mod.wrap === "copper" ? "On" : "Off"}
+              </button>
+            )}
             <button className="cta" onClick={() => setModify(false)}>
               Done
             </button>

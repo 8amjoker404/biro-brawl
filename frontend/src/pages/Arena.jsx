@@ -1,3 +1,4 @@
+import { rivals } from "../data/catalog";
 import { useState, useEffect, useRef, useEffectEvent } from "react";
 import { Pause, RotateCcw } from "lucide-react";
 import {
@@ -15,7 +16,7 @@ import { tune } from "../data/pens";
 import { penSound } from "../lib/audio";
 import FlickHand from "../components/FlickHand";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
-const names = ["You", "Theo", "Nia", "Max", "Ada", "Chip"];
+const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {
   const f = Math.min(t, frames.length - 1),
     j = Math.floor(f);
@@ -75,18 +76,7 @@ export default function Arena({
         : m === 5
           ? names[i]
           : [4, 6].includes(m)
-            ? [
-                "Chip",
-                "Maya",
-                "Dee",
-                "Zara",
-                "Jax",
-                "Ada",
-                "Kofi",
-                "Rio",
-                "Ash",
-                "Ace",
-              ][Math.min(9, s.score[0])]
+            ? rivals[Math.min(9, s.score[0])]
             : names[1];
   function begin(out, replay = false) {
     drag.current = null;
@@ -242,8 +232,8 @@ export default function Arena({
         dy = Math.sin(p.angle);
       const at = clamp(
         (x - p.x) * dx + (y - p.y) * dy,
-        -spec.length / 2 - spec.balance,
-        spec.length / 2 - spec.balance,
+        spec.front - spec.balance,
+        spec.rear - spec.balance,
       );
       const a = api.current.project(p.x + at * dx, p.y + at * dy);
       const distance = Math.hypot(a.x - e.clientX, a.y - e.clientY);

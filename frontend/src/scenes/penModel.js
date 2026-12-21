@@ -1,3 +1,4 @@
+import { drawBody, drawFittings } from "./stationery.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import { tune, profile } from "../data/pens.js";
@@ -11,7 +12,7 @@ export function penModel(parent) {
   let previous = "";
   root.userData.build = (id, mod = {}) => {
     const p = tune(id, mod),
-      key = [id, p.color, p.wrap, p.weight, mod.damage?.join("")].join("/");
+      key = JSON.stringify([id, mod]);
     if (previous === key) return;
     previous = key;
     group.children.forEach((o) => {
@@ -57,100 +58,94 @@ export function penModel(parent) {
       obj.rotation.z = -Math.PI / 2;
       return obj;
     }
-    if (click) {
-      part(-L, -L + 6, r * 0.24, metal, r * 0.42);
-      part(-L + 6, -L + 17, r * 0.42, metal, r * 0.91);
-      part(-L + 17, split, r * 0.94, s === 3 ? rubber : paint, r, sides);
-      part(end, L - 1, r * 0.59, metal);
-      part(L - 2, L, r * 0.61, paint);
-    } else {
-      for (let i = 0; i < 5; i++) {
-        const edge = (t) => r * (0.72 + 0.28 * Math.sqrt(1 - (1 - t) ** 2));
-        part(
-          -L + i * 0.6,
-          -L + (i + 1) * 0.6,
-          edge(i / 5),
-          paint,
-          edge((i + 1) / 5),
-          sides,
+    if (p.type) drawBody(p, profile(p), part, put, coat, paint);
+    else {
+      if (click) {
+        part(-L, -L + 6, r * 0.24, metal, r * 0.42);
+        part(-L + 6, -L + 17, r * 0.42, metal, r * 0.91);
+        part(-L + 17, split, r * 0.94, s === 3 ? rubber : paint, r, sides);
+        part(end, L - 1, r * 0.59, metal);
+        part(L - 2, L, r * 0.61, paint);
+      } else {
+        for (let i = 0; i < 5; i++) {
+          const edge = (t) => r * (0.72 + 0.28 * Math.sqrt(1 - (1 - t) ** 2));
+          part(
+            -L + i * 0.6,
+            -L + (i + 1) * 0.6,
+            edge(i / 5),
+            paint,
+            edge((i + 1) / 5),
+            sides,
+          );
+        }
+        part(-L + 3, split, r, paint, r, sides);
+        part(end, L, r * 0.86, paint, r * 0.79, sides);
+      }
+      const barrel =
+        s === 0 || s === 5
+          ? new T.MeshPhysicalMaterial({
+              color: s === 0 ? "#d5eaff" : p.color,
+              transparent: true,
+              opacity: s === 0 ? 0.34 : 0.72,
+              roughness: s === 0 ? 0.13 : 0.34,
+              clearcoat: 1,
+              clearcoatRoughness: 0.11,
+              depthWrite: false,
+              envMapIntensity: 1.4,
+            })
+          : paint;
+      if (barrel !== paint) {
+        part(split, end, r * 0.35, paint);
+        part(end - 8, end, r * 0.4, metal);
+        part(split, split + 4, r * 0.49, rubber);
+      }
+      part(
+        split,
+        end,
+        r * (s === 7 ? 0.97 : 0.85),
+        barrel,
+        r * (s === 7 ? 0.64 : 0.84),
+        sides,
+      );
+      part(split - 2, split, r * 1.015, metal, r * 1.015, sides);
+      part(end - 2, end, r * 0.89, metal);
+      const start = click ? end - 3 : -L + 7;
+      const size = click ? 40 : split + L - 11;
+      if (s !== 4) {
+        const clip = s === 0 || s === 5 ? paint : metal;
+        put(
+          new RoundedBoxGeometry(size, 1.6, r * 0.65, 3, 0.72),
+          clip,
+          start + ((click ? -1 : 1) * size) / 2,
+          r + 1.4,
+        );
+        put(
+          new RoundedBoxGeometry(4, 5, r * 0.65, 2, 0.85),
+          clip,
+          start,
+          r - 0.6,
         );
       }
-      part(-L + 3, split, r, paint, r, sides);
-      part(end, L, r * 0.86, paint, r * 0.79, sides);
+      const count = 2 + (id % 5);
+      if (s === 3 || click || p.wrap) {
+        const a = -L + (click ? 18 : 8),
+          b = split - 4;
+        for (let k = 0; k < count + 4; k++) {
+          const x = a + ((b - a) * k) / (count + 4);
+          part(x, x + 1.6, r * 1.04, p.wrap ? rubber : s === 3 ? paint : metal);
+        }
+      } else
+        for (let k = 0; k < count; k++)
+          part(
+            end - 8 - 3 * k,
+            end - 7 - 3 * k,
+            r * 0.88,
+            s === 4 ? metal : paint,
+            r * 0.88,
+            sides,
+          );
     }
-    const barrel =
-      s === 0 || s === 5
-        ? new T.MeshPhysicalMaterial({
-            color: s === 0 ? "#d5eaff" : p.color,
-            transparent: true,
-            opacity: s === 0 ? 0.34 : 0.72,
-            roughness: s === 0 ? 0.13 : 0.34,
-            clearcoat: 1,
-            clearcoatRoughness: 0.11,
-            depthWrite: false,
-            envMapIntensity: 1.4,
-          })
-        : paint;
-    if (barrel !== paint) {
-      part(split, end, r * 0.35, paint);
-      part(end - 8, end, r * 0.4, metal);
-      part(split, split + 4, r * 0.49, rubber);
-    }
-    part(
-      split,
-      end,
-      r * (s === 7 ? 0.97 : 0.85),
-      barrel,
-      r * (s === 7 ? 0.64 : 0.84),
-      sides,
-    );
-    part(split - 2, split, r * 1.015, metal, r * 1.015, sides);
-    part(end - 2, end, r * 0.89, metal);
-    const start = click ? end - 3 : -L + 7;
-    const size = click ? 40 : split + L - 11;
-    if (s !== 4) {
-      const clip = s === 0 || s === 5 ? paint : metal;
-      put(
-        new RoundedBoxGeometry(size, 1.6, r * 0.65, 3, 0.72),
-        clip,
-        start + ((click ? -1 : 1) * size) / 2,
-        r + 1.4,
-      );
-      put(
-        new RoundedBoxGeometry(4, 5, r * 0.65, 2, 0.85),
-        clip,
-        start,
-        r - 0.6,
-      );
-    }
-    if (p.wrap) {
-      part(-L + 19, split - 3, r * 1.1, rubber);
-      for (let i = -L + 20; i < split - 4; i += 3)
-        part(i, i + 0.64, r * 1.12, coat("#454553", 0.76));
-    }
-    const count = 2 + (id % 5);
-    if (s === 3 || click || p.wrap) {
-      const a = -L + (click ? 18 : 8),
-        b = split - 4;
-      for (let k = 0; k < count + 4; k++) {
-        const x = a + ((b - a) * k) / (count + 4);
-        part(x, x + 1.6, r * 1.04, p.wrap ? rubber : s === 3 ? paint : metal);
-      }
-    } else
-      for (let k = 0; k < count; k++)
-        part(
-          end - 8 - 3 * k,
-          end - 7 - 3 * k,
-          r * 0.88,
-          s === 4 ? metal : paint,
-          r * 0.88,
-          sides,
-        );
-    if (p.weight) {
-      const x = p.weight * (L - 12);
-      part(x - 3, x + 3, r * 1.1, coat("#dda958", 0.23, 0.75));
-      part(x - 0.52, x + 0.52, r * 1.11, rubber);
-    }
+    drawFittings(p, part, put, coat);
     mod.damage?.forEach((damage, i) => {
       if (!damage) return;
       const x = (i - 1) * L * 0.64,

@@ -1,4 +1,4 @@
-import {director} from "../story/director";
+import { director } from "../story/director";
 import { woodLibrary } from "./surfaces";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { rewardCamera } from "./rewardCamera";
@@ -84,7 +84,7 @@ function build(canvas, onReady) {
     o.material.depthWrite = false;
   });
   const pens = Array.from({ length: 6 }, () => penModel(world));
-  const cinema=director(renderer,world,cam,pens,sun);
+  const cinema = director(renderer, world, cam, pens, sun);
   const lineup = [4, 5, 6].map((i) => {
     const pen = penModel(world);
     pen.userData.build(i);
@@ -109,6 +109,7 @@ function build(canvas, onReady) {
     moving = false,
     lockedYaw = 0;
 
+  let eliteShot;
   let lastCameraFrame = 0,
     switchView;
   let lastMenuFrame = 0,
@@ -242,12 +243,55 @@ function build(canvas, onReady) {
           ? i === 0
           : !kit && (mode === "victory" ? i === 0 : i < 2 || (menu && i < 4))),
     );
-    if(mode==="film"){
-      tray(0,selected,collection,mods,0);
-      previousMode=mode;
+    if (mode === "film") {
+      tray(0, selected, collection, mods, 0);
+      previousMode = mode;
       return;
     }
-    if(previousMode==="film")cinema.release();
+    if (previousMode === "film") cinema.release();
+    if (mode === "elite") {
+      tray(0, selected, collection, mods, 0);
+      const now = performance.now(),
+        portrait = a <= 1;
+      if (previousMode !== mode || eliteShot.selected !== selected) {
+        eliteShot = {
+          selected,
+          start: now,
+          from: previousMode === mode ? eliteShot.angle : 0,
+        };
+      }
+      const t = reduced.matches
+        ? 1
+        : Math.min(1, (now - eliteShot.start) / 680);
+      const fade = (1 + Math.cos(Math.PI * t)) / 2;
+      const angle = (eliteShot.angle =
+        eliteShot.from * fade +
+        0.16 * Math.sin(selected * 2 + 0.6) * (1 - fade));
+      const distance =
+        (portrait ? 505 / a : Math.max(345, 775 / a)) * (1 + 0.11 * fade);
+      cam.position.set(
+        distance * Math.sin(angle),
+        distance * (portrait ? 0.79 : 0.58),
+        distance * Math.cos(angle) * (portrait ? 0.61 : 0.815),
+      );
+      cam.lookAt(0, 0, 0);
+      cam.setViewOffset(
+        w,
+        h,
+        portrait ? 0 : -w * 0.18,
+        portrait ? h * 0.175 : -h * 0.055,
+        w,
+        h,
+      );
+      pens[0].userData.build(player, mods[player]);
+      pens[0].userData.place(-64, 46, -0.6);
+      pens[1].userData.build(opponent, config.rivalKit);
+      pens[1].userData.place(72 + 250 * fade, -42, 0.6 + fade * 0.3);
+      previousMode = mode;
+      draw();
+      if (t < 1) frame = requestAnimationFrame(() => paint());
+      return;
+    }
     if (mode === "contest") {
       tray(0, selected, collection, mods, 0);
       if (!items?.[0]?.[8]) return;
@@ -497,7 +541,6 @@ function build(canvas, onReady) {
     } else {
       cam.position.set(0, mobile ? 235 : 164, mobile ? 415 : 327);
       cam.lookAt(0, 0, mobile ? 35 : 30);
-
     }
     const poses = preview
       ? [
@@ -538,7 +581,10 @@ function build(canvas, onReady) {
       if (!p.visible) return;
       const [x, z, r, drop = 0, pitch = 0] = poses[i];
       const id = market ? selected : [player, opponent, 6, 3][i];
-      p.userData.build(id, market || i === 0 ? mods[id] : undefined);
+      p.userData.build(
+        id,
+        market || i === 0 ? mods[id] : game ? config.rivalKit : undefined,
+      );
       const marketScale = T.MathUtils.lerp(
         0.78,
         0.95,
@@ -587,8 +633,9 @@ function build(canvas, onReady) {
   return {
     paint,
     project,
-    film(movie,time){
-       if(view?.mode==="film")cinema.render(movie,time,view.mods,reduced.matches);
+    film(movie, time) {
+      if (view?.mode === "film")
+        cinema.render(movie, time, view.mods, reduced.matches);
     },
     reward(t) {
       rewardTime = t;
@@ -645,6 +692,7 @@ export default function Room({
   color,
   player,
   opponent,
+  rivalKit,
   mods,
   collection,
   selected,
@@ -662,7 +710,7 @@ export default function Room({
     api,
     () => ({
       paint: (...args) => room.current.paint(...args),
-      film: (movie,time)=>room.current?.film(movie,time),
+      film: (movie, time) => room.current?.film(movie, time),
       reward: (t) => room.current?.reward(t),
       introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),
@@ -689,6 +737,7 @@ export default function Room({
         color,
         player,
         opponent,
+        rivalKit,
         mods,
         collection,
         selected,
@@ -701,6 +750,7 @@ export default function Room({
       color,
       player,
       opponent,
+      rivalKit,
       mods,
       collection,
       selected,

@@ -1,0 +1,272 @@
+.rollCall {
+  position: relative;
+}
+.rollCall.due:after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  background: #ff7522;
+  border-radius: 50%;
+  border: 2px solid #291218;
+}
+.register {
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  width: min(94vw, 660px);
+  max-height: 94dvh;
+  background: #732d24;
+  color: #232f46;
+  box-shadow: 0 16px 70px #0009;
+  overscroll-behavior: contain;
+}
+.register::backdrop {
+  background: #100e10ae;
+}
+.register[open] {
+  animation: unfold 0.35s ease-out;
+}
+.sheet {
+  position: relative;
+  margin: 7px 7px 11px;
+  padding: 28px 34px 18px 52px;
+  border-radius: 6px;
+  box-shadow:
+    0 3px #d7ba8c,
+    0 5px #ffefcb;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 36px,
+      #dd655c80 36px 38px,
+      transparent 38px
+    ),
+    repeating-linear-gradient(transparent 0 26px, #5980a329 26px 27px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.72' numOctaves='3'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.16' filter='url(%23n)' d='M0 0h154v154H0z'/%3E%3C/svg%3E"),
+    #fff2d1;
+}
+.sheet:before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 6px -8px;
+  width: 32px;
+  background:
+    radial-gradient(
+      ellipse 16px 4px at 10px 20px,
+      #f5dca8,
+      #554835 86%,
+      transparent 97%
+    ),
+    radial-gradient(circle at 20px 20px, #432924 5px, transparent 6px);
+  background-size: 32px 40px;
+}
+.register .shut {
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  background: none;
+  color: #402c26;
+  border: none;
+  box-shadow: none;
+  padding: 10px;
+}
+.regTitle,
+.regNote {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.regTitle img {
+  width: 86px;
+  transform: rotate(-6deg);
+  border: 5px solid white;
+  box-shadow: 1px 3px 6px #56311444;
+}
+.sheet strong {
+  font: bold 12px Barlow;
+  letter-spacing: 1.6px;
+  color: #a13d30;
+}
+.sheet h2 {
+  margin: 4px 0;
+  font: clamp(26px, 6vw, 46px)/1.12 Anton;
+  text-transform: uppercase;
+}
+.regGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 24px 0 16px;
+}
+.regGrid > div {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  position: relative;
+  padding: 12px 2px;
+  border: 1px dashed #5e504877;
+  border-radius: 6px;
+  background: #fff9e5a1;
+  font-size: 16px;
+}
+.regGrid > div:last-child {
+  grid-column: span 2;
+  background: linear-gradient(120deg, #f8d57c, #ffe8ba);
+  border-color: #c08731;
+}
+.regGrid svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.65;
+  filter: drop-shadow(0 3px 0 #68332925);
+}
+.gold {
+  fill: #ffca32;
+  stroke: #9e520d;
+}
+.regGrid .today {
+  outline: 3px solid #e96b23;
+  background: #fff9e4;
+}
+.regGrid .signed svg {
+  opacity: 0.26;
+}
+.regGrid i {
+  position: absolute;
+  top: 36%;
+  color: #127560;
+  border: 3px double;
+  border-radius: 4px;
+  font: 800 21px "Barlow Condensed";
+  text-transform: uppercase;
+  transform: rotate(-14deg);
+  padding: 0 6px;
+  mix-blend-mode: multiply;
+}
+.slam {
+  animation: stamp 0.48s ease-out;
+}
+.regNote {
+  gap: 6px;
+  justify-content: center;
+  margin: 18px 0;
+  font-size: 16px;
+}
+.register .cta {
+  width: 100%;
+  box-shadow: 0 4px #a73d15;
+}
+.sheet footer {
+  text-align: center;
+  font-size: 14px;
+  margin-top: 16px;
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.6) rotate(-25deg);
+  }
+  50% {
+    transform: scale(0.91) rotate(-14deg);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(-3deg);
+  }
+}
+@media (max-width: 620px) {
+  header .rollCall {
+    padding: 8px;
+  }
+  .rollCall span {
+    display: none;
+  }
+  .sheet {
+    padding: 34px 10px 14px 26px;
+    background-position:
+      -16px 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  .regTitle {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .regTitle img {
+    width: 19%;
+    border-width: 3px;
+  }
+  .sheet strong {
+    font-size: 10px;
+    letter-spacing: 0.7px;
+  }
+  .regGrid {
+    gap: 5px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .regGrid > div {
+    font-size: 13px;
+    padding: 7px 0;
+    gap: 5px;
+  }
+  .regGrid > div:last-child {
+    grid-column: span 3;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+  }
+  .regGrid i {
+    font-size: 15px;
+  }
+  .regGrid svg {
+    width: 32px;
+    height: 32px;
+  }
+  .regNote,
+  .sheet footer {
+    font-size: 13px;
+  }
+  .regGrid > div:last-child i {
+    top: 25%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .register[open],
+  .slam {
+    animation: none;
+  }
+}
+.register .shut:focus:not(:focus-visible) {
+  outline: none;
+}
+.register .cta {
+  font: 800 22px "Barlow Condensed";
+  text-transform: uppercase;
+  border-radius: 9px;
+}
+.register .shut {
+  outline-offset: -5px;
+}
+@media (max-width: 620px) {
+  .regGrid > div.signed:last-child {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    padding: 13px 8px;
+    gap: 8px;
+    align-items: center;
+  }
+  .regGrid > div.signed:last-child svg {
+    display: none;
+  }
+  .regGrid > div.signed:last-child i {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

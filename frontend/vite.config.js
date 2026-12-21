@@ -1,7 +1,12 @@
+import process from "node:process";
 import { createRequire } from "node:module";
 const requireServer = createRequire(import.meta.url);
 function attach(server) {
-  const api = requireServer("../backend/server.js")();
+  // Vite restarts in-process. Reload the API when attaching a fresh server.
+  for (const file of ["../backend/server.js", "../backend/attendance.js"]) {
+    delete requireServer.cache[requireServer.resolve(file)];
+  }
+  const api = requireServer("../backend/server.js")(process.env.BIRO_DB);
   server.middlewares.use("/api/play", api);
   server.httpServer?.once("close", api.close);
 }

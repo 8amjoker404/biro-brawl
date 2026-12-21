@@ -1,3 +1,4 @@
+import { roster } from "./roster.js";
 // Relative sliding resistance for gameplay, calibrated against the classroom.
 export const venues = [
   {
@@ -67,4 +68,4 @@ export const venues = [
     tip: "High grip stops long slides. Close the gap before striking.",
   },
 ];
-export const homeCourts = [0, 0, 4, 1, 2, 3, 4, 1, 3, 5];
+export const homeCourts = roster.map((r) => r.venue);

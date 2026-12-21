@@ -1,0 +1,59 @@
+.storyResult {
+  position: absolute;
+  inset: 0;
+  padding: 4%;
+  background: linear-gradient(90deg, #130e0cf7, #120b0aa6 37%, transparent 75%);
+  display: flex;
+  overflow: auto;
+}
+.recap {
+  width: min(388px, 100%);
+  margin: auto 0;
+  animation: bioIn 0.4s ease-out;
+}
+.recap h2 {
+  font: clamp(50px, 8vw, 94px)/1 Anton;
+  text-transform: uppercase;
+  margin: 22px 0;
+  color: var(--accent);
+}
+.recap button {
+  width: 100%;
+  margin-top: 10px;
+}
+.resultHeading,
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+}
+.resultHeading b {
+  margin-left: auto;
+  font: 30px Anton;
+}
+.totals {
+  border-block: 1px solid #fff4;
+  padding: 14px 0;
+  margin-bottom: 12px;
+  justify-content: space-between;
+}
+.recap small {
+  font: 600 16px Barlow;
+  color: #ebd8c6;
+}
+@media (max-width: 700px) {
+  .storyResult {
+    background: linear-gradient(transparent, #160e0bd4 40%, #100a09);
+    padding: 5vw;
+  }
+  .recap {
+    margin: auto auto 0;
+  }
+  .recap h2 {
+    margin: 12px 0;
+  }
+  .recap button {
+    padding: 9px;
+  }
+}

@@ -1,19 +1,12 @@
 import { models } from "./pens.js";
+import { roster } from "./roster.js";
 export const pens = models.map((p) => p.name),
   colors = models.map((p) => p.color);
-export const rivals = [
-  "Chip",
-  "Maya",
-  "Dee",
-  "Zara",
-  "Jax",
-  "Ada",
-  "Kofi",
-  "Rio",
-  "Ash",
-  "Ace",
-];
+export const rivals = roster.map((r) => r.name);
 export const levels = ["Easy", "Medium", "Hard"];
 export const peers = ["Theo", "Nia", "Max"];
 export const face = (i) => "/faces/" + i + ".webp";
-export const rankPens = [4, 5, 6, 1, 2, 3, 0, 4, 5, 6];
+export const rankPens = roster.map((r) => r.pen);
+export function signature(_d, i) {
+  return rankPens[i];
+}

@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -27,28 +28,50 @@ try {
     }),
   );
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
+  await dismissRegister(p);
   const click = (t) => p.getByText(t, { exact: true }).click();
   await p.getByText(/Story/).first().click();
   await click("Practice for reputation");
   await p.keyboard.press("Escape");
-  await click("Open ladder");
   await click("Practice for reputation");
   await p.keyboard.press("Escape");
-  await click("Challenge Chip");
+  await click("Challenge Tobi");
+  assert.equal(await p.locator(".filmTools button").count(), 1);
+  await click("Skip");
   await click("Finish test");
+  await click("Skip");
   await p.getByText("Added to My pens").waitFor();
   await p.screenshot({ path: "/tmp/claim.jpg" });
   await click("Continue");
+  await p.waitForTimeout(750);
+  await p.screenshot({ path: "../review/register/victory.jpg" });
   await p.getByRole("button", { name: /^Equip / }).click();
   await click("Rematch");
+  await click("Skip");
   await click("Finish test");
+  await click("Skip");
   await p.getByText(/Rival already beaten/).waitFor();
   const saved = await p.evaluate(() => JSON.parse(localStorage.biro1));
-  assert.deepEqual(saved.owned, [0, 5, 4]);
+  assert.deepEqual(saved.owned, [0, 5, 32]);
   assert.equal(saved.cash, 50);
   assert.equal(saved.rep, 200);
-  assert.equal(saved.pen, 4);
+  assert.equal(saved.pen, 32);
   assert.equal(saved.rank, 1);
+  assert.deepEqual(saved.encounters[0], {
+    wins: 2,
+    losses: 0,
+    last: "win",
+    score: [2, 0],
+  });
+  await p.reload();
+  await p.locator(".story").click();
+  assert.equal(await p.getByText("Replay The Last Bell").count(), 0);
+  await p.getByText("Challenge Maya").waitFor();
+  await p.waitForFunction(() => JSON.parse(localStorage.biro1).revealed === 1);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.biro1)), {
+    ...saved,
+    revealed: 1,
+  });
   assert.deepEqual(errors, []);
   console.log("Story reward passed");
 } finally {

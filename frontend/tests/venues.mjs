@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { venues } from "../src/data/venues.js";
@@ -15,6 +16,7 @@ try {
     errors.push(e);
   });
   await page.goto(process.env.GAME_URL || "http://localhost:5173");
+  await dismissRegister(page);
   await page.getByLabel("Battle environments").click();
   for (const [i, v] of venues.entries()) {
     await page.locator(".venueList button").nth(i).click();

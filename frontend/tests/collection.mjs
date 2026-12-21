@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -13,6 +14,7 @@ try {
     console.log(e.message);
   });
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
+  await dismissRegister(p);
   const click = (t) => p.getByText(t, { exact: true }).click();
   await p.locator(".home").waitFor();
   await p.waitForTimeout(600);
@@ -21,7 +23,7 @@ try {
   await p.waitForTimeout(3500);
   await p.screenshot({ path: "/tmp/drawer.jpg" });
   await p
-    .getByText(/PEN .*\/ 32/i)
+    .getByText(/PEN .*\/ 42/i)
     .first()
     .waitFor();
   await p.getByLabel("Previous pen").click();

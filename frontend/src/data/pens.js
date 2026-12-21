@@ -1,3 +1,5 @@
+import { roster } from "./roster.js";
+import { fittings, fittingSections, stationery } from "./hardware.js";
 // Dimensions in desk units, weight in grams, balance relative to the midpoint.
 // The final coefficient distributes mass toward the ends (higher) or center.
 const specs = [
@@ -34,12 +36,13 @@ const specs = [
   ["Sunset", "ef5339", 1, 165, 13, 13, -7, 42, 1.05],
   ["Eclipse", "131724", 2, 170, 14, 17, 0, 55, 1.4],
 ];
-export const models = specs.map(
+export const models = [...specs, ...roster.map((r) => r.spec)].map(
   (
-    [name, hex, style, length, width, mass, balance, grip, distribution],
+    [name, hex, style, length, width, mass, balance, grip, distribution, type],
     id,
   ) => ({
     id,
+    type,
     name,
     color: "#" + hex,
     style,
@@ -64,20 +67,34 @@ export const models = specs.map(
 );
 export function tune(id, mod = {}) {
   const base = models[id];
-  const mass = base.mass + (mod.weight ? 2 : 0);
-  const weightX = (mod.weight || 0) * (base.length / 2 - 12);
-  const balance = mod.weight
-    ? (base.balance * base.mass + 2 * weightX) / mass
-    : base.balance;
-  const grip = base.grip + (mod.wrap ? 10 : 0);
-  // Parallel axis theorem, g mm², measured about the combined balance point.
+  const parts = fittings(base, mod);
+  const mass = base.mass + parts.reduce((sum, p) => sum + p.mass, 0);
+  const balance =
+    (base.mass * base.balance +
+      parts.reduce((sum, p) => sum + p.x * p.mass, 0)) /
+    mass;
+  const rawGrip = base.grip + parts.reduce((sum, p) => sum + p.grip, 0);
+  const grip =
+    rawGrip <= 90 ? rawGrip : 100 - 10 * Math.exp(-(rawGrip - 90) / 10);
   const inertia =
-    ((base.mass * (base.length ** 2 + base.width ** 2)) / 12) *
-      base.distribution +
-    base.mass * (base.balance - balance) ** 2 +
-    (mod.weight ? 2 * ((weightX - balance) ** 2 + base.width ** 2 / 8 + 3) : 0);
+    base.mass *
+      (((base.length ** 2 + base.width ** 2) * base.distribution) / 12 +
+        (base.balance - balance) ** 2) +
+    parts.reduce(
+      (sum, p) =>
+        sum +
+        p.mass *
+          ((p.x - balance) ** 2 +
+            (p.kind === "coin"
+              ? p.radius ** 2 / 2
+              : p.width ** 2 / 12 + p.radius ** 2 / 4)),
+      0,
+    );
   return {
     ...base,
+    parts,
+    front: Math.min(-base.length / 2, ...parts.map((p) => p.x - p.width / 2)),
+    rear: Math.max(base.length / 2, ...parts.map((p) => p.x + p.width / 2)),
     mass,
     balance,
     grip,
@@ -87,7 +104,6 @@ export function tune(id, mod = {}) {
     weight: mod.weight,
   };
 }
-
 export function profile(p) {
   const L = p.length / 2,
     r = p.width / 2,
@@ -109,10 +125,14 @@ export function profile(p) {
     [split, end, p.style === 7 ? 0.97 : 0.85, p.style === 7 ? 0.64 : 0.84],
     [end, L, click ? 0.61 : 0.86, click ? 0.61 : 0.79],
   );
-  if (p.wrap) sections.push([-L + 19, split - 3, 1.12, 1.12]);
-  if (p.weight) {
-    const x = p.weight * (L - 12);
-    sections.push([x - 3, x + 3, 1.1, 1.1]);
-  }
-  return { L, r, click, split, end, sections };
+  const body = p.type ? stationery(p, L) : sections;
+  return {
+    L,
+    r,
+    click,
+    split,
+    end,
+    body,
+    sections: [...body, ...fittingSections(p.parts || [], r)],
+  };
 }

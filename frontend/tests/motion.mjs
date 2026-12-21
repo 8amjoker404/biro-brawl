@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -8,6 +9,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 1250, height: 760 } });
   p.on("pageerror", (e) => console.log(e.message));
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
+  await dismissRegister(p);
   await p.locator(".story").waitFor();
   await p.waitForTimeout(900);
   const a = await p.screenshot({ path: "/tmp/motion1.jpg" });
@@ -23,7 +25,6 @@ try {
   });
   await p.reload();
   await p.locator(".story").click();
-  await p.getByText("Open ladder").click();
   await p.getByLabel("View Maya").click();
   await p.waitForTimeout(950);
   await p.screenshot({ path: "/tmp/maya.jpg" });

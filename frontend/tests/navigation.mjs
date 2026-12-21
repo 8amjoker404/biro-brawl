@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { modes } from "../src/game/competition.js";
@@ -26,6 +27,7 @@ try {
   await p.goto(process.env.GAME_URL || "http://localhost:3210", {
     timeout: 90000,
   });
+  await dismissRegister(p);
   const snap = async (name) => {
     await p.waitForTimeout(520);
     await p.screenshot({
@@ -37,10 +39,10 @@ try {
   await p.locator(".game-loader").waitFor({ state: "detached" });
   await snap("home");
   await p.locator(".story").click();
-  await click("Open ladder");
   await p.getByLabel("Back", { exact: true }).click();
-  await click("Open ladder");
-  await click("Challenge Chip");
+  await p.locator(".story").click();
+  await click("Challenge Tobi");
+  await click("Skip");
   await p.getByLabel("Pause").click();
   await click("Quit match");
   await p.locator(".home").waitFor();

@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 const b = await chromium.launch({
   channel: "chrome",
@@ -10,6 +11,7 @@ try {
     if (m.type() === "error") console.log(m.text().slice(0, 160));
   });
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
+  await dismissRegister(p);
   p.setDefaultTimeout(16000);
   for (const [width, height] of [
     [1260, 780],
@@ -44,7 +46,6 @@ try {
   if ((await p.locator(".changeLook img").getAttribute("src")) !== photo)
     throw Error("Back saved edits");
   await click("Begin");
-  await click("Skip");
   await p.waitForTimeout(350);
   await p.screenshot({ path: "/tmp/starterM.jpg" });
   await p.setViewportSize({ width: 1360, height: 840 });
@@ -53,9 +54,7 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await click("Midnight");
   await click("Equip Midnight");
-  await click("Practice for reputation");
-  await p.getByText("Theo").click();
-  await p.getByText(/Skip intro/).click();
+  await click("Skip");
   await p.getByText(/Your flick/).waitFor();
 
   if ((await p.locator(".score img").first().getAttribute("src")) !== photo)
@@ -78,7 +77,7 @@ try {
   await click("Resume");
   await p.getByLabel("Pause").click();
   await click("Quit match");
-  await p.getByText("Class rankings", { exact: false }).waitFor();
+  await p.locator(".home").waitFor();
   await p.reload();
   await p.locator(".profile").waitFor();
   if ((await p.locator(".profile img").getAttribute("src")) !== photo)

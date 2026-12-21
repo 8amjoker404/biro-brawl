@@ -1,3 +1,4 @@
+const { models } = require("../frontend/src/data/pens.js");
 const { randomUUID } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const path = require("node:path");
@@ -7,11 +8,15 @@ const {
   playTurn,
 } = require("../frontend/src/game/competition.js");
 
-function service(file = path.join(__dirname, "ladder.sqlite")) {
+function service(
+  file = path.join(__dirname, "ladder.sqlite"),
+  clock = Date.now,
+) {
   const db = new DatabaseSync(file);
   db.exec(
     "CREATE TABLE IF NOT EXISTS ratings(token TEXT PRIMARY KEY, rating INTEGER NOT NULL)",
   );
+  const register = require("./attendance")(db, clock);
   const find = db.prepare("SELECT rating FROM ratings WHERE token=?"),
     update = db.prepare("UPDATE ratings SET rating=? WHERE token=?");
   const players = new Map(),
@@ -68,6 +73,8 @@ function service(file = path.join(__dirname, "ladder.sqlite")) {
       throw Error("Invalid login");
     const account = find.get(token);
     if (!account) throw Error("Unknown login");
+    if (action === "attendance" || action === "claimAttendance")
+      return register(token, action === "claimAttendance", input.day);
     let p = players.get(token);
     if (!p) {
       p = { token, rating: account.rating };
@@ -88,7 +95,9 @@ function service(file = path.join(__dirname, "ladder.sqlite")) {
       p.kind = kind;
       p.name = String(input.name || "Guest").slice(0, 16);
       p.pen =
-        Number.isInteger(input.pen) && input.pen >= 0 && input.pen < 32
+        Number.isInteger(input.pen) &&
+        input.pen >= 0 &&
+        input.pen < models.length
           ? input.pen
           : 0;
       const q = waiting.get(kind);
@@ -171,7 +180,7 @@ if (require.main === module) {
   const http = require("node:http"),
     fs = require("node:fs"),
     root = path.resolve(__dirname, "../frontend/dist"),
-    api = service();
+    api = service(process.env.BIRO_DB);
   http
     .createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");

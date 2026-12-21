@@ -74,7 +74,9 @@ aside {
   justify-content: center;
   gap: 9px;
   color: #d7c8b7;
-  font: 800 12px "Barlow Condensed", sans-serif;
+  font:
+    800 12px "Barlow Condensed",
+    sans-serif;
   letter-spacing: 1.5px;
   text-transform: uppercase;
 }
@@ -164,7 +166,9 @@ aside {
   gap: 12px;
   margin: 0;
   color: var(--paper);
-  font: 400 52px/1 Anton, sans-serif;
+  font:
+    400 52px/1 Anton,
+    sans-serif;
   text-transform: uppercase;
 }
 .loader-title span:last-child {
@@ -174,7 +178,9 @@ aside {
   min-height: 21px;
   margin: 0;
   color: #d6cabb;
-  font: 600 15px Barlow, sans-serif;
+  font:
+    600 15px Barlow,
+    sans-serif;
 }
 .loader-track {
   width: 100%;
@@ -195,7 +201,9 @@ aside {
   justify-content: space-between;
   width: 100%;
   color: #c1b2a1;
-  font: 800 12px "Barlow Condensed", sans-serif;
+  font:
+    800 12px "Barlow Condensed",
+    sans-serif;
   letter-spacing: 1px;
 }
 .loader-percent {
@@ -993,5 +1001,49 @@ aside.paused article {
     to {
       transform: rotate(26deg);
     }
+  }
+}
+.nextFace {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 40px;
+  font: 600 14px Barlow;
+  background: #150f10df;
+  text-transform: none;
+}
+.nextFace img {
+  position: static;
+  z-index: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--orange);
+}
+@media (max-width: 620px) {
+  header {
+    gap: 5px;
+  }
+  header .profile {
+    min-width: 0;
+    overflow: hidden;
+    padding-right: 8px;
+  }
+  header .profile span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  header button:nth-child(2) {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .nextFace img {
+    width: 26px;
+    height: 26px;
   }
 }

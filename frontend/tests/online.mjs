@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -14,6 +15,7 @@ try {
         localStorage.biro1 = JSON.stringify({ name, started: true });
       }, name);
       await p.goto(process.env.GAME_URL || "http://localhost:3210");
+      await dismissRegister(p);
       await p.locator(".poster.online").click();
       return p;
     }),

@@ -157,3 +157,46 @@
     bottom: 58%;
   }
 }
+.hardware {
+  padding: 9px;
+  background: #171213e8;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.hardware summary {
+  cursor: pointer;
+  color: #ffbe80;
+}
+.hardware label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 7px 0;
+}
+.hardware select {
+  background: #322625;
+  color: white;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+}
+.hardware input {
+  accent-color: var(--orange);
+  width: 100%;
+}
+.hardware .fittings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.collection .penPanel .hardware button {
+  font-size: 15px;
+  padding: 7px;
+}
+.hardware [aria-pressed="true"] {
+  background: #9c411f;
+}
+.hardware small {
+  margin: 8px 0;
+}

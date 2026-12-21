@@ -1,3 +1,4 @@
+import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 const browser = await chromium.launch({
   channel: "chrome",
@@ -24,6 +25,7 @@ try {
       })),
   );
   await page.goto(process.env.GAME_URL || "http://localhost:3210");
+  await dismissRegister(page);
   const click = (t) => page.getByText(t, { exact: true }).click();
   const snap = async (n) => {
     await page.waitForTimeout(1200);

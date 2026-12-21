@@ -1,5 +1,7 @@
+import RivalArt from "../components/RivalArt";
+import { roster } from "../data/roster";
 import { useEffect, useState } from "react";
-import { pens, face } from "../data/catalog";
+import { pens } from "../data/catalog";
 import { penSound } from "../lib/audio";
 import "./PenReward.css";
 
@@ -28,7 +30,7 @@ export default function PenReward({ api, game, sound, count, onDone }) {
   return (
     <section className="penReward" aria-live="polite">
       <header>
-        <img src={face(game.portrait)} alt="" />
+        <RivalArt i={game.i} />
         Victory over {game.opponent}
       </header>
       <div key={String(landed)}>
@@ -40,7 +42,9 @@ export default function PenReward({ api, game, sound, count, onDone }) {
               : "Added to My pens"}
         </span>
         <h2>{pens[game.reward]}</h2>
-        <small>{count} pens collected · +50 coins</small>
+        <small>
+          {count} pens collected · +{roster[game.i].coins} coins
+        </small>
       </div>
       <button className="cta" onClick={onDone}>
         {landed ? "Continue" : "Skip animation"}

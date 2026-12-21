@@ -1,3 +1,6 @@
+import RivalArt from "../components/RivalArt";
+import { roster } from "../data/roster";
+import Attendance from "../components/Attendance";
 import { venues } from "../data/venues";
 import {
   ArrowUpRight,
@@ -12,8 +15,8 @@ import {
   Cpu,
 } from "lucide-react";
 
-import { face } from "../data/catalog";
-export default function Home({ d, go, story, browse }) {
+import { face, rivals } from "../data/catalog";
+export default function Home({ d, go, story, browse, save }) {
   return (
     <>
       <header>
@@ -36,6 +39,7 @@ export default function Home({ d, go, story, browse }) {
           <Coins />
           {d.cash}
         </button>
+        <Attendance d={d} save={save} />
         <button aria-label="Settings" onClick={() => go("Settings")}>
           <Settings />
         </button>
@@ -49,10 +53,18 @@ export default function Home({ d, go, story, browse }) {
           BIRO <em>BRAWL</em>
         </h1>
         <nav>
-          <button className="poster story" onClick={story}>
-            <img src="/art/0.webp" alt="" />
+          <button
+            className="poster story"
+            style={{ "--accent": roster[Math.min(9, d.rank)].color }}
+            onClick={story}
+          >
+            <RivalArt i={Math.min(d.rank, 9)} full />
             <small>{d.started ? "Continue" : "Start here"}</small>Story
             <span>{d.rank} / 10 rivals</span>
+            <b className="nextFace">
+              {d.rank < 10 ? "#" + (10 - d.rank) + " " : ""}
+              {rivals[d.rank] || "Cleared"}
+            </b>
             <ArrowUpRight />
           </button>
           <button className="poster online" onClick={() => go("Online")}>

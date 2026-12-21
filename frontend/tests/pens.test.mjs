@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { models, tune } from "../src/data/pens.js";
 import { round, fall, outside, impulse } from "../src/game/physics.js";
-test("32 models have distinct geometry and physics", () => {
-  assert.equal(models.length, 32);
+test("42 models have distinct geometry and physics", () => {
+  assert.equal(models.length, 42);
   const dimensions = new Set();
   for (const p of models) {
     const s = round(0, 0, 0, [p.id, 0]),
@@ -17,7 +17,7 @@ test("32 models have distinct geometry and physics", () => {
       mod.balance > p.balance && mod.inertia > b.inertia && mod.grip > p.grip,
     );
   }
-  assert.equal(dimensions.size, 32);
+  assert.equal(dimensions.size, 42);
 });
 test("all four edges and two floor bounces", () => {
   for (const [x, y] of [
