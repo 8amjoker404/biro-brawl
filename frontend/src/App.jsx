@@ -186,6 +186,7 @@ export default function App() {
 
   const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
+  const [reactionMenu, setReactionMenu] = useState(false);
   const [attempt, restart] = useState(0);
   const [competition, launch] = useState(null);
   const [modeIndex, selectMode] = useState(0);
@@ -329,7 +330,7 @@ export default function App() {
   }
   useEffect(() => {
     if (reaction) {
-      const t = setTimeout(() => react(""), 1300);
+      const t = setTimeout(() => react(""), 2400);
       return () => clearTimeout(t);
     }
   }, [reaction]);
@@ -599,12 +600,13 @@ export default function App() {
             paused={paused || !!result}
             sound={d.sound ? penSound : null}
             guide={d.guide}
+            matchMode={game.mode}
+            playerReaction={reaction}
           />
           <div className="controls">
             <button
-              onClick={() =>
-                react(["🔥", "😮", "👏"][Math.floor(Math.random() * 3)])
-              }
+              aria-expanded={reactionMenu}
+              onClick={() => setReactionMenu((open) => !open)}
             >
               😄 React
             </button>
@@ -616,7 +618,25 @@ export default function App() {
               {top ? "Top view" : "Desk view"}
             </button>
           </div>
-          {reaction && <div className="emoji">{reaction}</div>}
+          {reactionMenu && (
+            <div className="reactionMenu">
+              <div className="reactionEmojis">
+                {["😂", "😮", "😤", "👏", "🔥", "😭"].map((emoji) => (
+                  <button key={emoji} onClick={() => { react({ emoji, text: "" }); setReactionMenu(false); }} aria-label={`React ${emoji}`}>
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <div className="reactionLines">
+                {["Nice flick!", "So close!", "Is that all?", "Bye bye, pen 👋", "It's done, bro", "Time's running! ⏰", "GG"].map((line) => (
+                  <button key={line} onClick={() => { react({ emoji: "", text: line }); setReactionMenu(false); }}>
+                    {line}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {reaction && (reaction.text ? <div className="playerBubble"><b>{d.name}</b><span>{reaction.text}</span></div> : <div className="emoji">{reaction.emoji}</div>)}
         </>
       )}
       {result && game.mode === "Ladder" && !claiming && !film && (

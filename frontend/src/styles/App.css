@@ -691,6 +691,79 @@ article small {
   bottom: 15%;
   font-size: 56px;
 }
+.reactionMenu {
+  position: absolute;
+  z-index: 9;
+  left: 3%;
+  bottom: 11%;
+  width: min(290px, 78vw);
+  max-height: min(58vh, 440px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #ffe5c344;
+  border-radius: 12px;
+  background: #171412ed;
+  box-shadow: 0 12px 36px #0009;
+}
+.reactionEmojis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #fff2;
+}
+.reactionEmojis button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 26px;
+  padding: 5px;
+}
+.reactionLines {
+  display: grid;
+  padding-top: 5px;
+}
+.reactionLines button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  text-transform: none;
+  font: 500 16px Barlow;
+  padding: 8px;
+}
+.reactionMenu button:hover {
+  background: #ffffff14;
+}
+.playerBubble,
+.rivalBubble {
+  position: absolute;
+  z-index: 8;
+  top: 18%;
+  right: 3%;
+  display: grid;
+  gap: 3px;
+  max-width: min(290px, 46vw);
+  padding: 9px 12px;
+  border-radius: 11px 11px 2px 11px;
+  background: #fff0d9ed;
+  color: #21160f;
+  box-shadow: 0 5px 18px #0008;
+  animation: bubble-in .18s ease-out both;
+}
+.playerBubble { top: auto; right: auto; left: 3%; bottom: 17%; }
+.playerBubble b,
+.rivalBubble b {
+  color: #a75022;
+  font: 800 11px/1 Barlow;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.playerBubble span,
+.rivalBubble span {
+  font: 600 15px/1.25 Barlow;
+}
+@keyframes bubble-in { from { opacity: 0; translate: 0 5px; } }
 .desk {
   touch-action: none;
   user-select: none;

@@ -5,6 +5,7 @@ import { fixedClock } from "../game/clock";
 import { introDuration } from "../scenes/duelCamera";
 import FlickHand from "../components/FlickHand";
 import { pens } from "../data/catalog";
+import { roster } from "../data/roster";
 import { venues } from "../data/venues";
 import { choose, start } from "../game/competition.js";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
@@ -30,6 +31,8 @@ export default function Match({
   paused,
   sound,
   finish,
+  matchMode = "Ladder",
+  playerReaction,
 }) {
   const observed = useRef(null);
   const [state, set] = useState(() =>
@@ -49,6 +52,7 @@ export default function Match({
   const [message, say] = useState("");
   const [releaseCue, releaseHand] = useState(null);
   const [hitCallout, announceHit] = useState(null);
+  const [rivalLine, sayRival] = useState(null);
   const [aim, draw] = useState(null);
 
   const pointer = useRef(null);
@@ -56,6 +60,61 @@ export default function Match({
   const [preview, show] = useState(null);
   const [phase, setPhase] = useState(rank === undefined ? "far" : "play");
   const ready = phase === "play";
+  function rivalQuip(kind) {
+    if (local) return;
+    const rival = roster[rank ?? 0];
+    const chapter = rival?.chapter;
+    const voice = rival?.traits || "";
+    let text;
+    if (matchMode === "Ladder" && chapter) {
+      text = kind === "playerHit"
+        ? chapter.returning
+        : kind === "aiHit"
+          ? chapter.retry
+          : kind === "playerWin"
+            ? chapter.loss
+            : kind === "aiWin"
+              ? chapter.win
+              : chapter.first;
+    } else if (kind === "playerHit") {
+      text = /quiet|observant|patient/i.test(voice)
+        ? "I saw the angle. I didn't expect that spin."
+        : /clever|mischievous|inventive/i.test(voice)
+          ? "Nice. Now I know what that wobble means."
+          : /fearless|intimidating|aggressive/i.test(voice)
+            ? "Good hit. I can take another."
+            : "Okay, that was clean. Your move.";
+    } else if (kind === "aiHit") {
+      text = /quiet|observant|patient/i.test(voice)
+        ? "You gave that shot away."
+        : /clever|mischievous|inventive/i.test(voice)
+          ? "And around it goes. Did you see that?"
+          : /fearless|intimidating|aggressive/i.test(voice)
+            ? "That's the sound of a direct hit."
+            : "Solid contact. Let's see where it stops.";
+    } else if (kind === "playerWin") text = chapter?.loss || "All right. You earned that round.";
+    else if (kind === "aiWin") text = chapter?.win || "One round to me. Ready?";
+    else text = chapter?.retry || "Still close. Try that again.";
+    if (matchMode === "Practice") text = kind === "playerHit" ? "Good practice. That angle worked." : "Practice makes perfect. Watch this one.";
+    sayRival({ text, id: performance.now() });
+  }
+  const speak = useEffectEvent(rivalQuip);
+  useEffect(() => {
+    if (!playerReaction || local) return;
+    const rival = roster[rank ?? 0];
+    const reply = /quiet|observant|patient/i.test(rival?.traits || "")
+      ? "Noted. I won't rush it."
+      : /clever|mischievous|inventive/i.test(rival?.traits || "")
+        ? "Talk is cheap. Show me the next flick."
+        : /fearless|intimidating|aggressive/i.test(rival?.traits || "")
+          ? "Keep talking. I'm lining up."
+          : "Ha. Your turn.";
+    const timer = setTimeout(
+      () => sayRival({ text: reply, id: performance.now() }),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [playerReaction, rank, local]);
   useEffect(() => {
     if (ready || paused) return;
     const scene = api.current;
@@ -255,6 +314,7 @@ export default function Match({
           detail: `${zone} · ${local ? (s.turn ? "Player 2" : "Player 1") : nameOf(s.turn)} hit ${local ? (s.turn ? "Player 1" : "Player 2") : nameOf(1 - s.turn)}`,
           knockout: false,
         });
+        speak(s.turn === 1 ? "aiHit" : "playerHit");
         break;
       }
     };
@@ -360,6 +420,7 @@ export default function Match({
               : `${name} wins the ring-out`,
             knockout: true,
           });
+          speak(s.fell[0] ? "aiWin" : "playerWin");
         }
         if (s.still >= 5) {
           finished = true;
@@ -429,7 +490,7 @@ export default function Match({
     );
     if (
       Math.hypot(center.x - e.clientX, center.y - e.clientY) >
-      (e.pointerType === "touch" ? 23 : 14)
+      (e.pointerType === "touch" ? 38 : 20)
     )
       return;
     api.current.hold();
@@ -537,6 +598,12 @@ export default function Match({
         <div key={hitCallout.id} className={`matchHitCallout${hitCallout.knockout ? " knockout" : ""}`}>
           <b>{hitCallout.title}</b>
           <span>{hitCallout.detail}</span>
+        </div>
+      )}
+      {rivalLine && ready && !paused && (
+        <div key={rivalLine.id} className="rivalBubble">
+          <b>{opponent}</b>
+          <span>{rivalLine.text}</span>
         </div>
       )}
       <div
