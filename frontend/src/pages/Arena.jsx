@@ -47,7 +47,8 @@ export default function Arena({
   const [movie, animate] = useState(null),
     [last, remember] = useState(null),
     [cue, draw] = useState(null),
-    [marks, label] = useState([]);
+    [marks, label] = useState([]),
+    [hitCallout, announceHit] = useState(null);
   const [selection, pick] = useState(0),
     [angle, aim] = useState(0),
     [offset, shift] = useState(0),
@@ -84,6 +85,7 @@ export default function Arena({
     aim(0);
     shift(0);
     if (!replay) remember(out);
+    announceHit(null);
     elapsed.current = 0;
     animate({ ...out, replay });
   }
@@ -118,6 +120,24 @@ export default function Arena({
         if (!hit && movie.contactAt >= 0 && f >= movie.contactAt) {
           hit = true;
           if (d.sound) penSound("clash");
+          const event = movie.hitEvents?.[0];
+          if (event) {
+            const target = movie.state.pieces[event.target];
+            const knockout = target?.out;
+            const title = knockout
+              ? "KNOCKOUT!"
+              : event.speed > 5.6
+                ? "SMASH!"
+                : event.style === "glancing"
+                  ? "GLANCING HIT"
+                  : "DIRECT HIT";
+            announceHit({
+              id: movie.state.serial,
+              title,
+              detail: `${event.zone.toUpperCase()} · ${name(event.attacker)} hit ${name(event.target)}`,
+              knockout,
+            });
+          }
         }
         show(mix(movie.frames, f));
         if (f >= movie.frames.length + 7) {
@@ -262,8 +282,8 @@ export default function Arena({
     const point = api.current.point(e),
       theta = Math.atan2(g.y - point.y, g.x - point.x),
       amount = clamp(
-        (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) - 6) /
-          Math.min(142, innerWidth * 0.29),
+        (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) - 4) /
+          Math.min(150, innerHeight * 0.2, innerWidth * 0.38),
         0,
         1,
       );
@@ -339,6 +359,12 @@ export default function Arena({
             </div>
           );
         })}
+      {hitCallout && !intro && (
+        <div key={hitCallout.id} className={`hitCallout${hitCallout.knockout ? " knockout" : ""}`}>
+          <b>{hitCallout.title}</b>
+          <span>{hitCallout.detail}</span>
+        </div>
+      )}
       {cue && !movie && (
         <>
           <FlickHand cue={cue} guide={false} />
@@ -365,7 +391,9 @@ export default function Arena({
         <b>
           {m === 5 || m === 2
             ? s.pieces.filter((p) => !p.out).length + " left"
-            : (seat ? [...s.score].reverse() : s.score).join(" – ")}
+            : <span className="arenaRoundTrack" aria-label={`Rounds: ${s.score.join(" to ")}`}>
+                {[0, 1].map((i) => <i key={i} className={s.score[seat ? 1 - i : i] ? (i ? "opponentWon" : "playerWon") : ""} />)}
+              </span>}
         </b>
         <button
           data-back

@@ -161,10 +161,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!sceneReady || !assetLoad.ready) return;
+    if (!sceneReady) return;
     const timer = setTimeout(() => setMinimumLoadTimeElapsed(true), 900);
     return () => clearTimeout(timer);
-  }, [sceneReady, assetLoad.ready]);
+  }, [sceneReady]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSceneReady(true);
+      setMinimumLoadTimeElapsed(true);
+    }, 6500);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!minimumLoadTimeElapsed) return;
@@ -430,7 +438,7 @@ export default function App() {
       />
       {showLoader && (
         <div
-          className={`game-loader${sceneReady && assetLoad.ready && minimumLoadTimeElapsed ? " is-leaving" : ""}`}
+          className={`game-loader${sceneReady && minimumLoadTimeElapsed ? " is-leaving" : ""}`}
           role="status"
           aria-live="polite"
         >
@@ -450,17 +458,13 @@ export default function App() {
               <span>BRAWL</span>
             </p>
             <p className="loader-status">
-              {!assetLoad.ready
-                ? "Loading game assets"
-                : !sceneReady
+              {!sceneReady
                   ? assetLoad.failures
                     ? "Building classroom with fallback assets"
                     : "Building the classroom"
                   : !minimumLoadTimeElapsed
                     ? "Finalizing the classroom"
-                    : assetLoad.failures
-                      ? "Ready with fallback assets"
-                      : "Ready to play"}
+                    : "Ready to play"}
             </p>
             <div
               className="loader-track"

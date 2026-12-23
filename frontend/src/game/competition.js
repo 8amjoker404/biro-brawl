@@ -171,7 +171,8 @@ function simulate(s, shot, preview) {
   });
   const hit = new Set(),
     frames = [],
-    contacts = [];
+    contacts = [],
+    hitEvents = [];
   Matter.Events.on(engine, "collisionStart", ({ pairs }) => {
     for (const pair of pairs) {
       const a = pair.bodyA.parent,
@@ -182,6 +183,32 @@ function simulate(s, shot, preview) {
       );
       const pt = pair.collision.supports[0];
       if (!pt || speed < 0.25) continue;
+      const striker = a.slot === shot.index ? a : b.slot === shot.index ? b : null;
+      const target = striker === a ? b : striker === b ? a : null;
+      if (striker && target && !hitEvents.some((event) => event.target === target.slot)) {
+        const along =
+          (pt.x - target.position.x) * Math.cos(target.angle) +
+          (pt.y - target.position.y) * Math.sin(target.angle) +
+          target.spec.balance;
+        const zone =
+          along < -target.spec.length / 6
+            ? "tail"
+            : along > target.spec.length / 6
+              ? "tip"
+              : "body";
+        const across =
+          Math.abs(
+            (pt.x - target.position.x) * -Math.sin(target.angle) +
+              (pt.y - target.position.y) * Math.cos(target.angle),
+          ) / target.spec.width;
+        hitEvents.push({
+          attacker: striker.slot,
+          target: target.slot,
+          speed,
+          zone,
+          style: across > 0.72 ? "glancing" : "direct",
+        });
+      }
       for (const [p, q] of [
         [a, b],
         [b, a],
@@ -243,6 +270,7 @@ function simulate(s, shot, preview) {
     pieces,
     frames,
     hits: hit.size,
+    hitEvents,
     spin: Math.abs(kick.spin),
     contactAt,
   };
@@ -319,7 +347,13 @@ export function playTurn(s, shot) {
       else setup(next);
     }
   }
-  return { state: next, frames: sim.frames, contactAt: sim.contactAt, shot };
+  return {
+    state: next,
+    frames: sim.frames,
+    contactAt: sim.contactAt,
+    hitEvents: sim.hitEvents,
+    shot,
+  };
 }
 export function choose(
   s,

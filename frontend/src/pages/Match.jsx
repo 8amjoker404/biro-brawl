@@ -48,6 +48,7 @@ export default function Match({
   const [turn, next] = useState(0);
   const [message, say] = useState("");
   const [releaseCue, releaseHand] = useState(null);
+  const [hitCallout, announceHit] = useState(null);
   const [aim, draw] = useState(null);
 
   const pointer = useRef(null);
@@ -211,7 +212,7 @@ export default function Match({
       }, 1200);
       return () => clearTimeout(id);
     }
-    const impact = () =>
+    const impact = ({ pairs }) => {
       sound?.(
         "clash",
         Math.hypot(
@@ -219,6 +220,44 @@ export default function Match({
           s.pens[0].velocity.y - s.pens[1].velocity.y,
         ) / 7,
       );
+      const striker = s.pens[s.turn];
+      for (const pair of pairs) {
+        const target = pair.bodyA.parent === striker
+          ? pair.bodyB.parent
+          : pair.bodyB.parent === striker
+            ? pair.bodyA.parent
+            : null;
+        if (!target || target === striker) continue;
+        const speed = Math.hypot(
+          striker.velocity.x - target.velocity.x,
+          striker.velocity.y - target.velocity.y,
+        );
+        const pt = pair.collision.supports[0];
+        if (!pt || speed < 0.25) continue;
+        const along =
+          (pt.x - target.position.x) * Math.cos(target.angle) +
+          (pt.y - target.position.y) * Math.sin(target.angle) +
+          target.spec.balance;
+        const zone =
+          along < -target.spec.length / 6
+            ? "TAIL"
+            : along > target.spec.length / 6
+              ? "TIP"
+              : "BODY";
+        const across = Math.abs(
+          (pt.x - target.position.x) * -Math.sin(target.angle) +
+            (pt.y - target.position.y) * Math.cos(target.angle),
+        ) / target.spec.width;
+        const nameOf = (i) => (i === 0 ? name : opponent);
+        announceHit({
+          id: performance.now(),
+          title: speed > 5.6 ? "SMASH!" : across > 0.72 ? "GLANCING HIT" : "DIRECT HIT",
+          detail: `${zone} · ${local ? (s.turn ? "Player 2" : "Player 1") : nameOf(s.turn)} hit ${local ? (s.turn ? "Player 1" : "Player 2") : nameOf(1 - s.turn)}`,
+          knockout: false,
+        });
+        break;
+      }
+    };
     Matter.Events.on(s.engine, "collisionStart", impact);
     let frame,
       finished = false;
@@ -292,6 +331,17 @@ export default function Match({
       if (out.some(Boolean)) {
         s.fell ??= out;
         s.fell = s.fell.map((v, i) => v || out[i]);
+        if (!s.knockoutAnnounced && s.fell.some(Boolean)) {
+          s.knockoutAnnounced = true;
+          announceHit({
+            id: performance.now(),
+            title: "KNOCKOUT!",
+            detail: s.fell[0]
+              ? `${opponent} wins the ring-out`
+              : `${name} wins the ring-out`,
+            knockout: true,
+          });
+        }
         if (s.still >= 5) {
           finished = true;
           done(s.fell);
@@ -383,7 +433,7 @@ export default function Match({
       0,
       Math.min(
         1,
-        (distance - 10) / Math.min(175, innerHeight * 0.19, innerWidth * 0.36),
+        (distance - 6) / Math.min(150, innerHeight * 0.2, innerWidth * 0.38),
       ),
     );
     // Cast a short ray in the flick direction to avoid perspective distortion near the horizon.
@@ -445,7 +495,12 @@ export default function Match({
             <small>{pens[playerPen]}</small>
           </div>
         </span>
-        <b>{scores.join(" : ")}</b>
+        <div className="roundTrack" aria-label={`Rounds won: ${scores[0]} by ${name}, ${scores[1]} by ${opponent}`}>
+          {[0, 1].map((i) => (
+            <i key={i} className={scores[i] ? (i ? "opponentWon" : "playerWon") : ""} />
+          ))}
+          <small>ROUNDS</small>
+        </div>
         <span className={turn ? "hot" : ""}>
           <div>
             {opponent}
@@ -458,6 +513,12 @@ export default function Match({
           )}
         </span>
       </div>
+      {hitCallout && ready && (
+        <div key={hitCallout.id} className={`matchHitCallout${hitCallout.knockout ? " knockout" : ""}`}>
+          <b>{hitCallout.title}</b>
+          <span>{hitCallout.detail}</span>
+        </div>
+      )}
       <div
         className="desk"
         onPointerDown={grab}

@@ -720,9 +720,66 @@ export default function Room({
     [],
   );
   useEffect(() => {
-    const scene = build(canvas.current, () => onReadyRef.current?.());
+    let scene;
+    try {
+      scene = build(canvas.current, () => onReadyRef.current?.());
+    } catch (error) {
+      console.warn("3D room unavailable; using the lightweight desk fallback", error);
+      const context = canvas.current.getContext("2d");
+      const fallback = {
+        paint(_view, poses = []) {
+          const c = canvas.current;
+          if (!c || !context) return;
+          const w = c.clientWidth,
+            h = c.clientHeight,
+            dpr = Math.min(devicePixelRatio || 1, 1.5);
+          c.width = w * dpr;
+          c.height = h * dpr;
+          context.setTransform(dpr, 0, 0, dpr, 0, 0);
+          context.fillStyle = "#101522";
+          context.fillRect(0, 0, w, h);
+          const g = context.createLinearGradient(0, h * 0.25, 0, h);
+          g.addColorStop(0, "#74422d");
+          g.addColorStop(1, "#21130f");
+          context.fillStyle = g;
+          context.fillRect(0, h * 0.3, w, h * 0.7);
+          context.fillStyle = "#d39a62";
+          context.font = "700 14px sans-serif";
+          context.textAlign = "center";
+          context.fillText("BIRO BRAWL · DESK VIEW", w / 2, h * 0.35);
+          poses.forEach((pose, i) => {
+            const [x, y, angle, drop = 0] = pose;
+            const px = w / 2 + x * w / 960,
+              py = h * 0.58 + y * h / 540 - drop * h / 540;
+            context.save();
+            context.translate(px, py);
+            context.rotate(angle || 0);
+            context.fillStyle = i % 2 ? "#e7b85f" : "#62cde7";
+            context.strokeStyle = "#20150f";
+            context.lineWidth = 3;
+            context.beginPath();
+            context.roundRect(-w * 0.065, -7, w * 0.13, 14, 7);
+            context.fill();
+            context.stroke();
+            context.restore();
+          });
+        },
+        project(x, y) {
+          const r = canvas.current.getBoundingClientRect();
+          return { x: r.left + r.width / 2 + (x - 300) * r.width / 960, y: r.top + r.height * 0.58 + (y - 300) * r.height / 540 };
+        },
+        point(e) {
+          const r = canvas.current.getBoundingClientRect();
+          return { x: 300 + (e.clientX - r.left - r.width / 2) * 960 / r.width, y: 300 + (e.clientY - r.top - r.height * 0.58) * 540 / r.height };
+        },
+        film() {}, reward() {}, introduce() {}, hold() {}, resize() { this.paint(); }, dispose() {},
+      };
+      scene = fallback;
+      scene.paint();
+      onReadyRef.current?.();
+    }
     room.current = scene;
-    const observer = new ResizeObserver(scene.resize);
+    const observer = new ResizeObserver(() => scene.resize());
     observer.observe(canvas.current);
     return () => {
       observer.disconnect();

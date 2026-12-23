@@ -642,6 +642,9 @@ article small {
   width: 94%;
   top: 4%;
 }
+.score {
+  align-items: flex-start;
+}
 .score,
 .match strong {
   pointer-events: none;
@@ -654,6 +657,17 @@ article small {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+.score .roundTrack {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+}
+.matchHitCallout {
+  left: auto;
+  top: 24%;
+  right: 3%;
 }
 .controls {
   top: auto;

@@ -2,7 +2,16 @@ import { profile, tune } from "../data/pens.js";
 import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
-export const braking = 2.2;
+export const braking = 1.65;
+// Human input is kept on the familiar 10–100% scale. A smooth response curve
+// makes every step useful: low forces can reposition, while the top end still
+// has enough impulse for decisive collisions and ring-outs.
+export function forceResponse(power) {
+  const force = Math.max(0, Math.min(1, power));
+  if (force === 0) return 0;
+  const level = 0.1 + force * 0.9;
+  return level * level * (3 - 2 * level);
+}
 export function round(
   first,
   index,
@@ -35,7 +44,7 @@ export function round(
     });
     const p = Body.create({
       parts,
-      frictionAir: (0.024 + spec.grip * 0.0002) * venues[venue].drag,
+      frictionAir: (0.021 + spec.grip * 0.00016) * venues[venue].drag,
       restitution: 0.72 - spec.grip * 0.003,
       friction: spec.grip * 0.004,
     });
@@ -84,8 +93,14 @@ export function impulse(p, angle, power, offset) {
   // Shallow strikes slip along the barrel, particularly on smooth finishes.
   const slip =
     Math.pow(Math.cos(angle - p.angle), 4) * (1 - p.spec.grip / 110) * 0.44;
+  const balanceControl = Math.max(
+    0.9,
+    Math.min(1.1, 1 + Math.abs(p.spec.balance) / p.spec.length * 0.35),
+  );
+  const gripTransfer = 0.94 + (p.spec.grip / 100) * 0.12;
   const speed =
-    ((1 - slip) * (15.2 * Math.sqrt(13 / p.mass) * Math.pow(power, 1.45))) /
+    ((1 - slip) *
+      (15.2 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,
