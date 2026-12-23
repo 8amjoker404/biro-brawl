@@ -54,6 +54,8 @@ export default function Match({
   const [hitCallout, announceHit] = useState(null);
   const [rivalLine, sayRival] = useState(null);
   const [aim, draw] = useState(null);
+  const turnQuip = useRef(false);
+  const lastHitQuip = useRef(0);
 
   const pointer = useRef(null);
   const [rolling, move] = useState(false);
@@ -66,7 +68,20 @@ export default function Match({
     const chapter = rival?.chapter;
     const voice = rival?.traits || "";
     let text;
-    if (matchMode === "Ladder" && chapter) {
+    if (kind === "aiTurn") {
+      text = /quiet|observant|patient/i.test(voice)
+        ? "Let it settle. Then I’ll take my shot."
+        : /clever|mischievous|inventive/i.test(voice)
+          ? "There’s an opening. I think I see it."
+          : /fearless|intimidating|aggressive/i.test(voice)
+            ? "All right. Here comes the flick."
+            : "Let me line this one up.";
+    } else if (kind.endsWith("Hit")) {
+      const now = performance.now();
+      if (now - lastHitQuip.current < 3200) return;
+      lastHitQuip.current = now;
+    }
+    if (!text && matchMode === "Ladder" && chapter) {
       text = kind === "playerHit"
         ? chapter.returning
         : kind === "aiHit"
@@ -76,7 +91,7 @@ export default function Match({
             : kind === "aiWin"
               ? chapter.win
               : chapter.first;
-    } else if (kind === "playerHit") {
+    } else if (!text && kind === "playerHit") {
       text = /quiet|observant|patient/i.test(voice)
         ? "I saw the angle. I didn't expect that spin."
         : /clever|mischievous|inventive/i.test(voice)
@@ -84,7 +99,7 @@ export default function Match({
           : /fearless|intimidating|aggressive/i.test(voice)
             ? "Good hit. I can take another."
             : "Okay, that was clean. Your move.";
-    } else if (kind === "aiHit") {
+    } else if (!text && kind === "aiHit") {
       text = /quiet|observant|patient/i.test(voice)
         ? "You gave that shot away."
         : /clever|mischievous|inventive/i.test(voice)
@@ -92,10 +107,18 @@ export default function Match({
           : /fearless|intimidating|aggressive/i.test(voice)
             ? "That's the sound of a direct hit."
             : "Solid contact. Let's see where it stops.";
-    } else if (kind === "playerWin") text = chapter?.loss || "All right. You earned that round.";
-    else if (kind === "aiWin") text = chapter?.win || "One round to me. Ready?";
-    else text = chapter?.retry || "Still close. Try that again.";
-    if (matchMode === "Practice") text = kind === "playerHit" ? "Good practice. That angle worked." : "Practice makes perfect. Watch this one.";
+    } else if (!text && kind === "playerWin") text = chapter?.loss || "All right. You earned that round.";
+    else if (!text && kind === "aiWin") text = chapter?.win || "One round to me. Ready?";
+    else if (!text) text = chapter?.retry || "Still close. Try that again.";
+    if (matchMode === "Practice") {
+      text = {
+        playerHit: "Good practice. That angle worked.",
+        aiHit: "Watch the follow-through on that one.",
+        aiTurn: "Take your time. I'm ready.",
+        playerWin: "Nice work. Want another round?",
+        aiWin: "That was close. Let's run it back.",
+      }[kind] || "Good practice. Keep working on the angle.";
+    }
     sayRival({ text, id: performance.now() });
   }
   const speak = useEffectEvent(rivalQuip);
@@ -111,10 +134,35 @@ export default function Match({
           : "Ha. Your turn.";
     const timer = setTimeout(
       () => sayRival({ text: reply, id: performance.now() }),
-      0,
+      480,
     );
     return () => clearTimeout(timer);
   }, [playerReaction, rank, local]);
+  useEffect(() => {
+    if (turn !== 1) {
+      turnQuip.current = false;
+      return;
+    }
+    if (!ready || paused || rolling || message || local || turnQuip.current) return;
+    turnQuip.current = true;
+    if (Math.random() > 0.38) return;
+    const timer = setTimeout(() => speak("aiTurn"), 520);
+    return () => clearTimeout(timer);
+  }, [ready, paused, rolling, message, local, turn]);
+  useEffect(() => {
+    if (!rivalLine) return;
+    const timer = setTimeout(() => {
+      sayRival((current) => current?.id === rivalLine.id ? null : current);
+    }, hitCallout ? 3600 : 2600);
+    return () => clearTimeout(timer);
+  }, [rivalLine, hitCallout]);
+  useEffect(() => {
+    if (!hitCallout) return;
+    const timer = setTimeout(() => {
+      announceHit((current) => current?.id === hitCallout.id ? null : current);
+    }, 1450);
+    return () => clearTimeout(timer);
+  }, [hitCallout]);
   useEffect(() => {
     if (ready || paused) return;
     const scene = api.current;
@@ -509,11 +557,12 @@ export default function Match({
     const dx = grip.x - e.clientX,
       dy = grip.y - e.clientY;
     const distance = Math.hypot(dx, dy);
+    const travel = Math.max(72, Math.min(112, innerHeight * 0.15, innerWidth * 0.32));
     const power = Math.max(
       0,
       Math.min(
         1,
-        (distance - 6) / Math.min(150, innerHeight * 0.2, innerWidth * 0.38),
+        (distance - 3) / (travel - 3),
       ),
     );
     // Cast a short ray in the flick direction to avoid perspective distortion near the horizon.
@@ -600,7 +649,7 @@ export default function Match({
           <span>{hitCallout.detail}</span>
         </div>
       )}
-      {rivalLine && ready && !paused && (
+      {rivalLine && ready && !paused && !hitCallout && (
         <div key={rivalLine.id} className="rivalBubble">
           <b>{opponent}</b>
           <span>{rivalLine.text}</span>

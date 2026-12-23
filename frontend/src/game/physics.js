@@ -42,7 +42,10 @@ export function round(
       frictionStatic: 0.08,
     });
     p.spec = spec;
-    Body.setCentre(p, { x: spec.balance, y: 0 });
+    // Matter's body position is the true COM. Its rectangle is offset from
+    // that point by the pen's capward COM offset.
+    p.comOffset = spec.comOffset;
+    Body.setCentre(p, { x: p.comOffset, y: 0 });
     Body.setPosition(p, { x: item?.x ?? 300 + (i ? shift : -shift), y });
     Body.setAngle(
       p,
@@ -147,14 +150,17 @@ export function edgeInfo(p) {
       halfL = p.spec.length / 2,
       halfW = p.spec.width / 2;
     return [-1, 1].flatMap((along) => [-1, 1].map((across) => ({
-      // Body.position is the centre of mass. Matter places the rendered
-      // rectangle at COM - balance along its barrel axis.
-      x: p.x + (along * halfL - p.spec.balance) * c - across * halfW * s,
-      y: p.y + (along * halfL - p.spec.balance) * s + across * halfW * c,
+      // Body.position is the COM; geometry is offset toward the cap.
+      x: p.x + (along * halfL - (p.comOffset ?? p.spec.comOffset ?? p.spec.balance)) * c - across * halfW * s,
+      y: p.y + (along * halfL - (p.comOffset ?? p.spec.comOffset ?? p.spec.balance)) * s + across * halfW * c,
     })));
   })();
   const support = vertices.filter(insideDesk).length / vertices.length;
   const center = p.position || p;
+  // For a Matter body, position is already the world-space COM. For state
+  // poses, x/y use that same COM convention and the offset above only locates
+  // the pen's ends for edge recovery hints.
+  const comInside = insideDesk(center);
   const distances = [
     { d: center.x - deskBounds.left, x: 1, y: 0 },
     { d: deskBounds.right - center.x, x: -1, y: 0 },
@@ -170,12 +176,16 @@ export function edgeInfo(p) {
   return {
     available: support > 0.04 && support < 0.98,
     support,
+    comInside,
+    com: { x: center.x, y: center.y },
     danger,
     inward: { x: inwardX / inwardLength, y: inwardY / inwardLength },
     edge: edge.d,
   };
 }
-export const unsupported = (p) => edgeInfo(p).support <= 0;
+// A pen can hang over the desk while its COM remains supported. It becomes
+// unsupported on the first physics step where its rotated world COM leaves.
+export const unsupported = (p) => !edgeInfo(p).comInside;
 export function outside({ x, y }) {
   return (
     Math.abs(x - 300) > desk.width / 2 || Math.abs(y - 300) > desk.depth / 2
@@ -183,6 +193,7 @@ export function outside({ x, y }) {
 }
 
 export function fall(p) {
+  const edge = p.air ? null : edgeInfo(p);
   p.air = (p.air || 0) + 1;
   p.impact = 0;
   if (p.air === 1) {
@@ -190,21 +201,41 @@ export function fall(p) {
       axis = side ? "x" : "y";
     const sign = Math.sign(p.position[axis] - 300);
     const along = sign * (side ? Math.cos(p.angle) : Math.sin(p.angle));
-    p.pitchRate = -along * (0.045 + 0.002 * p.speed);
+    // The existing table-plane solver cannot resolve vertical collisions, so
+    // keep its falling pose driven by the COM overhang and retained motion.
+    // Do not inject an extra shove: the pen carries its actual slide and spin.
+    const overhang = Math.max(0, -(edge?.edge ?? 0));
+    p.fallOverhang = overhang;
+    const tipResponse = Math.max(
+      0.35,
+      Math.min(
+        1.8,
+        (p.spec.mass * p.spec.length ** 2) /
+          (12 * Math.max(1, p.spec.inertia)),
+      ),
+    );
+    p.tipResponse = tipResponse;
+    p.pitchRate =
+      -along *
+      (0.012 + Math.min(0.045, (overhang / p.spec.length) * 0.06)) *
+      tipResponse;
     p.pitch = 0;
     p.vertical = 0;
     p.drop = 0;
     p.frictionAir = 0.002;
-    Body.setVelocity(p, {
-      ...p.velocity,
-      [axis]:
-        sign * Math.max(1.3 + Math.abs(along) * 2, sign * p.velocity[axis]),
-    });
   }
   if (p.landed) return;
   if (p.bounced) {
     p.pitch *= 0.78;
-  } else p.pitch += p.pitchRate;
+  } else {
+    const acceleration = Math.min(
+      0.055,
+      (0.006 + ((p.fallOverhang || 0) / p.spec.length) * 0.08) *
+        (p.tipResponse || 1),
+    );
+    p.pitchRate += Math.sign(p.pitchRate || 1) * acceleration;
+    p.pitch += p.pitchRate;
+  }
   p.vertical += 0.44;
   p.drop += p.vertical;
   const floor = 394 + p.spec.width / 2;

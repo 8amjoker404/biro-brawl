@@ -666,8 +666,10 @@ article small {
 }
 .matchHitCallout {
   left: auto;
-  top: 24%;
+  top: 29%;
   right: 3%;
+  max-width: min(300px, 54vw);
+  white-space: normal;
 }
 .controls {
   top: auto;

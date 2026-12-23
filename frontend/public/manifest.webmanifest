@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Biro Brawl — Desk Pen Battles",
+  "short_name": "Biro Brawl",
+  "description": "Physics-driven pen battles. Play full screen, online or offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#07122f",
+  "theme_color": "#07122f",
+  "icons": [
+    { "src": "/icons/biro-brawl.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

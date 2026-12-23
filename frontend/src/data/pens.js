@@ -50,6 +50,7 @@ export const models = [...specs, ...roster.map((r) => r.spec)].map(
     width: Math.round(width * 0.79 * 10) / 10,
     mass,
     balance,
+    comOffset: balance,
     grip,
     distribution,
     material: [
@@ -97,6 +98,7 @@ export function tune(id, mod = {}) {
     rear: Math.max(base.length / 2, ...parts.map((p) => p.x + p.width / 2)),
     mass,
     balance,
+    comOffset: balance,
     grip,
     inertia,
     color: mod.color || base.color,

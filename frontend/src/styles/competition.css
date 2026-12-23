@@ -359,8 +359,25 @@
   color: #eee2d0;
   justify-content: center;
 }
-.arenaRoundTrack { width: 82px; height: 12px; }
-.turnText { top: auto; bottom: 3%; opacity: .72; font-size: 13px; }
+.arenaScore {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 128px;
+}
+.arenaScore > small {
+  color: #fff0d2;
+  font: 800 9px/1 "Barlow Condensed";
+  letter-spacing: .16em;
+  text-shadow: 0 1px 3px #000;
+}
+.arenaRoundTrack { width: 116px; height: 17px; }
+.arenaRoundTrack i { border: 1px solid #ffffff40; }
+.arenaHUD > b:has(.arenaScore) { padding: 6px 8px; }
+.arenaScore { min-width: clamp(106px, 25vw, 142px); }
+.arenaScore > small { font-size: 10px; letter-spacing: .18em; }
+.arenaRoundTrack { width: clamp(104px, 25vw, 136px); height: 19px; gap: 4px; }
+.turnText { top: auto; bottom: 3%; opacity: .9; font-size: 13px; }
 .arenaEdgeHint,
 .edgeHint {
   position: absolute;

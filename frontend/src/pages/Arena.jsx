@@ -118,7 +118,7 @@ export default function Arena({
           matchMedia("(prefers-reduced-motion: reduce)").matches &&
           !movie.replay
             ? movie.frames.length + 8
-            : (now - first) * 0.06 * (movie.replay ? 0.55 : 1);
+            : (now - first) * 0.1 * (movie.replay ? 0.72 : 1);
         if (!hit && movie.contactAt >= 0 && f >= movie.contactAt) {
           hit = true;
           if (d.sound) penSound("clash");
@@ -223,10 +223,15 @@ export default function Arena({
     if (online || intro || movie || over || paused || s.turn === 0) return;
     let timer;
     const id = setTimeout(() => {
-      const shot = choose(s, s.turn, style);
+      const compact =
+        matchMedia("(pointer: coarse)").matches || innerWidth < 700;
+      const shot = choose(s, s.turn, style, Math.random, {
+        limit: compact ? [2, 3, 4, 5][s.level] : undefined,
+        counterChecks: !compact,
+      });
       line(shot);
-      timer = setTimeout(() => fire(shot), 460);
-    }, 440);
+      timer = setTimeout(() => fire(shot), 260);
+    }, 240);
     return () => {
       clearTimeout(id);
       clearTimeout(timer);
@@ -283,9 +288,9 @@ export default function Arena({
     if (!g || e.pointerId !== g.id) return;
     const point = api.current.point(e),
       theta = Math.atan2(g.y - point.y, g.x - point.x),
+      travel = Math.max(72, Math.min(112, innerHeight * 0.15, innerWidth * 0.32)),
       amount = clamp(
-        (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) - 4) /
-          Math.min(150, innerHeight * 0.2, innerWidth * 0.38),
+        (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) - 3) / (travel - 3),
         0,
         1,
       );
@@ -398,8 +403,11 @@ export default function Arena({
         <b>
           {m === 5 || m === 2
             ? s.pieces.filter((p) => !p.out).length + " left"
-            : <span className="arenaRoundTrack" aria-label={`Rounds: ${s.score.join(" to ")}`}>
-                {[0, 1].map((i) => <i key={i} className={s.score[seat ? 1 - i : i] ? (i ? "opponentWon" : "playerWon") : ""} />)}
+            : <span className="arenaScore" aria-label={`Rounds: ${s.score.join(" to ")}`}>
+                <small>ROUND SCORE</small>
+                <span className="arenaRoundTrack">
+                  {[0, 1].map((i) => <i key={i} className={s.score[seat ? 1 - i : i] ? (i ? "opponentWon" : "playerWon") : ""} />)}
+                </span>
               </span>}
         </b>
         <button

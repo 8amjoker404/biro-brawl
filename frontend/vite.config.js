@@ -24,7 +24,6 @@ export default defineConfig({
     {
       name: "online-duels",
       configureServer: attach,
-      configurePreviewServer: attach,
     },
     react(),
     babel({ presets: [reactCompilerPreset()] }),

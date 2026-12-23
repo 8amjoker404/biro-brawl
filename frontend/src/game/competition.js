@@ -360,6 +360,7 @@ export function choose(
   side = s.turn,
   style = side % 4,
   random = Math.random,
+  options = {},
 ) {
   const rank =
     s.storyRank ?? ([4, 6].includes(s.mode) ? s.score[0] : undefined);
@@ -380,7 +381,8 @@ export function choose(
   let best = -Infinity,
     choice;
   const actors = s.pieces.map((_, i) => i).filter((i) => owns(s, i));
-  for (let k = 0; k < [3, 6, 12, 22][level]; k++) {
+  const candidates = options.limit ?? [3, 6, 12, 22][level];
+  for (let k = 0; k < candidates; k++) {
     const index = actors[k % actors.length],
       a = s.pieces[index],
       spec = tune(a.id, a.mod);
@@ -489,7 +491,12 @@ export function choose(
         score += (friend ? -1 : 1) * p.damage.reduce((v, n) => v + n * 55, 0);
     });
     // Test an immediate counter from the closest surviving adversary.
-    if (level >= 2 && !sim.pieces[index].out && k % 3 === 0) {
+    if (
+      options.counterChecks !== false &&
+      level >= 2 &&
+      !sim.pieces[index].out &&
+      k % 3 === 0
+    ) {
       const me = sim.pieces[index];
       let enemy = -1,
         nearest = Infinity;
