@@ -64,17 +64,14 @@ export function round(
       if (p.air) continue;
       const edge = edgeInfo(p);
       p.edge = edge;
-      if (edge.support > 0 && edge.support < 0.98) {
-        const outwardX = -edge.inward.x,
-          outwardY = -edge.inward.y;
-        const axisX = Math.cos(p.angle),
-          axisY = Math.sin(p.angle);
-        const overhang = 1 - edge.support;
+      if (edge.support > 0 && edge.support < 0.98 && edge.edge < 0) {
+        const axisOut =
+          Math.cos(p.angle) * -edge.inward.x +
+          Math.sin(p.angle) * -edge.inward.y;
+        const side = Math.sign(axisOut) || 1;
+        const overhang = Math.min(1, -edge.edge / Math.max(1, p.spec.width));
         const gravityTorque =
-          (axisX * outwardY - axisY * outwardX) *
-          overhang *
-          (1 - p.spec.grip / 170) *
-          0.00011;
+          side * overhang * (1 - p.spec.grip / 190) * 0.003;
         Body.setAngularVelocity(
           p,
           p.angularVelocity + gravityTorque * (delta / (1000 / 60)),
@@ -167,9 +164,9 @@ export function edgeInfo(p) {
   const inwardX = nearEdges.reduce((sum, item) => sum + item.x, 0),
     inwardY = nearEdges.reduce((sum, item) => sum + item.y, 0),
     inwardLength = Math.hypot(inwardX, inwardY) || 1;
-  const danger = Math.max(0, Math.min(1, (p.spec.width * 1.8 - edge.d) / (p.spec.width * 1.8)));
+  const danger = Math.max(0, Math.min(1, (p.spec.width * 2.8 - edge.d) / (p.spec.width * 2.8)));
   return {
-    available: support > 0.04 && support < 0.98 && edge.d > -p.spec.width * 0.2,
+    available: support > 0.04 && support < 0.98,
     support,
     danger,
     inward: { x: inwardX / inwardLength, y: inwardY / inwardLength },

@@ -439,8 +439,8 @@ export default function Arena({
           </small>
         </div>
       )}
-      {yours && edge?.available && edge.danger > 0.22 && (
-        <small className="arenaEdgeHint">EDGE SUPPORT · Flick inward to recover</small>
+      {yours && edge?.available && edge.danger > 0.08 && (
+        <small className="arenaEdgeHint">EDGE MOVE · Drag back, aim toward desk centre, release</small>
       )}
       {yours && !cue && (
         <div className="actionBar">

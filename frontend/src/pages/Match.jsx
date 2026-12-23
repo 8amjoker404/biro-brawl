@@ -609,9 +609,9 @@ export default function Match({
                   : (local ? (turn ? opponent : name) : "Your flick") +
                     " · Pull back and release")}
       </strong>
-      {edge?.available && edge.danger > 0.22 && !state.moving && (
+      {edge?.available && edge.danger > 0.08 && !state.moving && (
         <small className="edgeHint">
-          EDGE SUPPORT · Pull inward for a recovery flick
+          EDGE MOVE · Drag the pen back, aim toward desk centre, then release
         </small>
       )}
     </section>

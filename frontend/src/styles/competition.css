@@ -365,15 +365,17 @@
 .edgeHint {
   position: absolute;
   z-index: 6;
-  left: 3%;
-  bottom: 8%;
-  padding: 4px 7px;
-  border-left: 2px solid #ffbd68;
-  border-radius: 0 4px 4px 0;
-  background: #17120fc9;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border: 1px solid #ffbd6866;
+  border-radius: 6px;
+  background: #17120fe8;
   color: #ffe0ac;
-  font: 600 11px/1.2 "Barlow Condensed";
-  letter-spacing: .04em;
+  font: 700 12px/1.2 "Barlow Condensed";
+  letter-spacing: .035em;
+  box-shadow: 0 3px 10px #0007;
   pointer-events: none;
   animation: edge-hint-in .2s ease-out both;
 }
