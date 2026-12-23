@@ -147,8 +147,10 @@ export function edgeInfo(p) {
       halfL = p.spec.length / 2,
       halfW = p.spec.width / 2;
     return [-1, 1].flatMap((along) => [-1, 1].map((across) => ({
-      x: p.x + (along * halfL + p.spec.balance) * c - across * halfW * s,
-      y: p.y + (along * halfL + p.spec.balance) * s + across * halfW * c,
+      // Body.position is the centre of mass. Matter places the rendered
+      // rectangle at COM - balance along its barrel axis.
+      x: p.x + (along * halfL - p.spec.balance) * c - across * halfW * s,
+      y: p.y + (along * halfL - p.spec.balance) * s + across * halfW * c,
     })));
   })();
   const support = vertices.filter(insideDesk).length / vertices.length;

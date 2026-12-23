@@ -317,7 +317,12 @@ export default function Arena({
     stats = s.stats[seat];
   const target = m === 7 ? ["Tip", "Centre", "Tail"][s.score[0]] : null;
   return (
-    <section className="arena">
+    <section
+      className="arena"
+      data-edge-available={String(Boolean(yours && edge?.available))}
+      data-edge-support={edge?.support ?? ""}
+      data-edge-danger={edge?.danger ?? ""}
+    >
       <div
         className="desk"
         onPointerDown={grab}
