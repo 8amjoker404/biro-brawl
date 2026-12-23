@@ -318,50 +318,54 @@
   78% { opacity: 1; }
   100% { opacity: 0; translate: 0 -6px; }
 }
-.roundProgress {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  width: clamp(108px, 31vw, 148px);
-  padding: 5px 7px 6px;
-  border: 1px solid #fff5d055;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #221b1beF, #090b13ed);
-  box-shadow: 0 4px 14px #0008, inset 0 1px #ffffff14;
+.roundVictories {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  color: #77736e;
+  font: 900 clamp(22px, 6vw, 30px)/.85 Anton, sans-serif;
+  letter-spacing: -.12em;
+  text-shadow: 0 2px 3px #0009;
+  white-space: nowrap;
 }
-.roundProgress > small {
-  color: #fff0d2;
-  font: 800 9px/1 "Barlow Condensed";
-  letter-spacing: .16em;
-  text-shadow: 0 1px 3px #000;
+.roundVictories i {
+  display: inline-block;
+  padding: 0 2px;
+  font-style: normal;
+  transform: skewX(-11deg);
 }
-.roundProgressTrack {
+.roundVictories i.won {
+  animation: round-mark 250ms ease-out both;
+}
+.roundVictories.player i.won { color: #ff873b; text-shadow: 0 0 9px #ff752f70; }
+.roundVictories.opponent i.won { color: #8edaff; text-shadow: 0 0 9px #48bbff75; }
+.roundVictories > small {
+  margin-left: 4px;
+  color: #fff3e1;
+  font: 800 11px/1 Barlow, sans-serif;
+  letter-spacing: 0;
+}
+@keyframes round-mark {
+  from { transform: skewX(-11deg) scale(.68); filter: brightness(1.5); }
+  to { transform: skewX(-11deg) scale(1); filter: brightness(1); }
+}
+.arenaRoundSides {
   display: flex;
-  align-items: stretch;
-  gap: 3px;
-  width: 100%;
-  height: 14px;
-  padding: 3px;
-  border: 1px solid #ffffff42;
-  border-radius: 20px;
-  background: #080a11;
-  box-shadow: inset 0 2px 5px #000b;
-}
-.roundProgressTrack i {
-  flex: 1;
-  min-width: 0;
+  align-items: center;
+  gap: clamp(4px, 1vw, 10px);
+  padding: 5px 10px;
+  border: 1px solid #fff5d044;
   border-radius: 10px;
-  background: linear-gradient(#69635f, #393638);
-  box-shadow: inset 0 1px 3px #000a;
+  background: #140f0dd9;
+  box-shadow: 0 3px 12px #0007;
 }
-.roundProgressTrack i.playerWon {
-  background: linear-gradient(#ffce72, #e36c27);
-  box-shadow: 0 0 9px #ff9b3a99;
+.arenaRoundSides > small {
+  color: #e5d7c5;
+  font: 800 9px/1 "Barlow Condensed";
+  letter-spacing: .12em;
 }
-.roundProgressTrack i.opponentWon {
-  background: linear-gradient(#9fe4ff, #3582d5);
-  box-shadow: 0 0 9px #48bbff99;
-}
+.arenaRoundSides .roundVictories { font-size: clamp(20px, 4vw, 25px); }
 .turnText { top: auto; bottom: 3%; opacity: .9; font-size: 13px; }
 .arenaEdgeHint,
 .edgeHint {
@@ -382,6 +386,9 @@
   animation: edge-hint-in .2s ease-out both;
 }
 @keyframes edge-hint-in { from { opacity: 0; translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .roundVictories i.won { animation: none; }
+}
 .actionBar {
   bottom: 3%;
   min-width: 220px;

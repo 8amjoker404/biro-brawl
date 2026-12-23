@@ -658,24 +658,15 @@ article small {
   transform: translateX(-50%);
   white-space: nowrap;
 }
-.score .roundProgress {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
+.score .roundVictories {
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.score .roundProgressTrack {
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-  width: 100%;
-  height: 14px;
-  padding: 3px;
-  border: 1px solid #ffffff42;
-  border-radius: 20px;
-  background: #080a11;
-}
-.score .roundProgress > small { font-size: 9px; }
+.score .roundVictories i { padding: 0 1px; }
+.score .roundVictories > small { font-size: 10px; }
 .matchHitCallout {
   left: auto;
   top: 29%;

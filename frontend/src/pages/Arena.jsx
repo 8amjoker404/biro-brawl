@@ -404,7 +404,11 @@ export default function Arena({
         {m === 5 || m === 2 ? (
           <b>{s.pieces.filter((p) => !p.out).length} left</b>
         ) : (
-          <RoundBar score={s.score} rounds={goal(m)} seat={seat} />
+          <div className="arenaRoundSides" aria-label={`Round victories: ${s.score[seat]} to ${s.score[1 - seat]}`}>
+            <RoundBar wins={s.score[seat]} rounds={goal(m)} side="player" />
+            <small>ROUNDS</small>
+            <RoundBar wins={s.score[1 - seat]} rounds={goal(m)} side="opponent" />
+          </div>
         )}
         <button
           data-back

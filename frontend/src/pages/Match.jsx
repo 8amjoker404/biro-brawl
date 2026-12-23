@@ -625,9 +625,10 @@ export default function Match({
             {name}
             <small>{pens[playerPen]}</small>
           </div>
+          <RoundBar wins={scores[0]} rounds={2} side="player" />
         </span>
-        <RoundBar score={scores} rounds={2} />
         <span className={turn ? "hot" : ""}>
+          <RoundBar wins={scores[1]} rounds={2} side="opponent" />
           <div>
             {opponent}
             <small>{pens[enemyPen]}</small>
