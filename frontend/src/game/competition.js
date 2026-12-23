@@ -1,7 +1,7 @@
 import { roster } from "../data/roster.js";
 import { planShot } from "./rivals.js";
 import Matter from "matter-js";
-import { round, shoot, impulse, outside, fall } from "./physics.js";
+import { round, shoot, impulse, fall, edgeInfo, unsupported } from "./physics.js";
 import { tune, models } from "../data/pens.js";
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -240,7 +240,7 @@ function simulate(s, shot, preview) {
     pens.forEach((p, i) => {
       const v = pieces[i];
       if (v.out) return;
-      if (outside(p.position) || p.air) {
+      if (unsupported(p) || p.air) {
         p.collisionFilter.mask = 0;
         if (preview) v.out = true;
         else fall(p);
@@ -433,6 +433,19 @@ export function choose(
       ),
       offset,
     };
+    const edge = edgeInfo({ ...a, spec });
+    if (k === 0 && edge.available && edge.danger > 0.42) {
+      const inwardAngle = Math.atan2(edge.inward.y, edge.inward.x);
+      const leverSign = Math.sign(
+        Math.cos(a.angle) * edge.inward.y - Math.sin(a.angle) * edge.inward.x,
+      );
+      shot.angle = inwardAngle;
+      shot.offset = Math.max(
+        spec.front - spec.balance,
+        Math.min(spec.rear - spec.balance, -leverSign * spec.length * 0.34),
+      );
+      shot.power = 0.48 + edge.danger * 0.42;
+    }
     if (personality && (!escape || rank < 4)) {
       const [offset, angle, power] = planShot(
         b,

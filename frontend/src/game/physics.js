@@ -62,6 +62,24 @@ export function round(
   Matter.Events.on(engine, "beforeUpdate", ({ delta }) => {
     for (const p of pens) {
       if (p.air) continue;
+      const edge = edgeInfo(p);
+      p.edge = edge;
+      if (edge.support > 0 && edge.support < 0.98) {
+        const outwardX = -edge.inward.x,
+          outwardY = -edge.inward.y;
+        const axisX = Math.cos(p.angle),
+          axisY = Math.sin(p.angle);
+        const overhang = 1 - edge.support;
+        const gravityTorque =
+          (axisX * outwardY - axisY * outwardX) *
+          overhang *
+          (1 - p.spec.grip / 170) *
+          0.00011;
+        Body.setAngularVelocity(
+          p,
+          p.angularVelocity + gravityTorque * (delta / (1000 / 60)),
+        );
+      }
       const cross =
         p.velocity.y * Math.cos(p.angle) - p.velocity.x * Math.sin(p.angle);
       const rollable = [0, 1, 5, 6, 7].includes(p.spec.style) && !p.spec.wrap;
@@ -114,6 +132,51 @@ export function shoot(s, shot) {
 }
 
 export const desk = { width: 960, depth: 540 };
+const deskBounds = {
+  left: 300 - desk.width / 2,
+  right: 300 + desk.width / 2,
+  top: 300 - desk.depth / 2,
+  bottom: 300 + desk.depth / 2,
+};
+const insideDesk = ({ x, y }) =>
+  x >= deskBounds.left && x <= deskBounds.right &&
+  y >= deskBounds.top && y <= deskBounds.bottom;
+export function edgeInfo(p) {
+  if (p.air) return { available: false, support: 0, danger: 1, inward: { x: 0, y: 0 } };
+  const vertices = p.vertices || (() => {
+    const axis = p.angle || 0,
+      c = Math.cos(axis),
+      s = Math.sin(axis),
+      halfL = p.spec.length / 2,
+      halfW = p.spec.width / 2;
+    return [-1, 1].flatMap((along) => [-1, 1].map((across) => ({
+      x: p.x + (along * halfL + p.spec.balance) * c - across * halfW * s,
+      y: p.y + (along * halfL + p.spec.balance) * s + across * halfW * c,
+    })));
+  })();
+  const support = vertices.filter(insideDesk).length / vertices.length;
+  const center = p.position || p;
+  const distances = [
+    { d: center.x - deskBounds.left, x: 1, y: 0 },
+    { d: deskBounds.right - center.x, x: -1, y: 0 },
+    { d: center.y - deskBounds.top, x: 0, y: 1 },
+    { d: deskBounds.bottom - center.y, x: 0, y: -1 },
+  ].sort((a, b) => a.d - b.d);
+  const edge = distances[0];
+  const nearEdges = distances.filter((item) => item.d <= p.spec.width * 1.7);
+  const inwardX = nearEdges.reduce((sum, item) => sum + item.x, 0),
+    inwardY = nearEdges.reduce((sum, item) => sum + item.y, 0),
+    inwardLength = Math.hypot(inwardX, inwardY) || 1;
+  const danger = Math.max(0, Math.min(1, (p.spec.width * 1.8 - edge.d) / (p.spec.width * 1.8)));
+  return {
+    available: support > 0.04 && support < 0.98 && edge.d > -p.spec.width * 0.2,
+    support,
+    danger,
+    inward: { x: inwardX / inwardLength, y: inwardY / inwardLength },
+    edge: edge.d,
+  };
+}
+export const unsupported = (p) => edgeInfo(p).support <= 0;
 export function outside({ x, y }) {
   return (
     Math.abs(x - 300) > desk.width / 2 || Math.abs(y - 300) > desk.depth / 2

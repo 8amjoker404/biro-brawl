@@ -10,7 +10,7 @@ import { choose, start } from "../game/competition.js";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
-import { braking, round, impulse, shoot, outside, fall } from "../game/physics";
+import { braking, round, impulse, shoot, fall, edgeInfo, unsupported } from "../game/physics";
 const { Engine, Body } = Matter;
 export default function Match({
   name,
@@ -293,7 +293,26 @@ export default function Match({
                 id: p.spec.id,
                 mod: i ? equipment[rank] || {} : mod || {},
               }));
-              const shot = choose(model, 1, (rank ?? level) % 4);
+              const edge = edgeInfo(s.pens[1]);
+              let shot;
+              if (edge.available && edge.danger > 0.42) {
+                // The AI uses the same flick/impulse mechanics as the player.
+                // Aim inward and choose an offset that rolls the supported
+                // barrel back onto the desk; no body position is altered.
+                const inwardAngle = Math.atan2(edge.inward.y, edge.inward.x);
+                const leverSign = Math.sign(
+                  Math.cos(s.pens[1].angle) * edge.inward.y -
+                    Math.sin(s.pens[1].angle) * edge.inward.x,
+                );
+                const offset = Math.max(
+                  s.pens[1].spec.front - s.pens[1].spec.balance,
+                  Math.min(
+                    s.pens[1].spec.rear - s.pens[1].spec.balance,
+                    -leverSign * s.pens[1].spec.length * 0.34,
+                  ),
+                );
+                shot = { offset, angle: inwardAngle, power: 0.48 + edge.danger * 0.42 };
+              } else shot = choose(model, 1, (rank ?? level) % 4);
               s.plan = [shot.offset, shot.angle, shot.power];
             }
             const hint = botAim(
@@ -315,7 +334,7 @@ export default function Match({
         return;
       }
       for (let j = 0; j < 2; j++) Engine.update(s.engine, 1000 / 120);
-      const out = s.pens.map((p) => !!p.air || outside(p.position));
+      const out = s.pens.map((p) => !!p.air || unsupported(p));
       s.pens.forEach((p, i) => {
         if (!out[i]) return;
         p.collisionFilter.mask = 0;
@@ -464,6 +483,7 @@ export default function Match({
   const cue = aim || preview;
   const power = cue?.power || 0;
   const spin = Math.abs(cue?.shot.spin || 0);
+  const edge = ready ? edgeInfo(state.pens[turn]) : null;
   return (
     <section className={ready ? "match" : "match introducing"}>
       {!ready && (
@@ -589,6 +609,11 @@ export default function Match({
                   : (local ? (turn ? opponent : name) : "Your flick") +
                     " · Pull back and release")}
       </strong>
+      {edge?.available && edge.danger > 0.22 && !state.moving && (
+        <small className="edgeHint">
+          EDGE SUPPORT · Pull inward for a recovery flick
+        </small>
+      )}
     </section>
   );
 }

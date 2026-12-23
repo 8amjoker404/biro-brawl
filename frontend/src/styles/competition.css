@@ -361,6 +361,23 @@
 }
 .arenaRoundTrack { width: 82px; height: 12px; }
 .turnText { top: auto; bottom: 3%; opacity: .72; font-size: 13px; }
+.arenaEdgeHint,
+.edgeHint {
+  position: absolute;
+  z-index: 6;
+  left: 3%;
+  bottom: 8%;
+  padding: 4px 7px;
+  border-left: 2px solid #ffbd68;
+  border-radius: 0 4px 4px 0;
+  background: #17120fc9;
+  color: #ffe0ac;
+  font: 600 11px/1.2 "Barlow Condensed";
+  letter-spacing: .04em;
+  pointer-events: none;
+  animation: edge-hint-in .2s ease-out both;
+}
+@keyframes edge-hint-in { from { opacity: 0; translate: 0 4px; } }
 .actionBar {
   bottom: 3%;
   min-width: 220px;

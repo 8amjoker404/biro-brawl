@@ -14,6 +14,7 @@ import {
 import { venues } from "../data/venues";
 import { tune } from "../data/pens";
 import { penSound } from "../lib/audio";
+import { edgeInfo } from "../game/physics";
 import FlickHand from "../components/FlickHand";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
@@ -66,6 +67,7 @@ export default function Arena({
   const spec = s.pieces[active]
     ? tune(s.pieces[active].id, s.pieces[active].mod)
     : null;
+  const edge = spec && s.pieces[active] ? edgeInfo({ ...s.pieces[active], spec }) : null;
   const sound = (event) => {
     if (d.sound) penSound(event);
   };
@@ -436,6 +438,9 @@ export default function Arena({
                       : 18 - s.moves + " flicks to centre tiebreak"}
           </small>
         </div>
+      )}
+      {yours && edge?.available && edge.danger > 0.22 && (
+        <small className="arenaEdgeHint">EDGE SUPPORT · Flick inward to recover</small>
       )}
       {yours && !cue && (
         <div className="actionBar">
