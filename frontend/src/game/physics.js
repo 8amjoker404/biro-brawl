@@ -1,4 +1,4 @@
-import { profile, tune } from "../data/pens.js";
+import { tune } from "../data/pens.js";
 import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
@@ -31,22 +31,15 @@ export function round(
       item?.id ?? kit[i] ?? 0,
       item?.mod ?? (i ? rivalKit : mod),
     );
-    const { r, sections } = profile(spec);
-    const parts = sections.map(([a, b, u, v]) => {
-      const points = [
-        { x: a, y: -u * r },
-        { x: b, y: -v * r },
-        { x: b, y: v * r },
-        { x: a, y: u * r },
-      ];
-      const center = Matter.Vertices.centre(points);
-      return Bodies.fromVertices(center.x, 0, points);
-    });
-    const p = Body.create({
-      parts,
-      frictionAir: (0.021 + spec.grip * 0.00016) * venues[venue].drag,
-      restitution: 0.72 - spec.grip * 0.003,
-      friction: spec.grip * 0.004,
+    const r = spec.width / 2;
+    // A single rounded collision body avoids the tiny seams and corners that
+    // made compound pen sections catch on each other during glancing contacts.
+    const p = Bodies.rectangle(0, 0, spec.length, spec.width, {
+      chamfer: { radius: Math.min(r * 0.35, 3) },
+      frictionAir: (0.018 + spec.grip * 0.00013) * venues[venue].drag,
+      restitution: 0.62 - spec.grip * 0.0012,
+      friction: Math.max(0.02, Math.min(0.18, spec.grip * 0.0018)),
+      frictionStatic: 0.08,
     });
     p.spec = spec;
     Body.setCentre(p, { x: spec.balance, y: 0 });
@@ -55,8 +48,13 @@ export function round(
       p,
       item?.angle ?? (i ? 0.12 + index * 0.12 : -0.33 + index * 0.24),
     );
+    // Mass/inertia stay tied to the selected pen and its installed parts.
     Body.setMass(p, spec.mass);
-    Body.setInertia(p, spec.inertia);
+    Body.setInertia(p, Math.max(spec.inertia, spec.mass * spec.width * spec.width / 8));
+    p.parts.slice(1).forEach((part) => {
+      Body.setMass(part, spec.mass);
+      Body.setInertia(part, Math.max(spec.inertia, spec.mass * spec.width * spec.width / 8));
+    });
     return p;
   });
   Composite.add(engine.world, pens);
@@ -92,12 +90,12 @@ export function impulse(p, angle, power, offset) {
   const radiusSquared = p.inertia / p.mass;
   // Shallow strikes slip along the barrel, particularly on smooth finishes.
   const slip =
-    Math.pow(Math.cos(angle - p.angle), 4) * (1 - p.spec.grip / 110) * 0.44;
+    Math.pow(Math.cos(angle - p.angle), 4) * (1 - p.spec.grip / 110) * 0.24;
   const balanceControl = Math.max(
-    0.9,
-    Math.min(1.1, 1 + Math.abs(p.spec.balance) / p.spec.length * 0.35),
+    0.92,
+    Math.min(1.08, 1 + p.spec.balance / p.spec.length * 0.28),
   );
-  const gripTransfer = 0.94 + (p.spec.grip / 100) * 0.12;
+  const gripTransfer = 0.96 + (p.spec.grip / 100) * 0.08;
   const speed =
     ((1 - slip) *
       (15.2 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
