@@ -34,10 +34,12 @@ export default function Match({
   finish,
   matchMode = "Ladder",
   playerReaction,
+  checkpoint = null,
+  onCheckpoint,
 }) {
   const observed = useRef(null);
-  const [state, set] = useState(() =>
-    round(
+  const [state, set] = useState(() => {
+    const restored = round(
       0,
       0,
       level,
@@ -46,11 +48,38 @@ export default function Match({
       mod,
       undefined,
       equipment[rank],
-    ),
-  );
-  const [scores, score] = useState([0, 0]);
-  const [turn, next] = useState(0);
-  const [message, say] = useState("");
+    );
+    if (checkpoint?.pens?.length === restored.pens.length) {
+      checkpoint.pens.forEach((saved, index) => {
+        const pen = restored.pens[index];
+        Body.setPosition(pen, { x: saved.x, y: saved.y });
+        Body.setAngle(pen, saved.angle);
+        Body.setVelocity(pen, saved.velocity);
+        Body.setAngularVelocity(pen, saved.angularVelocity);
+        pen.air = saved.air || 0;
+        pen.drop = saved.drop || 0;
+        pen.pitch = saved.pitch || 0;
+        pen.pitchRate = saved.pitchRate || 0;
+        pen.vertical = saved.vertical || 0;
+        pen.roll = saved.roll || 0;
+        pen.bounced = Boolean(saved.bounced);
+        pen.landed = Boolean(saved.landed);
+        pen.frictionAir = saved.frictionAir ?? pen.frictionAir;
+        if (pen.air) pen.collisionFilter.mask = 0;
+      });
+      restored.turn = checkpoint.turn ?? 0;
+      restored.moving = Boolean(checkpoint.moving);
+      restored.wait = checkpoint.wait || 0;
+      restored.plan = checkpoint.plan || null;
+      restored.still = checkpoint.still || 0;
+      restored.fell = checkpoint.fell || null;
+      restored.knockoutAnnounced = Boolean(checkpoint.knockoutAnnounced);
+    }
+    return restored;
+  });
+  const [scores, score] = useState(() => checkpoint?.scores || [0, 0]);
+  const [turn, next] = useState(() => checkpoint?.turn ?? 0);
+  const [message, say] = useState(() => checkpoint?.message || "");
   const [releaseCue, releaseHand] = useState(null);
   const [hitCallout, announceHit] = useState(null);
   const [rivalLine, sayRival] = useState(null);
@@ -59,10 +88,46 @@ export default function Match({
   const lastHitQuip = useRef(0);
 
   const pointer = useRef(null);
-  const [rolling, move] = useState(false);
+  const [rolling, move] = useState(() => Boolean(checkpoint?.moving));
   const [preview, show] = useState(null);
-  const [phase, setPhase] = useState(rank === undefined ? "far" : "play");
+  const [phase, setPhase] = useState(
+    checkpoint ? "play" : rank === undefined ? "far" : "play",
+  );
   const ready = phase === "play";
+  const persistCheckpoint = useEffectEvent((snapshot) => onCheckpoint?.(snapshot));
+  useEffect(() => {
+    if (!ready || !onCheckpoint) return;
+    const save = () => persistCheckpoint({
+      scores,
+      turn: state.turn,
+      message,
+      moving: state.moving,
+      wait: state.wait || 0,
+      plan: state.plan || null,
+      still: state.still || 0,
+      fell: state.fell || null,
+      knockoutAnnounced: Boolean(state.knockoutAnnounced),
+      pens: state.pens.map((pen) => ({
+        x: pen.position.x,
+        y: pen.position.y,
+        angle: pen.angle,
+        velocity: { x: pen.velocity.x, y: pen.velocity.y },
+        angularVelocity: pen.angularVelocity,
+        air: pen.air || 0,
+        drop: pen.drop || 0,
+        pitch: pen.pitch || 0,
+        pitchRate: pen.pitchRate || 0,
+        vertical: pen.vertical || 0,
+        roll: pen.roll || 0,
+        bounced: Boolean(pen.bounced),
+        landed: Boolean(pen.landed),
+        frictionAir: pen.frictionAir,
+      })),
+    });
+    save();
+    const timer = setInterval(save, 350);
+    return () => clearInterval(timer);
+  }, [ready, state, scores, message, onCheckpoint]);
   function rivalQuip(kind) {
     if (local) return;
     const rival = roster[rank ?? 0];

@@ -13,7 +13,7 @@ import { models } from "./data/pens";
 const allPens = models.map((p) => p.id);
 import { venues, homeCourts } from "./data/venues";
 import Venues from "./pages/Venues";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { ArrowLeft, Volume2, ChevronRight, Camera, Pause } from "lucide-react";
 import Match from "./pages/Match";
 import Room from "./scenes/Room";
@@ -50,6 +50,7 @@ const initial = {
   level: 1,
   guide: true,
 };
+const activeMatchKey = "biroActiveMatch";
 export default function App() {
   const [sceneReady, setSceneReady] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
@@ -67,17 +68,69 @@ export default function App() {
   });
   const edit = (patch) => save((old) => ({ ...old, ...patch }));
   useEffect(() => localStorage.setItem("biro1", JSON.stringify(d)), [d]);
+  const [resumeData] = useState(() => {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(activeMatchKey));
+      if (!stored?.game || Date.now() - stored.savedAt > 6 * 60 * 60 * 1000) {
+        sessionStorage.removeItem(activeMatchKey);
+        return null;
+      }
+      return stored;
+    } catch {
+      sessionStorage.removeItem(activeMatchKey);
+      return null;
+    }
+  });
+  const [resumeCheckpoint, setResumeCheckpoint] = useState(
+    () => resumeData?.checkpoint ?? null,
+  );
   const [page, go] = useState(""),
-    [game, setGame] = useState(null),
+    [game, setGame] = useState(() => resumeData?.game ?? null),
     [result, end] = useState(null),
-    [paused, pause] = useState(false),
+    [paused, pause] = useState(() => Boolean(resumeData?.game)),
     [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [film, screen] = useState(null);
   const [starter, selectStarter] = useState(4);
   const [venue, preview] = useState(d.venue),
     [origin, returnTo] = useState("");
-  const [practiceOrigin, setPracticeOrigin] = useState("Ladder");
+  const [practiceOrigin, setPracticeOrigin] = useState(
+    () => resumeData?.practiceOrigin || "Ladder",
+  );
+  const gameRef = useRef(game);
+  gameRef.current = game;
+  const practiceOriginRef = useRef(practiceOrigin);
+  practiceOriginRef.current = practiceOrigin;
+  const saveMatchCheckpoint = useCallback((checkpoint) => {
+    if (!gameRef.current) return;
+    try {
+      sessionStorage.setItem(activeMatchKey, JSON.stringify({
+        game: gameRef.current,
+        checkpoint,
+        practiceOrigin: practiceOriginRef.current,
+        savedAt: Date.now(),
+      }));
+    } catch {
+      // Keep the live match running if session storage is unavailable.
+    }
+  }, []);
+  useEffect(() => {
+    if (!game || result) {
+      sessionStorage.removeItem(activeMatchKey);
+      return;
+    }
+    try {
+      const prior = JSON.parse(sessionStorage.getItem(activeMatchKey));
+      sessionStorage.setItem(activeMatchKey, JSON.stringify({
+        game,
+        checkpoint: prior?.checkpoint ?? null,
+        practiceOrigin,
+        savedAt: Date.now(),
+      }));
+    } catch {
+      sessionStorage.removeItem(activeMatchKey);
+    }
+  }, [game, result, practiceOrigin]);
   function practice() {
     setPracticeOrigin(page);
     go("Practice");
@@ -267,6 +320,8 @@ export default function App() {
   });
   function play(mode, i, alreadyPaid = false, starterProfile = null) {
     if (mode === "Ladder" && !starterProfile && !standing(d, i).ready) return;
+    sessionStorage.removeItem(activeMatchKey);
+    setResumeCheckpoint(null);
     sealed.current = false;
     rewarded(false);
     view(false);
@@ -602,6 +657,8 @@ export default function App() {
             guide={d.guide}
             matchMode={game.mode}
             playerReaction={reaction}
+            checkpoint={resumeCheckpoint}
+            onCheckpoint={saveMatchCheckpoint}
           />
           <div className="controls">
             <button

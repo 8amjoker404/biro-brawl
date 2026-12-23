@@ -344,6 +344,122 @@ header button:last-child {
   padding: 0;
   width: 48px;
 }
+.installShortcut {
+  display: flex;
+  flex: 0 0 auto;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px !important;
+  border: 1px solid #ffb36e66;
+  border-radius: 40px;
+  color: #ffd5a9;
+  font: 800 12px/1 "Barlow Condensed" !important;
+  letter-spacing: .08em;
+}
+.installShortcut svg { width: 19px; height: 19px; }
+.installShade {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #080707d9;
+  backdrop-filter: blur(8px);
+}
+.installDialog {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(480px, 100%);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(26px, 7vw, 48px) clamp(20px, 7vw, 42px) 24px;
+  border: 1px solid #f7dfbd66;
+  background: linear-gradient(150deg, #201b19, #100f10 68%);
+  box-shadow: 0 24px 80px #000b, inset 0 1px #fff2;
+  text-align: center;
+}
+.installClose {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.installClose svg { width: 22px; height: 22px; }
+.installIcon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1px solid #ff9b4933;
+  border-radius: 18px;
+  background: #fff0d9;
+  color: #e96621;
+  box-shadow: 0 8px 24px #ff772f2a;
+}
+.installIcon svg { width: 33px; height: 33px; }
+.installEyebrow {
+  color: #ffae70;
+  font: 800 12px/1 "Barlow Condensed";
+  letter-spacing: .16em;
+}
+.installDialog h2 {
+  margin: 0;
+  color: #fff2df;
+  font: italic 800 clamp(30px, 7vw, 44px)/.98 Barlow, sans-serif;
+  letter-spacing: -.04em;
+}
+.installDialog p {
+  max-width: 370px;
+  margin: 0;
+  color: #e2d5c8;
+  font: 500 16px/1.45 Barlow, sans-serif;
+}
+.installDialog .installSteps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid #fff2;
+  border-radius: 8px;
+  background: #ffffff08;
+  font-size: 14px;
+}
+.installSteps svg { flex: 0 0 auto; color: #ff9a52; }
+.installAction,
+.installLater {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 10px;
+  font: 900 22px/1 Anton, sans-serif;
+  letter-spacing: .015em;
+}
+.installAction {
+  margin-top: 8px;
+  border-color: #ffb45f;
+  background: linear-gradient(#ff9c37, #ed681d);
+  color: #21130b;
+  box-shadow: 0 5px 0 #a43e13, 0 10px 24px #ff772f35;
+}
+.installLater {
+  min-height: 46px;
+  border: 1px solid #ffffff24;
+  background: #ffffff08;
+  color: #f2e8dc;
+  font-size: 16px;
+}
 .profile {
   margin-right: auto;
   text-align: left;
@@ -1039,6 +1155,12 @@ aside.paused article {
   }
 }
 @media (max-width: 620px) {
+  header button.installShortcut {
+    width: 42px;
+    height: 42px;
+    padding: 0 !important;
+  }
+  .installShortcut span { display: none; }
   .duelCaption {
     bottom: 17%;
   }
