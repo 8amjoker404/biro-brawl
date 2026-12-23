@@ -1,5 +1,6 @@
 import { profile } from "../data/pens";
 import RivalArt from "../components/RivalArt";
+import RoundBar from "../components/RoundBar";
 import { equipment } from "../story/elite";
 import { fixedClock } from "../game/clock";
 import { introDuration } from "../scenes/duelCamera";
@@ -625,12 +626,7 @@ export default function Match({
             <small>{pens[playerPen]}</small>
           </div>
         </span>
-        <div className="roundTrack" aria-label={`Rounds won: ${scores[0]} by ${name}, ${scores[1]} by ${opponent}`}>
-          {[0, 1].map((i) => (
-            <i key={i} className={scores[i] ? (i ? "opponentWon" : "playerWon") : ""} />
-          ))}
-          <small>ROUNDS</small>
-        </div>
+        <RoundBar score={scores} rounds={2} />
         <span className={turn ? "hot" : ""}>
           <div>
             {opponent}

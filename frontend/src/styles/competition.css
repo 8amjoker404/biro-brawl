@@ -318,65 +318,50 @@
   78% { opacity: 1; }
   100% { opacity: 0; translate: 0 -6px; }
 }
-.roundTrack,
-.arenaRoundTrack {
-  display: inline-flex;
-  position: relative;
-  align-items: stretch;
-  gap: 3px;
-  width: clamp(76px, 10vw, 118px);
-  height: 14px;
-  padding: 3px;
-  background: #090b13d9;
-  border: 1px solid #fff5d044;
-  border-radius: 20px;
-  box-shadow: inset 0 2px 5px #000b;
-}
-.roundTrack i,
-.arenaRoundTrack i {
-  flex: 1;
-  border-radius: 10px;
-  background: #77716b;
-  box-shadow: inset 0 1px 3px #0008;
-}
-.roundTrack i.playerWon,
-.arenaRoundTrack i.playerWon {
-  background: linear-gradient(#ffce72, #e36c27);
-  box-shadow: 0 0 7px #ff9b3a88;
-}
-.roundTrack i.opponentWon,
-.arenaRoundTrack i.opponentWon {
-  background: linear-gradient(#9fe4ff, #3582d5);
-  box-shadow: 0 0 7px #48bbff88;
-}
-.roundTrack small {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 0;
-  right: 0;
-  font: 700 8px/1 "Barlow Condensed";
-  letter-spacing: .11em;
-  color: #eee2d0;
-  justify-content: center;
-}
-.arenaScore {
+.roundProgress {
   display: grid;
   justify-items: center;
   gap: 3px;
-  min-width: 128px;
+  width: clamp(108px, 31vw, 148px);
+  padding: 5px 7px 6px;
+  border: 1px solid #fff5d055;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #221b1beF, #090b13ed);
+  box-shadow: 0 4px 14px #0008, inset 0 1px #ffffff14;
 }
-.arenaScore > small {
+.roundProgress > small {
   color: #fff0d2;
   font: 800 9px/1 "Barlow Condensed";
   letter-spacing: .16em;
   text-shadow: 0 1px 3px #000;
 }
-.arenaRoundTrack { width: 116px; height: 17px; }
-.arenaRoundTrack i { border: 1px solid #ffffff40; }
-.arenaHUD > b:has(.arenaScore) { padding: 6px 8px; }
-.arenaScore { min-width: clamp(106px, 25vw, 142px); }
-.arenaScore > small { font-size: 10px; letter-spacing: .18em; }
-.arenaRoundTrack { width: clamp(104px, 25vw, 136px); height: 19px; gap: 4px; }
+.roundProgressTrack {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  height: 14px;
+  padding: 3px;
+  border: 1px solid #ffffff42;
+  border-radius: 20px;
+  background: #080a11;
+  box-shadow: inset 0 2px 5px #000b;
+}
+.roundProgressTrack i {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  background: linear-gradient(#69635f, #393638);
+  box-shadow: inset 0 1px 3px #000a;
+}
+.roundProgressTrack i.playerWon {
+  background: linear-gradient(#ffce72, #e36c27);
+  box-shadow: 0 0 9px #ff9b3a99;
+}
+.roundProgressTrack i.opponentWon {
+  background: linear-gradient(#9fe4ff, #3582d5);
+  box-shadow: 0 0 9px #48bbff99;
+}
 .turnText { top: auto; bottom: 3%; opacity: .9; font-size: 13px; }
 .arenaEdgeHint,
 .edgeHint {

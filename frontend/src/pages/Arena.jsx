@@ -16,6 +16,7 @@ import { tune } from "../data/pens";
 import { penSound } from "../lib/audio";
 import { edgeInfo } from "../game/physics";
 import FlickHand from "../components/FlickHand";
+import RoundBar from "../components/RoundBar";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {
@@ -400,16 +401,11 @@ export default function Arena({
             {m === 9 ? " · " + s.drag + "× drag" : ""}
           </small>
         </div>
-        <b>
-          {m === 5 || m === 2
-            ? s.pieces.filter((p) => !p.out).length + " left"
-            : <span className="arenaScore" aria-label={`Rounds: ${s.score.join(" to ")}`}>
-                <small>ROUND SCORE</small>
-                <span className="arenaRoundTrack">
-                  {[0, 1].map((i) => <i key={i} className={s.score[seat ? 1 - i : i] ? (i ? "opponentWon" : "playerWon") : ""} />)}
-                </span>
-              </span>}
-        </b>
+        {m === 5 || m === 2 ? (
+          <b>{s.pieces.filter((p) => !p.out).length} left</b>
+        ) : (
+          <RoundBar score={s.score} rounds={goal(m)} seat={seat} />
+        )}
         <button
           data-back
           aria-label="Pause"
