@@ -1,15 +1,14 @@
-const { models } = require("../../frontend/src/data/pens.js");
-const express = require("express");
-const { randomUUID, randomInt } = require("node:crypto");
-const { DatabaseSync } = require("node:sqlite");
-const path = require("node:path");
-require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
-const {
+import { models } from "../../frontend/src/data/pens.js";
+import express from "express";
+import { randomUUID, randomInt } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import attendance from "../attendance.js";
+import {
   start,
   legal,
   playTurn,
   skipTurn,
-} = require("../../frontend/src/game/competition.js");
+} from "../../frontend/src/game/competition.js";
 
 function createPlayRouter(
   file = ":memory:",
@@ -19,7 +18,7 @@ function createPlayRouter(
   db.exec(
     "CREATE TABLE IF NOT EXISTS ratings(token TEXT PRIMARY KEY, rating INTEGER NOT NULL)",
   );
-  const register = require("../attendance")(db, clock);
+  const register = attendance(db, clock);
   const find = db.prepare("SELECT rating FROM ratings WHERE token=?"),
     update = db.prepare("UPDATE ratings SET rating=? WHERE token=?");
   const players = new Map(),
@@ -293,4 +292,4 @@ function createPlayRouter(
   };
   return router;
 }
-module.exports = createPlayRouter;
+export { createPlayRouter };

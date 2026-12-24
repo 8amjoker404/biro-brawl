@@ -1,6 +1,6 @@
-const express = require("express");
-const { createHash, randomBytes, timingSafeEqual, scryptSync } = require("node:crypto");
-const { requireAdminSession } = require("../middleware/adminAuth");
+import express from "express";
+import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
+import { requireAdminSession } from "../middleware/adminAuth.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -104,4 +104,4 @@ function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
   return adminRouter;
 }
 
-module.exports = { createAdminRouter };
+export { createAdminRouter };

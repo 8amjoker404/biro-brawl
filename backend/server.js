@@ -1,5 +1,15 @@
-const express = require("express");
-const createPlayRouter = require("./routes/play.routes");
+import express from "express";
+import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createPlayRouter } from "./routes/play.routes.js";
+import { createAuthRouter } from "./routes/auth.routes.js";
+import { createAdminRouter } from "./routes/admin.routes.js";
+import { createUserRouter } from "./routes/user.routes.js";
+import { createPool } from "./db/pool.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(here, ".env") });
 
 // Preserve the handler export used by the existing local API checks.
 function createPlayService(file, clock) {
@@ -21,13 +31,9 @@ function createPlayService(file, clock) {
   return app;
 }
 
-module.exports = createPlayService;
+export default createPlayService;
 
-if (require.main === module) {
-  const { createAuthRouter } = require("./routes/auth.routes");
-  const { createAdminRouter } = require("./routes/admin.routes");
-  const { createUserRouter } = require("./routes/user.routes");
-  const { createPool } = require("./db/pool");
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const app = express();
   const allowedOrigins = new Set(
     (process.env.FRONTEND_ORIGINS || "http://localhost:5173,http://localhost:3000")

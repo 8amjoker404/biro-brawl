@@ -1,5 +1,5 @@
-const express = require("express");
-const { createHash, randomBytes } = require("node:crypto");
+import express from "express";
+import { createHash, randomBytes } from "node:crypto";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -80,4 +80,4 @@ function createAuthRouter({ pool, googleClientId, adminEmail = "8amlight@gmail.c
   return authRouter;
 }
 
-module.exports = { createAuthRouter };
+export { createAuthRouter };

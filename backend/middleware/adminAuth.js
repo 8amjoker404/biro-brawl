@@ -1,4 +1,4 @@
-const { createHash } = require("node:crypto");
+import { createHash } from "node:crypto";
 
 function digest(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -22,4 +22,4 @@ async function requireAdminSession(req, pool, adminEmail = "8amlight@gmail.com")
   return googleAdmins[0] || null;
 }
 
-module.exports = { requireAdminSession };
+export { requireAdminSession };

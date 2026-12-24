@@ -1,5 +1,5 @@
-const { randomInt } = require("node:crypto");
-const { models } = require("../frontend/src/data/pens.js");
+import { randomInt } from "node:crypto";
+import { models } from "../frontend/src/data/pens.js";
 const DAY = 86400000;
 // Guest attendance is tied to the guest game token in SQLite. Google users use
 // the persistent MySQL implementation in routes/user.routes.js.
@@ -12,7 +12,7 @@ const schedule = [
   { coins: 100 },
   { mystery: true },
 ];
-module.exports = function attendance(db, clock) {
+export default function attendance(db, clock) {
   db.exec(`PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS attendance(
  token TEXT NOT NULL REFERENCES ratings(token), day INTEGER NOT NULL,

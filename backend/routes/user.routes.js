@@ -1,6 +1,6 @@
-const express = require("express");
-const { createHash, randomInt } = require("node:crypto");
-const { models } = require("../../frontend/src/data/pens.js");
+import express from "express";
+import { createHash, randomInt } from "node:crypto";
+import { models } from "../../frontend/src/data/pens.js";
 
 const DAY = 86400000;
 const schedule = [
@@ -186,4 +186,4 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
   return userRouter;
 }
 
-module.exports = { createUserRouter };
+export { createUserRouter };
