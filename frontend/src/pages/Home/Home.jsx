@@ -67,7 +67,7 @@ export default function Home({ d, go, story }) {
             <small>Live duels</small>Online<span>Ranked & casual</span>
             <ArrowUpRight />
           </button>
-          <button onClick={() => go("Local duel")}>
+          <button onClick={() => go("Friends")}>
             VS Friends
             <Users />
           </button>

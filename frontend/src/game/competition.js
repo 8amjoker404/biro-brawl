@@ -214,7 +214,7 @@ function simulate(s, shot, preview) {
         [b, a],
       ]) {
         if (q.slot === shot.index) hit.add(p.slot);
-        if (s.mode === 3 && !pieces[p.slot].cracked && speed > 1) {
+        if ((s.mode === 3 || s.mode === 8) && !pieces[p.slot].cracked && speed > 1) {
           const along =
             (pt.x - p.position.x) * Math.cos(p.angle) +
             (pt.y - p.position.y) * Math.sin(p.angle) +
@@ -354,6 +354,45 @@ export function playTurn(s, shot) {
     hitEvents: sim.hitEvents,
     shot,
   };
+}
+
+// A missed online clock consumes one move without simulating a flick.
+export function skipTurn(s) {
+  if (s.winner !== null) return { state: s };
+  const m = s.mode;
+  const next = {
+    ...s,
+    pieces: structuredClone(s.pieces),
+    serial: s.serial + 1,
+    moves: s.moves + 1,
+    score: [...s.score],
+  };
+  let alive = next.pieces.map((p, i) => (p.out ? -1 : i)).filter((i) => i >= 0);
+  if ((m === 2 || m === 5) && alive.length > 1 && next.moves >= 9 && (next.moves - 9) % 4 === 0) {
+    alive.sort((a, b) => centre(next.pieces[a]) - centre(next.pieces[b]));
+    next.pieces[alive.pop()].out = true;
+    alive = alive.filter((i) => !next.pieces[i].out);
+  }
+  const sides = new Set(alive.map((i) => team(m, i)));
+  const limit = m === 6 ? 6 : m === 2 || m === 5 ? 42 : 18;
+  let winner = sides.size === 1 ? [...sides][0] : null;
+  if (winner === null && next.moves >= limit && alive.length) {
+    alive.sort((a, b) => centre(next.pieces[a]) - centre(next.pieces[b]));
+    winner = team(m, alive[0]);
+    if (m === 2) {
+      const count = alive.filter((i) => i % 2 === 0).length;
+      if (count * 2 !== alive.length) winner = count * 2 > alive.length ? 0 : 1;
+    }
+  }
+  if (winner !== null) {
+    next.score[winner]++;
+    if (next.score[winner] >= goal(m) || ([4, 6].includes(m) && winner !== 0)) next.winner = winner;
+    else setup(next);
+  } else {
+    next.turn = (s.turn + 1) % (m === 5 ? 6 : 2);
+    while (alive.length && !sides.has(next.turn)) next.turn = (next.turn + 1) % (m === 5 ? 6 : 2);
+  }
+  return { state: next };
 }
 export function choose(
   s,

@@ -1,0 +1,148 @@
+.friendFlow {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  color: #fff2df;
+  background: linear-gradient(180deg, #100a08a8, #100a0890 22%, #100a08c9);
+}
+.friendHeader {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.friendHeader button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff42;
+  border-radius: 0;
+  background: #1713119c;
+  color: #fff2df;
+  cursor: pointer;
+}
+.friendHeader div,
+.friendChoice span,
+.friendRule span {
+  display: grid;
+  gap: 3px;
+}
+.friendHeader b {
+  font: 700 20px Barlow, sans-serif;
+}
+.friendHeader small {
+  margin: 0;
+  color: #d0c0af;
+  font: 500 14px Barlow, sans-serif;
+}
+.friendChoices {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(1040px, calc(100% - 48px));
+}
+.friendChoice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 20px;
+  border: 1px solid #ffffff20;
+  border-radius: 13px;
+  background: #171311e8;
+  color: #fff2df;
+  text-align: left;
+  cursor: pointer;
+}
+.friendChoice.same { background: linear-gradient(120deg, #30200eeb, #171311ed); }
+.friendChoice.link { background: linear-gradient(120deg, #172844ed, #14171fed); }
+.friendChoice > svg { flex: 0 0 auto; color: #ffc16d; }
+.friendChoice.link > svg { color: #8cbaff; }
+.friendChoice span { flex: 1; }
+.friendChoice span b { font: 400 29px Anton, sans-serif; text-transform: uppercase; }
+.friendChoice small { margin: 0; color: #c4b6a8; font-size: 14px; }
+.friendRuleStep,
+.friendWaiting {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(890px, calc(100% - 48px));
+  transform: translate(-50%, -42%);
+}
+.friendRuleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.friendRule {
+  position: relative;
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  min-height: 116px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff25;
+  border-radius: 10px;
+  background: #171311ef;
+  color: #fff2df;
+  text-align: left;
+  cursor: pointer;
+}
+.friendRule.selected { border-color: #ff812f; box-shadow: 0 0 0 2px #ff812f55; }
+.friendRule img { width: 118px; height: 100%; min-height: 116px; object-fit: cover; }
+.friendRule span { align-content: center; padding: 13px; padding-right: 28px; }
+.friendRule span b { font: 400 21px Anton, sans-serif; text-transform: uppercase; }
+.friendRule span small { margin: 0; color: #c4b6a8; font-size: 13px; line-height: 1.35; }
+.friendCheck { position: absolute; top: 10px; right: 10px; color: #ff9a52; }
+.friendPrimary,
+.friendSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 9px;
+  font: 800 19px "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.friendPrimary { border: 0; background: linear-gradient(#ff9639, #ec6427); color: #21130b; box-shadow: 0 4px #a73d15; }
+.friendPrimary:disabled { opacity: .65; cursor: wait; }
+.friendSecondary { border: 1px solid #ffffff4d; background: #ffffff0b; color: #fff2df; }
+.friendRuleStep > .friendPrimary { display: flex; width: min(420px, 100%); margin: 20px auto 0; }
+.friendWaiting { width: min(560px, calc(100% - 48px)); padding: 28px; border: 1px solid #ffffff28; border-radius: 14px; background: #171311ed; box-shadow: 0 22px 70px #0008; text-align: center; }
+.friendKicker { margin: 0; color: #ff9a52; font: 800 12px "Barlow Condensed", sans-serif; letter-spacing: .2em; }
+.friendCode { display: block; margin: 8px 0; font: 400 clamp(44px, 9vw, 66px)/1 Anton, sans-serif; letter-spacing: .1em; }
+.friendSummary { color: #c4b6a8; }
+.friendUrlLabel { display: grid; gap: 7px; margin: 20px 0 14px; color: #b9aa9b; font-size: 12px; text-align: left; }
+.friendUrlLabel input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ffffff25; border-radius: 7px; background: #0e0d0d; color: #f1e5d7; font: 13px Barlow, sans-serif; }
+.friendActions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.friendWaitingText { display: flex; align-items: center; justify-content: center; gap: 8px; color: #c4b6a8; font-size: 14px; }
+.friendWaitingText i { width: 8px; height: 8px; border-radius: 50%; background: #ff772f; box-shadow: 0 0 12px #ff772f99; }
+.friendMessage { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); margin: 0; padding: 9px 14px; border: 1px solid #ff9a5255; border-radius: 8px; background: #160f0dec; color: #ffc08b; }
+@media (max-width: 700px) {
+  .friendHeader { top: 12px; left: 12px; }
+  .friendChoices { bottom: 4%; grid-template-columns: 1fr; width: calc(100% - 24px); }
+  .friendChoice { min-height: 84px; padding: 13px; }
+  .friendChoice span b { font-size: 24px; }
+  .friendRuleStep { top: 52%; width: calc(100% - 24px); transform: translate(-50%, -45%); }
+  .friendRuleGrid { grid-template-columns: 1fr; gap: 8px; }
+  .friendRule { grid-template-columns: 84px minmax(0, 1fr); min-height: 78px; }
+  .friendRule img { width: 84px; min-height: 78px; }
+  .friendRule span { padding: 8px 12px; }
+  .friendRule span b { font-size: 18px; }
+  .friendRule span small { font-size: 12px; }
+  .friendRuleStep > .friendPrimary { margin-top: 14px; }
+  .friendWaiting { width: calc(100% - 24px); box-sizing: border-box; padding: 20px 14px; }
+}

@@ -112,6 +112,8 @@ function build(canvas, onReady) {
   let eliteShot;
   let lastCameraFrame = 0,
     switchView;
+  let contestRotation = false,
+    contestRotationStarted = 0;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
     marketSelection = null,
@@ -301,7 +303,8 @@ function build(canvas, onReady) {
         ? Math.max(1280, portrait ? 840 / a : 1520 / a)
         : Math.max(1040, 710 / a);
       const blend = T.MathUtils.smoothstep(introProgress, 0, 1);
-      const angle = (portrait && many ? Math.PI / 2 : 0) + 0.55 * (1 - blend);
+      const angle = (portrait && many ? Math.PI / 2 : 0) + 0.55 * (1 - blend) +
+        (contestRotation ? (performance.now() - contestRotationStarted) * 0.000055 : 0);
       const tilt = 0.26 + 0.57 * (1 - blend);
       const range = height * (0.45 + 0.55 * blend);
       cam.position.set(
@@ -320,6 +323,8 @@ function build(canvas, onReady) {
       });
       previousMode = mode;
       draw();
+      if (contestRotation && !document.hidden)
+        frame = requestAnimationFrame(() => paint());
       return;
     }
     if (mode === "reward") {
@@ -651,6 +656,11 @@ function build(canvas, onReady) {
       switchView = null;
       cancelAnimationFrame(frame);
     },
+    rotateCamera(enabled) {
+      contestRotation = Boolean(enabled);
+      contestRotationStarted = performance.now();
+      paint();
+    },
     resize: () => paint(),
     point(e) {
       const r = canvas.getBoundingClientRect();
@@ -714,6 +724,7 @@ export default function Room({
       reward: (t) => room.current?.reward(t),
       introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),
+      rotateCamera: (enabled) => room.current?.rotateCamera(enabled),
       project: (...args) => room.current.project(...args),
       point: (e) => room.current.point(e),
     }),

@@ -1,12 +1,23 @@
 export async function send(body) {
-  const r = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/play`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, token: localStorage.biroSession }),
-    keepalive: body.action === "leave",
-  });
-  if (!r.ok) throw Error("Match unavailable");
-  return r.json();
+  const session = localStorage.getItem("biroSession");
+  const request = () =>
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/play`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, token: localStorage.getItem("biroSession") }),
+      keepalive: body.action === "leave",
+    });
+  let r = await request();
+  let data = await r.json();
+  if (r.status === 400 && data.error === "Unknown login" && body.action !== "register") {
+    if (localStorage.getItem("biroSession") === session)
+      localStorage.removeItem("biroSession");
+    await connect();
+    r = await request();
+    data = await r.json();
+  }
+  if (!r.ok) throw Error(data.error || "Match unavailable");
+  return data;
 }
 
 let login;

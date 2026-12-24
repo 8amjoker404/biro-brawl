@@ -4,6 +4,7 @@ import Film from "./story/Film";
 import { storyFilm } from "./story/timeline";
 import ModeSelect from "./components/ModeSelect";
 import Online from "./pages/Online/Online";
+import Friends from "./pages/Friends/Friends";
 import Arena from "./pages/Arena/Arena";
 import { start, today } from "./game/competition";
 import "./styles/competition.css";
@@ -184,6 +185,7 @@ export default function App() {
     () => resumeData?.checkpoint ?? null,
   );
   const [page, go] = useState(() => {
+    if (new URLSearchParams(window.location.search).has("join")) return "Friends";
     const openOnline = sessionStorage.getItem("biroOpenOnline") === "1";
     sessionStorage.removeItem("biroOpenOnline");
     return openOnline ? "Online" : "";
@@ -355,12 +357,17 @@ export default function App() {
     pick(Math.min(d.rank, 9));
     go(d.started || d.rank ? "Ladder" : "New story");
   };
-  const hub = ["Computer", "Online"].includes(page);
+  const hub = ["Computer", "Online", "Friends"].includes(page);
   function home() {
     launch(null);
     go("");
     pause(false);
     view(false);
+  }
+  function closeFriends() {
+    if (new URLSearchParams(window.location.search).has("join"))
+      window.history.replaceState(null, "", window.location.pathname);
+    home();
   }
   function begin(options) {
     selectMode(options.mode);
@@ -738,6 +745,14 @@ export default function App() {
           <ModeSelect initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
       {page === "Online" && <Online api={api} home={home} d={d} />}
+      {page === "Friends" && (
+        <Friends
+          d={d}
+          api={api}
+          onBack={closeFriends}
+          onSameScreen={() => go("Local duel")}
+        />
+      )}
       {page === "Venues" && (
         <Venues
           {...{ venue, preview, back }}

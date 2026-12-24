@@ -23,6 +23,14 @@ export async function loadAdminDashboard(token) {
   return data;
 }
 
+export async function loadAdminUsers(token, query = "") {
+  const { data } = await api.get("/api/admin/users", {
+    params: { q: query },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+}
+
 export async function loadAccount(token) {
   const { data } = await api.get("/api/users/me", {
     headers: { Authorization: `Bearer ${token}` },

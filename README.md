@@ -20,6 +20,8 @@ Open the Vite address, usually http://localhost:5173. The API runs at http://loc
 
 The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
+VS Friends offers same-screen turns or an invite link for two devices. Invite URLs carry a six-character room code and a rule ID, such as `/?join=GGNMKM&r=firstblood`. Rooms support Straight Fight, Extreme Rules, Squad Battle, and First Blood; waiting rooms expire after five minutes of host inactivity and all invite rooms expire after one hour. Invite rooms are held in backend memory, so restarting the backend ends them.
+
 Players can continue as guests or sign in with Google. Google profile, revocable sessions, cloud saves, and signed-in attendance are stored in MySQL. The `users` router serves the profile and saved game state, daily claims, story reset, and logout. Google accounts whose email matches `ADMIN_EMAIL` can open the admin dashboard. Guest match ratings, queues, and attendance use the guest game service and reset when its process restarts. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background.
 
 ## Daily attendance and story

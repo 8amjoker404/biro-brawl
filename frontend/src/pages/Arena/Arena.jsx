@@ -1,6 +1,6 @@
 import { rivals } from "../../data/catalog";
 import { useState, useEffect, useRef, useEffectEvent } from "react";
-import { Pause, RotateCcw } from "lucide-react";
+import { Camera, Pause, RotateCcw } from "lucide-react";
 import {
   choose,
   frame,
@@ -55,6 +55,7 @@ export default function Arena({
     [angle, aim] = useState(0),
     [offset, shift] = useState(0),
     [power, pull] = useState(1);
+  const [rotating, setRotating] = useState(() => localStorage.getItem("biroFirstBloodRotate") === "on");
   const drag = useRef(null);
   const elapsed = useRef(0);
   const seat = online?.seat ?? 0,
@@ -69,12 +70,16 @@ export default function Arena({
     ? tune(s.pieces[active].id, s.pieces[active].mod)
     : null;
   const edge = spec && s.pieces[active] ? edgeInfo({ ...s.pieces[active], spec }) : null;
+  useEffect(() => {
+    if (online?.inviteCode && m === 8) api.current?.rotateCamera(rotating);
+  }, [online?.inviteCode, m, rotating, api]);
+  useEffect(() => () => api.current?.rotateCamera(false), [api]);
   const sound = (event) => {
     if (d.sound) penSound(event);
   };
   const name = (i) =>
     online
-      ? online.names[i]
+      ? online.names[m === 2 ? i % 2 : i]
       : i === 0
         ? d.name
         : m === 5
@@ -178,7 +183,7 @@ export default function Arena({
   }, [s, movie, intro, paused, api, d.sound]);
   const sync = useEffectEvent(() => {
     const next = online.state;
-    if (next.serial === s.serial + 1 && online.shot) {
+    if (next.serial === s.serial + 1 && online.shot && !online.shot.timeout) {
       const result = playTurn(s, online.shot);
       begin({ ...result, state: next });
     } else set(next);
@@ -356,18 +361,14 @@ export default function Arena({
                 {mine ? "You" : m === 2 ? "Rival" : name(i)}
                 {i === active ? " ▼" : ""}
               </small>
-              {p.damage.map(
-                (n, j) =>
-                  n > 0 && (
-                    <i
-                      className="leak"
-                      key={j}
-                      style={{ left: (j - 1) * 29 }}
-                      title="Cracked ink chamber"
-                    >
-                      ϟ
+              {(m === 8 || m === 3) && (
+                <span className="damageZones" aria-label="Pen damage: tip, body, tail">
+                  {p.damage.map((n, j) => (
+                    <i className={n ? "damaged" : ""} key={j} title={`${["Tail", "Body", "Tip"][j]} damage ${n}/2`}>
+                      {["TAIL", "BODY", "TIP"][j]} <b>{n}/2</b>
                     </i>
-                  ),
+                  ))}
+                </span>
               )}
             </div>
           );
@@ -397,7 +398,7 @@ export default function Arena({
           {title}
           <small>
             {venues[s.venue].name} ·{" "}
-            {online ? online.seconds + "s" : levels[s.level]}
+            {online ? "TURN " + online.seconds + "s" : levels[s.level]}
             {m === 9 ? " · " + s.drag + "× drag" : ""}
           </small>
         </div>
@@ -421,21 +422,38 @@ export default function Arena({
         >
           <Pause size={17} />
         </button>
+        {online?.inviteCode && m === 8 && (
+          <button
+            className="arenaViewToggle"
+            aria-pressed={rotating}
+            aria-label={rotating ? "Stop rotating view" : "Rotate view"}
+            title={rotating ? "Stop rotating view" : "Rotate view"}
+            onClick={() => {
+              const next = !rotating;
+              setRotating(next);
+              localStorage.setItem("biroFirstBloodRotate", next ? "on" : "off");
+            }}
+          >
+            <Camera size={16} /> {rotating ? "ROTATE ON" : "ROTATE VIEW"}
+          </button>
+        )}
       </div>
       {!over && !intro && (
-        <div className="turnText">
+        <div className="turnText" data-clock-low={String(Boolean(online && online.seconds <= 10))}>
           {error ||
             (movie?.replay
               ? "Instant replay"
               : movie
                 ? ""
+                : online?.shot?.timeout && online.shot.serial === s.serial
+                  ? name(online.shot.player) + " ran out of time · turn passed"
                 : cue
                   ? Math.round(cue.power * 100) + "%"
                   : yours
-                    ? "Your flick"
+                    ? online ? "Your flick · " + online.seconds + "s" : "Your flick"
                     : name(s.turn) +
                       " · " +
-                      (online ? "Aiming" : styles[style]))}
+                      (online ? "Aiming · " + online.seconds + "s" : styles[style]))}
           <small>
             {m === 7
               ? target + " hit · " + (6 - s.serial) + " attempts"
@@ -448,7 +466,9 @@ export default function Arena({
                     : m === 2 || m === 5
                       ? (s.moves < 9 ? 9 - s.moves : 4 - ((s.moves - 9) % 4)) +
                         " flicks until outermost pen is out"
-                      : 18 - s.moves + " flicks to centre tiebreak"}
+                      : m === 8
+                        ? Math.max(0, 18 - s.moves) + " flicks to the move limit · 90s per turn, timeout passes your turn"
+                        : Math.max(0, 18 - s.moves) + " flicks to centre tiebreak"}
           </small>
         </div>
       )}
