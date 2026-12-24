@@ -1,13 +1,6 @@
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import { defineConfig } from "vite";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-
-const require = createRequire(import.meta.url);
-require("../backend/node_modules/dotenv").config({
-  path: fileURLToPath(new URL("../backend/.env", import.meta.url)),
-});
 
 export default defineConfig({
   define: {
