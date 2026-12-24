@@ -21,7 +21,7 @@ export default function Home({ d, go, story }) {
             {d.name === "Guest" ? "You" : d.name}
             <small>
               <Trophy size={14} />
-              {d.wins} trophies
+              {d.trophies ?? 0} trophies
             </small>
           </span>
         </div>
@@ -52,7 +52,13 @@ export default function Home({ d, go, story }) {
             </b>
             <ArrowUpRight />
           </button>
-          <button className="poster online" onClick={() => go("Online")}>
+          <button
+            className="poster online"
+            onClick={() => {
+              if (localStorage.getItem("biroAuthToken")) go("Online");
+              else window.location.assign("/signin?intent=online");
+            }}
+          >
             <img src="/art/1.webp" alt="" />
             <small>Live duels</small>Online<span>Ranked & casual</span>
             <ArrowUpRight />

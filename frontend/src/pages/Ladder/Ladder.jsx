@@ -129,7 +129,7 @@ export default function Ladder({
                 ? d.owned.includes(r.pen)
                   ? "In My Pens"
                   : "Sold"
-                : r.coins + " coins · " + r.rep + " rep"}
+                : r.coins + " cheese · " + r.rep + " rep"}
             </p>
             <button onClick={() => setArchive(false)}>Back to desk</button>
           </div>

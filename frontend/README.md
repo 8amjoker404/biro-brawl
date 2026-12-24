@@ -33,7 +33,7 @@ Run `node tests/venues.mjs` with Chrome and the dev server running to check venu
 
 ## Pen collection
 
-Open My pens for owned models or Shop for all 32. Navigate with arrows or use the model selector. Drag the drawer view to rotate the selected pen. Customize saves the finish, grip tape and optional 2 g end weight per model on this device. Earn coins in solo matches. All models are available to preview.
+Open My pens for owned models or Shop for all 32. Navigate with arrows or use the model selector. Drag the drawer view to rotate the selected pen. Customize saves the finish, grip tape and optional 2 g end weight per model on this device. Earn cheese in solo matches. All models are available to preview.
 
 Data lives in src/data/pens.js. The models use eight construction families with distinct dimensions, barrel finishes, clips, caps and grips. The balance offset moves the Matter.js center of mass. Weight and inertia affect launch speed and spin, while grip affects damping and contact friction. Values are tuned game parameters. The overhead camera frames the 960 × 540 table. Once a pen crosses an edge, its planar motion continues with a scripted vertical fall and two bounces.
 

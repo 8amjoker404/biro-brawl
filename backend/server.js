@@ -188,7 +188,11 @@ if (require.main === module) {
     http.createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
       if (url.pathname === "/api/play") return api(req, res);
-      if (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) return auth(req, res, url);
+      if (
+        (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) ||
+        (req.method === "GET" && url.pathname === "/api/account/me") ||
+        (req.method === "PUT" && url.pathname === "/api/account/save")
+      ) return auth(req, res, url);
       const file = path.join(
         root,
         ["/", "/lia", "/signin"].includes(url.pathname)

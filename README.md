@@ -16,13 +16,13 @@ Open http://localhost:3000. For development, run `npm run dev` in frontend inste
 
 The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
-Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Inventory, story progress, and daily challenge scores remain browser saves. This is a single-server implementation without account recovery or cross-device saves.
+Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Game progress is saved locally first; when a player signs in with Google, the browser syncs a save snapshot to MySQL in the background for use on another device. Network sync does not block play.
 
 ## Daily attendance and story
 
-The register uses the same guest token as online duels. Attendance and ratings are held in server memory for local development and reset when the server restarts. Clearing the token loses access to the register.
+The register uses the same guest token as online duels. Attendance and ratings are held in server memory for local development and reset when the server restarts. Clearing the token loses access to the register. Google accounts and their optional game save snapshots are stored in MySQL.
 
-Each UTC day allows one claim per token. Missing a claim restarts the cycle. Day 7 draws from the non-starter pens and avoids previous attendance draws until the pool is exhausted. A draw can match a pen acquired elsewhere. Repeat finishes and grips convert to 75 coins. The browser applies new receipts to the local inventory, saving the last applied day alongside the inventory so refreshing does not re-credit coins or restore sold pens. Market purchases and sales are still local.
+Each UTC day allows one claim per token. Missing a claim restarts the cycle. Day 7 draws from the non-starter pens and avoids previous attendance draws until the pool is exhausted. A draw can match a pen acquired elsewhere. Repeat finishes and grips convert to 75 cheese. The browser applies new receipts to the local inventory, saving the last applied day alongside the inventory so refreshing does not re-credit cheese or restore sold pens. Market purchases and sales are still local.
 
 Story continues into Backbench Elite after onboarding. Practice earns reputation. Defeated rivals remain available for rematches with no additional first-win payout.
 

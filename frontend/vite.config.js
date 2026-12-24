@@ -9,15 +9,30 @@ function attach(server) {
   const api = requireServer("../backend/server.js")(process.env.BIRO_DB);
   server.middlewares.use("/api/play", api);
   const { createAuth, createPool } = requireServer("../backend/routes/auth.routes.js");
-  createPool().then((pool) => {
-    const auth = createAuth({ pool, googleClientId: process.env.GOOGLE_CLIENT_ID });
-    server.middlewares.use((req, res, next) => {
-      const url = new URL(req.url, "http://localhost");
-      if (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) return auth(req, res, url);
-      next();
-    });
-    server.httpServer?.once("close", () => pool.end());
-  }).catch((error) => console.error("MySQL auth unavailable:", error.message));
+  const poolPromise = createPool();
+  const authPromise = poolPromise.then((pool) => createAuth({
+    pool,
+    googleClientId: process.env.GOOGLE_CLIENT_ID,
+  }));
+  server.middlewares.use((req, res, next) => {
+    const url = new URL(req.url, "http://localhost");
+    const authRoute =
+      (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) ||
+      (req.method === "GET" && url.pathname === "/api/account/me") ||
+      (req.method === "PUT" && url.pathname === "/api/account/save");
+    if (!authRoute) return next();
+    authPromise
+      .then((auth) => auth(req, res, url))
+      .catch((error) => {
+        console.error("MySQL auth unavailable:", error.message);
+        if (!res.headersSent) {
+          res.writeHead(503, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Account service is unavailable" }));
+        }
+      });
+  });
+  poolPromise.catch((error) => console.error("MySQL auth unavailable:", error.message));
+  server.httpServer?.once("close", () => poolPromise.then((pool) => pool.end()).catch(() => {}));
   server.httpServer?.once("close", api.close);
 }
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";

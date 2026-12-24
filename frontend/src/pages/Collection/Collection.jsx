@@ -59,7 +59,7 @@ export default function Collection({
         <div>
           {shop ? "Pen shop" : "My pens"}
           <small>
-            {d.owned.length} / {models.length} collected · {d.cash} coins
+            {d.owned.length} / {models.length} collected · {d.cash} cheese
           </small>
         </div>
         <button
@@ -206,7 +206,7 @@ export default function Collection({
             {owned ? (
               <button onClick={() => setModify(true)}>Customize</button>
             ) : (
-              <small>Win 50 coins per solo match</small>
+              <small>Win 50 cheese per solo match</small>
             )}
           </>
         )}

@@ -15,7 +15,7 @@ import { penSound } from "../lib/audio";
 import "./Attendance.css";
 
 function label(r) {
-  if (r.coins) return r.coins + " coins";
+  if (r.coins) return r.coins + " cheese";
   if (r.skin) return r.skin === "lagoon" ? "Lagoon skin" : "Sakura skin";
   if (r.tape) return "Copper grip";
   return r.mystery ? "Mystery pen" : pens[r.pen];

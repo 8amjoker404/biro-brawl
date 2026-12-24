@@ -4,7 +4,6 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  Coins,
   X,
 } from "lucide-react";
 import { models, tune } from "../../data/pens";
@@ -124,7 +123,7 @@ export default function BlackMarket({
       ? activeSkin.detail
       : tab === "Sell"
         ? selectedStock
-          ? `Sell for ${salePrice(selectedStock.id)} coins`
+          ? `Sell for ${salePrice(selectedStock.id)} cheese`
           : "Earn spare pens in solo matches"
         : `${currentPen.type || currentPen.material} · ${currentPen.length} mm`;
   const productCounter =
@@ -228,8 +227,8 @@ export default function BlackMarket({
           <h2>Black market</h2>
           <small>Trade goods after the bell</small>
         </div>
-        <div className="market-balance" aria-label={`${d.cash} coins`}>
-          <Coins size={19} /> {d.cash}
+        <div className="market-balance" aria-label={`${d.cash} cheese`}>
+          <span aria-hidden="true">🧀</span> {d.cash}
         </div>
       </div>
 
@@ -331,7 +330,7 @@ export default function BlackMarket({
             >
               {selectedForSale === undefined
                 ? "Nothing to sell"
-                : `Sell · +${salePrice(selectedForSale)} coins`}
+                : `Sell · +${salePrice(selectedForSale)} cheese`}
             </button>
           ) : (
             <button

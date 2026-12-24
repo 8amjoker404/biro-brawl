@@ -43,7 +43,7 @@ export default function PenReward({ api, game, sound, count, onDone }) {
         </span>
         <h2>{pens[game.reward]}</h2>
         <small>
-          {count} pens collected · +{roster[game.i].coins} coins
+          {count} pens collected · +{roster[game.i].coins} cheese
         </small>
       </div>
       <button className="cta" onClick={onDone}>

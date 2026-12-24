@@ -45,9 +45,11 @@ import Home from "./pages/Home/Home";
 import BlackMarket from "./pages/BlackMarket/BlackMarket";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
+import { loadAccount, saveAccount } from "./lib/auth";
 const initial = {
   name: "Guest",
   wins: 0,
+  trophies: 0,
   cash: 0,
   owned: [0],
   pen: 0,
@@ -73,6 +75,12 @@ export default function App() {
     window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
   );
   const [resetArmed, armReset] = useState(false);
+  const localSaveAtStart = useRef(localStorage.getItem("biro1") !== null);
+  const pendingAccountSave = useRef(null);
+  const accountSyncing = useRef(false);
+  const [accountReady, setAccountReady] = useState(
+    () => !localStorage.getItem("biroAuthToken") || localSaveAtStart.current,
+  );
   const [assetLoad, setAssetLoad] = useState({
     loaded: 0,
     total: 14,
@@ -82,13 +90,54 @@ export default function App() {
   const [marketPreview, setMarketPreview] = useState(null);
   const [d, save] = useState(() => {
     const saved = JSON.parse(localStorage.getItem("biro1")) || {};
-    return migrate({ ...initial, ...saved });
+    const account = JSON.parse(localStorage.getItem("biroAuthUser")) || {};
+    const accountName = saved.name && saved.name !== "Guest"
+      ? saved.name
+      : account.display_name || saved.name || initial.name;
+    return migrate({ ...initial, ...saved, name: accountName });
   });
   const edit = (patch) => save((old) => ({ ...old, ...patch }));
-  useEffect(() => localStorage.setItem("biro1", JSON.stringify(d)), [d]);
+  const flushAccountSave = useCallback(async () => {
+    if (accountSyncing.current || !pendingAccountSave.current) return;
+    const snapshot = pendingAccountSave.current;
+    pendingAccountSave.current = null;
+    accountSyncing.current = true;
+    try {
+      await saveAccount(snapshot.token, snapshot.save);
+    } catch {
+      if (!pendingAccountSave.current) pendingAccountSave.current = snapshot;
+    } finally {
+      accountSyncing.current = false;
+      if (pendingAccountSave.current)
+        setTimeout(() => void flushAccountSave(), 5000);
+    }
+  }, []);
   useEffect(() => {
-    if (page !== "Settings") armReset(false);
-  }, [page]);
+    const token = localStorage.getItem("biroAuthToken");
+    if (!token || localSaveAtStart.current) return;
+    let active = true;
+    loadAccount(token)
+      .then((account) => {
+        if (active && account.save) {
+          save(migrate({ ...initial, ...account.save }));
+          localSaveAtStart.current = true;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAccountReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!accountReady) return;
+    localStorage.setItem("biro1", JSON.stringify(d));
+    const token = localStorage.getItem("biroAuthToken");
+    if (!token) return;
+    pendingAccountSave.current = { token, save: d };
+    const timer = setTimeout(() => void flushAccountSave(), 1200);
+    return () => clearTimeout(timer);
+  }, [d, accountReady, flushAccountSave]);
   useEffect(() => {
     const deferInstall = (event) => {
       event.preventDefault();
@@ -124,13 +173,20 @@ export default function App() {
   const [resumeCheckpoint, setResumeCheckpoint] = useState(
     () => resumeData?.checkpoint ?? null,
   );
-  const [page, go] = useState(""),
+  const [page, go] = useState(() => {
+    const openOnline = sessionStorage.getItem("biroOpenOnline") === "1";
+    sessionStorage.removeItem("biroOpenOnline");
+    return openOnline ? "Online" : "";
+  }),
     [game, setGame] = useState(() => resumeData?.game ?? null),
     [result, end] = useState(null),
     [paused, pause] = useState(() => Boolean(resumeData?.game)),
     [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [film, screen] = useState(null);
+  useEffect(() => {
+    if (page !== "Settings") armReset(false);
+  }, [page]);
   const [starter, selectStarter] = useState(4);
   const [venue, preview] = useState(d.venue),
     [origin, returnTo] = useState("");
@@ -564,25 +620,10 @@ export default function App() {
               <span className="loader-live-dot" />
               Game startup
             </div>
-            <div className="loader-action" aria-hidden="true">
-              <span className="loader-streak" />
-              <span className="loader-pen">
-                <i />
-              </span>
-            </div>
-            <p className="loader-title">
+            <div className="loader-title">
               <span>BIRO</span>
               <span>BRAWL</span>
-            </p>
-            <p className="loader-status">
-              {!sceneReady
-                  ? assetLoad.failures
-                    ? "Building classroom with fallback assets"
-                    : "Building the classroom"
-                  : !minimumLoadTimeElapsed
-                    ? "Finalizing the classroom"
-                    : "Ready to play"}
-            </p>
+            </div>
             <div
               className="loader-track"
               role="progressbar"
@@ -593,10 +634,9 @@ export default function App() {
             >
               <span style={{ width: `${loadProgress}%` }} />
             </div>
-            <div className="loader-readout">
-              <span>LOADING</span>
-              <span className="loader-percent">{loadProgress}%</span>
-            </div>
+            <p className="loader-status">
+              {sceneReady && minimumLoadTimeElapsed ? "READY TO PLAY" : "BUILDING THE CLASSROOM"}
+            </p>
           </div>
         </div>
       )}
@@ -806,6 +846,7 @@ export default function App() {
                   </button>
                   <p>Class reputation · {d.rep}</p>
                   <p>Matches won · {d.wins}</p>
+                  <p>Trophies · {d.trophies ?? 0}</p>
                   <p>Rivals beaten · {d.rank} / 10</p>
                   <p>Equipped · {pens[d.pen]}</p>
                   <button className="cta" onClick={() => go("My pens")}>
@@ -887,7 +928,7 @@ export default function App() {
                     <ChevronRight />
                   </button>
                   <button className="settingsRow" onClick={() => go("Shop")}>
-                    <span>Coins</span><small>{d.cash}</small><ChevronRight />
+                    <span>Cheese</span><small>{d.cash}</small><ChevronRight />
                   </button>
                   <button className="settingsRow" onClick={browse}>
                     <span>Battle venue</span><small>{venues[d.venue].name}</small><MapPin />
@@ -939,9 +980,9 @@ export default function App() {
               )}
               {page === "Collect pens" && (
                 <div className="settingsCopy">
-                  <p><b>Play Story mode</b><br />Beat rivals to win their pens and coins.</p>
+                  <p><b>Play Story mode</b><br />Beat rivals to win their pens and cheese.</p>
                   <p><b>Play Ranked matches</b><br />Challenge real players and climb the ladder.</p>
-                  <p><b>Visit the Black market</b><br />Spend coins earned in fights on new pens.</p>
+                  <p><b>Visit the Black market</b><br />Spend cheese earned in fights on new pens.</p>
                   <button className="cta" onClick={() => go("Settings")}>Got it</button>
                 </div>
               )}
@@ -965,7 +1006,7 @@ export default function App() {
               )}
               {page === "Privacy" && (
                 <div className="settingsCopy">
-                  <p>Your game progress, inventory, and settings are saved in this browser.</p>
+                  <p>Your game progress, inventory, and settings are saved in this browser first. When you sign in with Google, save changes sync to MySQL in the background so slow network activity does not pause play.</p>
                   <p>If you sign in with Google, Biro Brawl stores your verified email, Google account identifier, display name, and profile image in its account database. Login sessions are stored as token hashes.</p>
                   <p>Online play uses a browser session token for matchmaking and ratings. This local build has no payment processing.</p>
                   <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
@@ -1014,7 +1055,7 @@ export default function App() {
                     <>
                       <Pen color={colors[game.reward]} />
                       <p>
-                        {pens[game.reward]} · +50 coins{" "}
+                        {pens[game.reward]} · +50 cheese{" "}
                         {game.mode === "Practice" && "· +50 rep"}
                       </p>
                     </>

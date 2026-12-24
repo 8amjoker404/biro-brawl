@@ -46,7 +46,7 @@ export default function Result({
         {paid ? (
           <>
             <p>
-              {pens[r.pen]} · +{r.coins} coins · +{r.rep} rep
+              {pens[r.pen]} · +{r.coins} cheese · +{r.rep} rep
             </p>
             <button
               disabled={d.pen === r.pen}
