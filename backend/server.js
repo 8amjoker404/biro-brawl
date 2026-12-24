@@ -188,6 +188,7 @@ if (require.main === module) {
   );
   createPool().then((pool) => {
     const auth = createAuth({ pool, googleClientId: process.env.GOOGLE_CLIENT_ID });
+    const users = require("./routes/users.routes").createUsers(pool);
     http.createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
       const origin = req.headers.origin;
@@ -207,6 +208,7 @@ if (require.main === module) {
         return res.end(JSON.stringify({ status: "ok" }));
       }
       if (url.pathname === "/api/play") return api(req, res);
+      if (url.pathname.startsWith("/api/users/")) return users(req, res, url);
       if (url.pathname.startsWith("/api/")) return auth(req, res, url);
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "API route not found" }));

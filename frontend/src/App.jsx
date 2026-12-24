@@ -46,7 +46,7 @@ import BlackMarket from "./pages/BlackMarket/BlackMarket";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
-import { loadAccount, saveAccount } from "./lib/auth";
+import { loadAccount, logoutAccount, resetAccountSave, saveAccount } from "./lib/auth";
 const initial = {
   name: "Guest",
   wins: 0,
@@ -77,6 +77,8 @@ export default function App() {
     window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
   );
   const [resetArmed, armReset] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState(false);
   const localSaveAtStart = useRef(localStorage.getItem("biro1") !== null);
   const pendingAccountSave = useRef(null);
   const accountSyncing = useRef(false);
@@ -116,11 +118,13 @@ export default function App() {
   }, []);
   useEffect(() => {
     const token = localStorage.getItem("biroAuthToken");
-    if (!token || localSaveAtStart.current) return;
+    if (!token) return;
     let active = true;
     loadAccount(token)
       .then((account) => {
-        if (active && account.save) {
+        if (!active) return;
+        if (account.user) localStorage.setItem("biroAuthUser", JSON.stringify(account.user));
+        if (!localSaveAtStart.current && account.save) {
           save(migrate({ ...initial, ...account.save }));
           localSaveAtStart.current = true;
         }
@@ -513,17 +517,41 @@ export default function App() {
     if (choice.outcome === "accepted") setInstalled(true);
     setInstallPrompt(null);
   }
-  function newStory() {
+  async function newStory() {
     if (!resetArmed) {
+      setResetError(false);
       armReset(true);
       setTimeout(() => armReset(false), 5000);
       return;
     }
+    setResetBusy(true);
+    const token = localStorage.getItem("biroAuthToken");
+    try {
+      if (token) await resetAccountSave(token, initial);
+    } catch {
+      setResetBusy(false);
+      armReset(false);
+      setResetError(true);
+      return;
+    }
     localStorage.removeItem("biro1");
     sessionStorage.removeItem(activeMatchKey);
+    pendingAccountSave.current = null;
     save({ ...initial });
     armReset(false);
+    setResetBusy(false);
     go("New story");
+  }
+  function signOut() {
+    const token = localStorage.getItem("biroAuthToken");
+    pendingAccountSave.current = null;
+    const clearLocalSession = () => {
+      localStorage.removeItem("biroAuthToken");
+      localStorage.removeItem("biroAuthUser");
+      window.location.assign("/");
+    };
+    if (!token) return clearLocalSession();
+    void logoutAccount(token).catch(() => {}).finally(clearLocalSession);
   }
   const settings = (
     <>
@@ -839,6 +867,7 @@ export default function App() {
               </h2>
               {page === "Profile" && (
                 <>
+                  <p>{JSON.parse(localStorage.getItem("biroAuthUser") || "null")?.email || "Google account"}</p>
                   <button
                     className="changeLook"
                     onClick={() => go("Edit profile")}
@@ -853,6 +882,9 @@ export default function App() {
                   <p>Equipped · {pens[d.pen]}</p>
                   <button className="cta" onClick={() => go("My pens")}>
                     My pens · {d.owned.length} / {models.length}
+                  </button>
+                  <button className="cta" onClick={signOut}>
+                    Sign out
                   </button>
                 </>
               )}
@@ -963,9 +995,9 @@ export default function App() {
                   >
                     <span>Send feedback</span><ChevronRight />
                   </button>
-                  <button className="settingsRow settingsDanger" onClick={newStory}>
+                  <button className="settingsRow settingsDanger" onClick={newStory} disabled={resetBusy}>
                     <span>New story</span>
-                    <small>{resetArmed ? "Click again to wipe progress" : "Reset story progress"}</small>
+                    <small>{resetBusy ? "Saving reset…" : resetError ? "Reset failed · try again" : resetArmed ? "Click again to wipe progress" : "Reset story progress"}</small>
                     <ChevronRight />
                   </button>
                   <div className="settingsSupport">

@@ -23,18 +23,8 @@ export async function loadAdminDashboard(token) {
   return data;
 }
 
-export async function registerAccount(email, password, displayName) {
-  const { data } = await api.post("/api/auth/register", { email, password, displayName });
-  return data;
-}
-
-export async function loginAccount(email, password) {
-  const { data } = await api.post("/api/auth/login", { email, password });
-  return data;
-}
-
 export async function loadAccount(token) {
-  const { data } = await api.get("/api/account/me", {
+  const { data } = await api.get("/api/users/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
   return data;
@@ -42,8 +32,35 @@ export async function loadAccount(token) {
 
 export async function saveAccount(token, save) {
   const { data } = await api.put(
-    "/api/account/save",
+    "/api/users/me/save",
     { save },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}
+
+export async function resetAccountSave(token, save) {
+  const { data } = await api.post(
+    "/api/users/me/reset",
+    { save },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}
+
+export async function logoutAccount(token) {
+  const { data } = await api.post(
+    "/api/users/logout",
+    {},
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}
+
+export async function loadUserAttendance(token, claim, day) {
+  const { data } = await api.post(
+    "/api/users/attendance",
+    { claim, day },
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return data;

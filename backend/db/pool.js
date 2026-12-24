@@ -17,13 +17,17 @@ async function createPool(env = process.env) {
     email VARCHAR(320) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     avatar_url TEXT NULL,
-    password_hash VARCHAR(180) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX users_email_idx (email)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await pool.execute("ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL");
-  await pool.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(180) NULL");
+  const [passwordColumns] = await pool.execute(
+    `SELECT COUNT(*) AS count FROM information_schema.columns
+     WHERE table_schema=DATABASE() AND table_name='users' AND column_name='password_hash'`,
+  );
+  if (Number(passwordColumns[0].count) > 0)
+    await pool.execute("ALTER TABLE users DROP COLUMN password_hash");
   const [emailIndexes] = await pool.execute(
     `SELECT COUNT(*) AS count FROM information_schema.statistics
      WHERE table_schema=DATABASE() AND table_name='users'
@@ -52,6 +56,16 @@ async function createPool(env = process.env) {
     save_data JSON NOT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT user_saves_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.execute(`CREATE TABLE IF NOT EXISTS user_attendance (
+    user_id BIGINT UNSIGNED NOT NULL,
+    day BIGINT NOT NULL,
+    slot TINYINT UNSIGNED NOT NULL CHECK (slot BETWEEN 1 AND 7),
+    reward JSON NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, day),
+    CONSTRAINT user_attendance_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX user_attendance_day_idx (day)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   return pool;
 }

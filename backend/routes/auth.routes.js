@@ -26,47 +26,6 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(body));
     };
-    if (["/api/account/me", "/api/account/save"].includes(url.pathname)) {
-      try {
-        const bearer = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1];
-        if (!bearer) return json(401, { error: "Sign in required" });
-        const [users] = await pool.execute(
-          `SELECT u.id, u.email, u.display_name, u.avatar_url
-           FROM sessions s JOIN users u ON u.id=s.user_id
-           WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()`,
-          [digest(bearer).toString("hex")],
-        );
-        if (!users.length) return json(401, { error: "Session expired. Sign in again." });
-        const user = users[0];
-        if (url.pathname === "/api/account/me" && req.method === "GET") {
-          const [rows] = await pool.execute("SELECT save_data FROM user_saves WHERE user_id=?", [user.id]);
-          let save = rows[0]?.save_data || null;
-          if (typeof save === "string") save = JSON.parse(save);
-          return json(200, { user, save });
-        }
-        if (url.pathname === "/api/account/save" && req.method === "PUT") {
-          let body = "";
-          for await (const chunk of req) {
-            body += chunk;
-            if (body.length > 131072) return json(413, { error: "Save data too large" });
-          }
-          let input;
-          try { input = JSON.parse(body); } catch { return json(400, { error: "Invalid JSON" }); }
-          if (!input.save || typeof input.save !== "object" || Array.isArray(input.save))
-            return json(400, { error: "Invalid save data" });
-          await pool.execute(
-            `INSERT INTO user_saves (user_id, save_data) VALUES (?, ?)
-             ON DUPLICATE KEY UPDATE save_data=VALUES(save_data), updated_at=UTC_TIMESTAMP()`,
-            [user.id, JSON.stringify(input.save)],
-          );
-          return json(200, { saved: true, updatedAt: new Date().toISOString() });
-        }
-        return json(405, { error: "Method not allowed" });
-      } catch (error) {
-        console.error("Account sync failed", error);
-        return json(500, { error: "Account data is temporarily unavailable" });
-      }
-    }
     if (url.pathname === "/api/admin/dashboard" && req.method === "GET") {
       try {
         const admin = await requireAdminSession(req, pool);
@@ -94,50 +53,6 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
     }
     let input;
     try { input = JSON.parse(body); } catch { return json(400, { error: "Invalid JSON" }); }
-
-    if (url.pathname === "/api/auth/register") {
-      const email = String(input.email || "").trim().toLowerCase();
-      const password = String(input.password || "");
-      const displayName = String(input.displayName || email.split("@")[0] || "Player").trim().slice(0, 80);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        return json(400, { error: "Enter a valid email address" });
-      if (password.length < 8)
-        return json(400, { error: "Password must be at least 8 characters" });
-      const salt = randomBytes(16).toString("hex");
-      const passwordHash = `scrypt:${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
-      try {
-        const [result] = await pool.execute(
-          "INSERT INTO users (google_sub, email, display_name, password_hash) VALUES (NULL, ?, ?, ?)",
-          [email, displayName || "Player", passwordHash],
-        );
-        const token = await createUserSession(result.insertId);
-        return json(201, {
-          token,
-          user: { id: result.insertId, email, display_name: displayName || "Player" },
-        });
-      } catch (error) {
-        if (error.code === "ER_DUP_ENTRY")
-          return json(409, { error: "An account with this email already exists. Try signing in." });
-        console.error("Email registration failed", error);
-        return json(500, { error: "Registration is temporarily unavailable" });
-      }
-    }
-
-    if (url.pathname === "/api/auth/login") {
-      const email = String(input.email || "").trim().toLowerCase();
-      const password = String(input.password || "");
-      const [rows] = await pool.execute(
-        "SELECT id, email, display_name, password_hash FROM users WHERE email=? LIMIT 1",
-        [email],
-      );
-      if (!rows.length || !passwordMatches(password, rows[0].password_hash))
-        return json(401, { error: "Email or password is incorrect" });
-      const token = await createUserSession(rows[0].id);
-      return json(200, {
-        token,
-        user: { id: rows[0].id, email: rows[0].email, display_name: rows[0].display_name },
-      });
-    }
 
     if (url.pathname === "/api/auth/google") {
       if (!googleClientId) return json(503, { error: "Google sign-in is not configured" });
@@ -170,7 +85,7 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
           userId = result.insertId;
         }
         const [rows] = await pool.execute(
-          "SELECT id, email, display_name FROM users WHERE id=?",
+          "SELECT id, email, display_name, avatar_url FROM users WHERE id=?",
           [userId],
         );
         const token = await createUserSession(userId);

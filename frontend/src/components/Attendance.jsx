@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { pens } from "../data/catalog";
 import { connect, send } from "../lib/session";
+import { loadUserAttendance } from "../lib/auth";
 import { finishesById, syncRegister } from "../data/register";
 import { penSound } from "../lib/audio";
 import "./Attendance.css";
@@ -51,11 +52,17 @@ export default function Attendance({ d, save }) {
     wait(true);
     fail(false);
     try {
-      await connect();
-      const status = await send({
-        action: day == null ? "attendance" : "claimAttendance",
-        day,
-      });
+      const token = localStorage.getItem("biroAuthToken");
+      let status;
+      if (token) {
+        status = await loadUserAttendance(token, day != null, day);
+      } else {
+        await connect();
+        status = await send({
+          action: day == null ? "attendance" : "claimAttendance",
+          day,
+        });
+      }
       if (!status.calendar) throw Error();
       save((old) => syncRegister(old, status.grants));
       set(status);

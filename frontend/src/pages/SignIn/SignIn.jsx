@@ -1,22 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
 import Room from "../../scenes/Room";
 import {
   adminSignIn,
   errorMessage,
   googleSignIn,
-  loginAccount,
-  registerAccount,
 } from "../../lib/auth";
 
 export default function SignIn() {
   const roomApi = useRef(null);
   const adminRoute = window.location.pathname === "/lia";
-  const [mode, setMode] = useState("login");
-  const [name, setName] = useState("");
   const [email, setEmail] = useState(adminRoute ? "8amlight@gmail.com" : "");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const googleOrigins = (import.meta.env.VITE_GOOGLE_AUTH_ORIGINS || "")
     .split(",")
@@ -65,7 +59,7 @@ export default function SignIn() {
       observer.observe(target);
       target.__biroGoogleObserver = observer;
     };
-    script.onerror = () => setError("Google sign-in could not load. Use email and password below.");
+    script.onerror = () => setError("Google sign-in could not load. Please try again.");
     return () => {
       document.getElementById("google-signin")?.__biroGoogleObserver?.disconnect();
       script.remove();
@@ -91,38 +85,10 @@ export default function SignIn() {
         window.location.assign("/lia/admin-dashboard");
         return;
       }
-      const data = mode === "register"
-        ? await registerAccount(email, password, name)
-        : await loginAccount(email, password);
-      finishPlayerLogin(data);
     } catch (e) {
-      setError(errorMessage(e, adminRoute ? "Admin login failed" : "Account sign-in failed"));
+      setError(errorMessage(e, "Admin login failed"));
     }
   }
-
-  const passwordField = (
-    <label>Password
-      <div style={{ position: "relative" }}>
-        <input
-          required
-          minLength={mode === "register" && !adminRoute ? 8 : undefined}
-          type={showPassword ? "text" : "password"}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          style={{ ...inputStyle, paddingRight: 48 }}
-          autoComplete={adminRoute ? "current-password" : mode === "register" ? "new-password" : "current-password"}
-        />
-        <button
-          type="button"
-          aria-label={showPassword ? "Hide password" : "Show password"}
-          onClick={() => setShowPassword((visible) => !visible)}
-          style={toggleStyle}
-        >
-          {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-        </button>
-      </div>
-    </label>
-  );
 
   return (
     <main style={mainStyle}>
@@ -142,11 +108,11 @@ export default function SignIn() {
       <div style={sceneShadeStyle} aria-hidden="true" />
       <section style={cardStyle}>
         <p style={brandStyle}>BIRO BRAWL</p>
-        <h1 style={titleStyle}>{adminRoute ? "ADMIN ACCESS" : mode === "register" ? "CREATE ACCOUNT" : "PLAYER SIGN IN"}</h1>
+        <h1 style={titleStyle}>{adminRoute ? "ADMIN ACCESS" : "PLAYER SIGN IN"}</h1>
         {adminRoute ? (
           <form onSubmit={submit} style={formStyle}>
             <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} style={inputStyle} autoComplete="username" /></label>
-            {passwordField}
+            <label>Password<input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} autoComplete="current-password" /></label>
             <button style={buttonStyle}>Sign in</button>
           </form>
         ) : (
@@ -159,22 +125,7 @@ export default function SignIn() {
                 <span>Add {window.location.origin} to the OAuth client’s authorized JavaScript origins, then add it to VITE_GOOGLE_AUTH_ORIGINS in backend/.env.</span>
               </div>
             )}
-            <div style={dividerStyle}><span>OR USE EMAIL</span></div>
-            <form onSubmit={submit} style={formStyle}>
-              {mode === "register" && (
-                <label>Name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} autoComplete="name" /></label>
-              )}
-              <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} style={inputStyle} autoComplete="email" /></label>
-              {passwordField}
-              <button style={buttonStyle}>{mode === "register" ? "Create account" : "Sign in with email"}</button>
-            </form>
-            <p style={switchStyle}>
-              {mode === "register" ? "Already have an account? " : "New to Biro Brawl? "}
-              <button type="button" onClick={() => { setError(""); setMode(mode === "register" ? "login" : "register"); }} style={textButtonStyle}>
-                {mode === "register" ? "Sign in" : "Create account"}
-              </button>
-            </p>
-            <p style={hintStyle}>Sign in to play online and sync your progress. You can play solo as a guest.</p>
+            <p style={hintStyle}>Sign in with Google to play online and sync your progress. You can play solo as a guest.</p>
             <button type="button" onClick={() => { sessionStorage.removeItem("biroOpenOnline"); window.location.assign("/"); }} style={guestStyle}>CONTINUE AS GUEST</button>
           </>
         )}
@@ -192,11 +143,7 @@ const titleStyle = { fontFamily: "Anton, sans-serif", fontSize: 36, lineHeight: 
 const formStyle = { display: "grid", gap: 14 };
 const inputStyle = { display: "block", boxSizing: "border-box", width: "100%", marginTop: 6, padding: 12, borderRadius: 8, border: "1px solid #645448", background: "#100f0e", color: "#fff2df" };
 const buttonStyle = { width: "100%", padding: 13, border: "1px solid #ffad68", borderRadius: 8, background: "linear-gradient(#ff943c, #ed681d)", color: "#21130b", fontWeight: 900, cursor: "pointer" };
-const toggleStyle = { position: "absolute", right: 4, top: 4, width: 40, height: 40, padding: 0, border: 0, background: "transparent", color: "#d4c5b6", boxShadow: "none" };
 const guestStyle = { width: "100%", marginTop: 8, padding: 12, border: "1px solid #645448", borderRadius: 8, background: "#ffffff08", color: "#f1e5d7", fontWeight: 700, cursor: "pointer" };
 const hintStyle = { color: "#b9aa9b", fontSize: 13, lineHeight: 1.4 };
 const googleBlockedStyle = { display: "grid", gap: 5, padding: 12, border: "1px solid #ff772f55", borderRadius: 8, background: "#ff772f0d", color: "#e3d5c7", fontSize: 12, lineHeight: 1.4 };
-const switchStyle = { color: "#b9aa9b", textAlign: "center", fontSize: 14 };
-const dividerStyle = { display: "flex", justifyContent: "center", margin: "20px 0 14px", color: "#92958c", fontSize: 11, letterSpacing: ".12em" };
-const textButtonStyle = { padding: 0, border: 0, background: "transparent", boxShadow: "none", color: "#ff9a52", font: "inherit", textTransform: "none" };
 const errorStyle = { color: "#ff8c72", lineHeight: 1.4 };
