@@ -16,7 +16,7 @@ Open http://localhost:3000. For development, run `npm run dev` in frontend inste
 
 The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
-Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Game progress is saved locally first; when a player signs in with Google, the browser syncs a save snapshot to MySQL in the background for use on another device. Network sync does not block play.
+Players can continue as guests or create an account with email and password or Google. Passwords are stored as scrypt hashes. Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background for use on another device. Network sync does not block play.
 
 ## Daily attendance and story
 

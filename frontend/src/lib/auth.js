@@ -16,6 +16,16 @@ export async function adminSignIn(email, password) {
   return data;
 }
 
+export async function registerAccount(email, password, displayName) {
+  const { data } = await api.post("/api/auth/register", { email, password, displayName });
+  return data;
+}
+
+export async function loginAccount(email, password) {
+  const { data } = await api.post("/api/auth/login", { email, password });
+  return data;
+}
+
 export async function loadAccount(token) {
   const { data } = await api.get("/api/account/me", {
     headers: { Authorization: `Bearer ${token}` },

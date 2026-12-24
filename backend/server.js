@@ -189,7 +189,7 @@ if (require.main === module) {
       const url = new URL(req.url, "http://localhost");
       if (url.pathname === "/api/play") return api(req, res);
       if (
-        (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) ||
+        (req.method === "POST" && ["/api/auth/google", "/api/auth/register", "/api/auth/login", "/lia"].includes(url.pathname)) ||
         (req.method === "GET" && url.pathname === "/api/account/me") ||
         (req.method === "PUT" && url.pathname === "/api/account/save")
       ) return auth(req, res, url);

@@ -130,14 +130,32 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
         const claims = await response.json();
         if (claims.aud !== googleClientId || claims.email_verified !== "true" || !claims.sub || !claims.email)
           return json(401, { error: "Google account could not be verified" });
-        const [result] = await pool.execute(
-          `INSERT INTO users (google_sub, email, display_name, avatar_url)
-           VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE email=VALUES(email), display_name=VALUES(display_name), avatar_url=VALUES(avatar_url)`,
-          [claims.sub, claims.email.toLowerCase(), claims.name || claims.email, claims.picture || null],
+        const email = claims.email.toLowerCase();
+        const [existing] = await pool.execute(
+          "SELECT id, google_sub FROM users WHERE google_sub=? OR email=? LIMIT 1",
+          [claims.sub, email],
         );
-        const [rows] = await pool.execute("SELECT id, email, display_name FROM users WHERE google_sub=?", [claims.sub]);
-        const token = randomBytes(32).toString("base64url");
-        await pool.execute("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY))", [digest(token).toString("hex"), rows[0].id]);
+        let userId;
+        if (existing.length) {
+          if (existing[0].google_sub && existing[0].google_sub !== claims.sub)
+            return json(409, { error: "This email is linked to another Google account" });
+          userId = existing[0].id;
+          await pool.execute(
+            "UPDATE users SET google_sub=?, email=?, display_name=?, avatar_url=? WHERE id=?",
+            [claims.sub, email, claims.name || claims.email, claims.picture || null, userId],
+          );
+        } else {
+          const [result] = await pool.execute(
+            "INSERT INTO users (google_sub, email, display_name, avatar_url) VALUES (?, ?, ?, ?)",
+            [claims.sub, email, claims.name || claims.email, claims.picture || null],
+          );
+          userId = result.insertId;
+        }
+        const [rows] = await pool.execute(
+          "SELECT id, email, display_name FROM users WHERE id=?",
+          [userId],
+        );
+        const token = await createUserSession(userId);
         return json(200, { token, user: rows[0] });
       } catch (error) {
         console.error("Google auth failed", error);
@@ -173,14 +191,24 @@ async function createPool(env = process.env) {
   });
   await pool.execute(`CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    google_sub VARCHAR(255) NOT NULL UNIQUE,
+    google_sub VARCHAR(255) NULL UNIQUE,
     email VARCHAR(320) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     avatar_url TEXT NULL,
+    password_hash VARCHAR(180) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX users_email_idx (email)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.execute("ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL");
+  await pool.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(180) NULL");
+  const [emailIndexes] = await pool.execute(
+    `SELECT COUNT(*) AS count FROM information_schema.statistics
+     WHERE table_schema=DATABASE() AND table_name='users'
+       AND column_name='email' AND non_unique=0`,
+  );
+  if (Number(emailIndexes[0].count) === 0)
+    await pool.execute("CREATE UNIQUE INDEX users_email_unique ON users(email)");
   await pool.execute(`CREATE TABLE IF NOT EXISTS admins (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(320) NOT NULL UNIQUE,

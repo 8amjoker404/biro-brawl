@@ -17,7 +17,7 @@ function attach(server) {
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, "http://localhost");
     const authRoute =
-      (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) ||
+      (req.method === "POST" && ["/api/auth/google", "/api/auth/register", "/api/auth/login", "/lia"].includes(url.pathname)) ||
       (req.method === "GET" && url.pathname === "/api/account/me") ||
       (req.method === "PUT" && url.pathname === "/api/account/save");
     if (!authRoute) return next();
@@ -45,6 +45,7 @@ requireServer("../backend/node_modules/dotenv").config({ path: fileURLToPath(new
 export default defineConfig({
   define: {
     "import.meta.env.VITE_GOOGLE_CLIENT_ID": JSON.stringify(process.env.GOOGLE_CLIENT_ID || ""),
+    "import.meta.env.VITE_GOOGLE_AUTH_ORIGINS": JSON.stringify(process.env.VITE_GOOGLE_AUTH_ORIGINS || "http://localhost:3000"),
   },
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
