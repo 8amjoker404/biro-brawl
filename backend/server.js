@@ -2,6 +2,7 @@ const { models } = require("../frontend/src/data/pens.js");
 const { randomUUID } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const path = require("node:path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const {
   start,
   legal,
@@ -9,7 +10,7 @@ const {
 } = require("../frontend/src/game/competition.js");
 
 function service(
-  file = path.join(__dirname, "ladder.sqlite"),
+  file = ":memory:",
   clock = Date.now,
 ) {
   const db = new DatabaseSync(file);
@@ -181,13 +182,18 @@ if (require.main === module) {
     fs = require("node:fs"),
     root = path.resolve(__dirname, "../frontend/dist"),
     api = service(process.env.BIRO_DB);
-  http
-    .createServer((req, res) => {
+  const { createAuth, createPool } = require("./routes/auth.routes");
+  createPool().then((pool) => {
+    const auth = createAuth({ pool, googleClientId: process.env.GOOGLE_CLIENT_ID });
+    http.createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
       if (url.pathname === "/api/play") return api(req, res);
+      if (req.method === "POST" && ["/api/auth/google", "/lia"].includes(url.pathname)) return auth(req, res, url);
       const file = path.join(
         root,
-        url.pathname === "/" ? "index.html" : url.pathname,
+        ["/", "/lia", "/signin"].includes(url.pathname)
+          ? "index.html"
+          : url.pathname,
       );
       if (
         !file.startsWith(root + path.sep) ||
@@ -208,6 +214,9 @@ if (require.main === module) {
         }[path.extname(file)] || "application/octet-stream",
       );
       fs.createReadStream(file).pipe(res);
-    })
-    .listen(process.env.PORT || 3000);
+    }).listen(process.env.PORT || 3000);
+  }).catch((error) => {
+    console.error("Could not connect to MySQL. Check MYSQL_* settings.", error.message);
+    process.exitCode = 1;
+  });
 }

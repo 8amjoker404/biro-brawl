@@ -16,11 +16,11 @@ Open http://localhost:3000. For development, run `npm run dev` in frontend inste
 
 The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
-Ratings persist in backend/ladder.sqlite. Active matches and queues are in memory and end on restart. The browser session token is the identity. Clearing site data loses access to that rating. Inventory, story progress and daily challenge scores remain browser saves. The server stores daily attendance separately. This is a single-server implementation without account recovery or cross-device saves.
+Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Inventory, story progress, and daily challenge scores remain browser saves. This is a single-server implementation without account recovery or cross-device saves.
 
 ## Daily attendance and story
 
-The register uses the same guest token as online duels. Keep the SQLite file on persistent storage and serve the app over HTTPS in production. Set `BIRO_DB` to change the file location. Clearing the token loses access to the register.
+The register uses the same guest token as online duels. Attendance and ratings are held in server memory for local development and reset when the server restarts. Clearing the token loses access to the register.
 
 Each UTC day allows one claim per token. Missing a claim restarts the cycle. Day 7 draws from the non-starter pens and avoids previous attendance draws until the pool is exhausted. A draw can match a pen acquired elsewhere. Repeat finishes and grips convert to 75 coins. The browser applies new receipts to the local inventory, saving the last applied day alongside the inventory so refreshing does not re-credit coins or restore sold pens. Market purchases and sales are still local.
 

@@ -1,5 +1,5 @@
 import { ArrowLeft, Check } from "lucide-react";
-import { pens, colors } from "../data/catalog";
+import { pens, colors } from "../../data/catalog";
 import "./Starter.css";
 const styles = [
   ["All-rounder", "Balanced speed and spin"],

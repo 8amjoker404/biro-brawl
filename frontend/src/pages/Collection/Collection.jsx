@@ -1,9 +1,9 @@
-import Hardware from "../components/Hardware";
-import { finishesById } from "../data/register";
-import Radar from "../components/Radar";
+import Hardware from "../../components/Hardware";
+import { finishesById } from "../../data/register";
+import Radar from "../../components/Radar";
 import { ArrowLeft, ChevronLeft, ChevronRight, Rotate3D } from "lucide-react";
 import { useEffect } from "react";
-import { models, tune } from "../data/pens";
+import { models, tune } from "../../data/pens";
 import "./Collection.css";
 const finishes = [
   "#192035",

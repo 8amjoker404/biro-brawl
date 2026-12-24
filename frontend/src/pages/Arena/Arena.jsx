@@ -1,4 +1,4 @@
-import { rivals } from "../data/catalog";
+import { rivals } from "../../data/catalog";
 import { useState, useEffect, useRef, useEffectEvent } from "react";
 import { Pause, RotateCcw } from "lucide-react";
 import {
@@ -10,13 +10,13 @@ import {
   owns,
   playTurn,
   styles,
-} from "../game/competition";
-import { venues } from "../data/venues";
-import { tune } from "../data/pens";
-import { penSound } from "../lib/audio";
-import { edgeInfo } from "../game/physics";
-import FlickHand from "../components/FlickHand";
-import RoundBar from "../components/RoundBar";
+} from "../../game/competition";
+import { venues } from "../../data/venues";
+import { tune } from "../../data/pens";
+import { penSound } from "../../lib/audio";
+import { edgeInfo } from "../../game/physics";
+import FlickHand from "../../components/FlickHand";
+import RoundBar from "../../components/RoundBar";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {

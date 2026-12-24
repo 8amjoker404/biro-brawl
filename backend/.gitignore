@@ -1,1 +1,3 @@
-ladder.sqlite*
+.env
+node_modules/
+*.sqlite

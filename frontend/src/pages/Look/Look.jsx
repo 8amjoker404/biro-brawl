@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import Character from "../components/Character";
-import { face } from "../data/catalog";
+import Character from "../../components/Character";
+import { face } from "../../data/catalog";
 import "./Look.css";
 const moods = ["Smirk", "Fierce", "Bored", "Laugh"];
 const uniforms = {

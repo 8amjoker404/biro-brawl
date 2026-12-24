@@ -1,15 +1,15 @@
-import { models } from "../data/pens";
-import RivalArt from "../components/RivalArt";
-import { roster } from "../data/roster";
+import { models } from "../../data/pens";
+import RivalArt from "../../components/RivalArt";
+import { roster } from "../../data/roster";
 import { useEffect, useRef, useState } from "react";
-import { venues, homeCourts } from "../data/venues";
+import { venues, homeCourts } from "../../data/venues";
 import { Check, Lock, ArrowLeft, Clock3 } from "lucide-react";
-import { pens, rivals, signature } from "../data/catalog";
+import { pens, rivals, signature } from "../../data/catalog";
 
-import { fittingNames } from "../data/hardware";
-import { equipment, standing } from "../story/elite";
+import { fittingNames } from "../../data/hardware";
+import { equipment, standing } from "../../story/elite";
 
-import { penSound } from "../lib/audio";
+import { penSound } from "../../lib/audio";
 import "./Ladder.css";
 
 export default function Ladder({

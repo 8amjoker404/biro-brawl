@@ -369,6 +369,86 @@ header button:last-child {
   background: #080707d9;
   backdrop-filter: blur(8px);
 }
+.welcomeShade {
+  position: fixed;
+  z-index: 31;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #080706d9;
+  backdrop-filter: blur(5px);
+}
+.welcomeDialog {
+  display: grid;
+  gap: 18px;
+  width: min(440px, 100%);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(22px, 5vw, 34px) clamp(18px, 5vw, 28px) 20px;
+  border: 1px solid #f7dfbd55;
+  background: #151515;
+  box-shadow: 0 24px 90px #000c, inset 0 1px #fff1;
+}
+.welcomeEyebrow {
+  margin: 0;
+  color: #ffae70;
+  font: 800 11px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .18em;
+  text-align: center;
+}
+.welcomeDialog h2 {
+  margin: 0;
+  color: #fff0dc;
+  font: italic 800 clamp(30px, 7vw, 38px)/1 Barlow, sans-serif;
+  letter-spacing: -.04em;
+  text-align: center;
+}
+.welcomeWays {
+  display: grid;
+  gap: 10px;
+}
+.welcomeWay {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.welcomePen {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 68px;
+  overflow: hidden;
+  background: #fff0db;
+}
+.welcomePen svg {
+  width: 104px;
+  transform: rotate(-28deg) scale(.9);
+}
+.welcomeWay p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  color: #eee1d1;
+  font: 500 15px/1.3 Barlow, sans-serif;
+}
+.welcomeWay b {
+  color: #fff0dc;
+  font-size: 16px;
+  font-weight: 800;
+}
+.welcomeAction {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 2px;
+  border: 1px solid #ffb45f;
+  border-radius: 10px;
+  background: linear-gradient(#ff9c37, #ed681d);
+  color: #21130b;
+  box-shadow: 0 5px 0 #a43e13, 0 10px 24px #ff772f35;
+  font: 900 22px/1 Anton, sans-serif;
+}
 .installDialog {
   position: relative;
   display: grid;
@@ -621,6 +701,114 @@ article {
   overflow: auto;
   padding: 26px;
 }
+article.settingsArticle {
+  width: min(94vw, 560px);
+  padding: clamp(18px, 4vw, 28px);
+  border-radius: 6px;
+  background: linear-gradient(145deg, #211b18ed, #111011f2 72%);
+}
+.settingsList {
+  display: grid;
+  margin-top: 2px;
+}
+article button.settingsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid #fff2;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #f2e6d8;
+  font: 500 16px/1.25 Barlow, sans-serif;
+  text-align: left;
+  text-transform: none;
+}
+.settingsRow small {
+  color: #b9aa9b;
+  font: 500 14px/1.2 Barlow, sans-serif;
+}
+.settingsRow svg {
+  width: 17px;
+  height: 17px;
+  color: #c9b9a8;
+}
+.settingsDanger {
+  color: #ffb09c !important;
+}
+.settingsDanger small { color: #cc988e; }
+.settingsAttendance {
+  padding: 8px 0;
+  border-bottom: 1px solid #fff2;
+}
+article .settingsAttendance .rollCall {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #f2e6d8;
+  font: 500 16px/1.25 Barlow, sans-serif;
+  text-align: left;
+  text-transform: none;
+}
+.settingsAttendance .rollCall svg { color: #ff9a52; }
+.settingsSupport {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #ffffff0a;
+  color: #ff9a52;
+}
+.settingsSupport b { color: #f2e6d8; }
+.settingsSupport p {
+  margin: 5px 0 0;
+  color: #b9aa9b;
+  font: 500 14px/1.35 Barlow, sans-serif;
+}
+.settingsLegal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #b9aa9b;
+  font: 500 12px/1.4 Barlow, sans-serif;
+}
+article .settingsLegal button {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-transform: none;
+}
+.settingsCopy p {
+  color: #e1d5c8;
+  font: 500 16px/1.5 Barlow, sans-serif;
+}
+.settingsCopy b { color: #fff0dc; }
 article button {
   width: 100%;
   margin-top: 12px;

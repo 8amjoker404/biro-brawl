@@ -7,9 +7,9 @@ import {
   Coins,
   X,
 } from "lucide-react";
-import { models, tune } from "../data/pens";
-import Radar from "../components/Radar";
-import MarketPenRail from "../components/MarketPenRail";
+import { models, tune } from "../../data/pens";
+import Radar from "../../components/Radar";
+import MarketPenRail from "../../components/MarketPenRail";
 import "./BlackMarket.css";
 
 const skins = [

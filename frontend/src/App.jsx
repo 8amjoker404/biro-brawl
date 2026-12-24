@@ -3,19 +3,29 @@ import { equipment, standing, migrate, settleStory } from "./story/elite";
 import Film from "./story/Film";
 import { storyFilm } from "./story/timeline";
 import ModeSelect from "./components/ModeSelect";
-import Online from "./pages/Online";
-import Arena from "./pages/Arena";
+import Online from "./pages/Online/Online";
+import Arena from "./pages/Arena/Arena";
 import { start, today } from "./game/competition";
 import "./styles/competition.css";
 import PenReward from "./components/PenReward";
-import Collection from "./pages/Collection";
+import Attendance from "./components/Attendance";
+import Collection from "./pages/Collection/Collection";
 import { models } from "./data/pens";
 const allPens = models.map((p) => p.id);
 import { venues, homeCourts } from "./data/venues";
-import Venues from "./pages/Venues";
+import Venues from "./pages/Venues/Venues";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { ArrowLeft, Volume2, ChevronRight, Camera, Pause } from "lucide-react";
-import Match from "./pages/Match";
+import {
+  ArrowLeft,
+  Volume2,
+  ChevronRight,
+  Camera,
+  Pause,
+  Trophy,
+  Smartphone,
+  MapPin,
+} from "lucide-react";
+import Match from "./pages/Match/Match";
 import Room from "./scenes/Room";
 import { Pen } from "./components/Pen";
 import "./styles/App.css";
@@ -28,12 +38,13 @@ import {
   peers,
   face,
 } from "./data/catalog";
-import Look from "./pages/Look";
-import Starter from "./pages/Starter";
-import Ladder from "./pages/Ladder";
-import Home from "./pages/Home";
-import BlackMarket from "./pages/BlackMarket";
+import Look from "./pages/Look/Look";
+import Starter from "./pages/Starter/Starter";
+import Ladder from "./pages/Ladder/Ladder";
+import Home from "./pages/Home/Home";
+import BlackMarket from "./pages/BlackMarket/BlackMarket";
 import { penSound } from "./lib/audio";
+import SignIn from "./pages/SignIn/SignIn";
 const initial = {
   name: "Guest",
   wins: 0,
@@ -52,9 +63,16 @@ const initial = {
 };
 const activeMatchKey = "biroActiveMatch";
 export default function App() {
+  if (window.location.pathname === "/lia" || window.location.pathname === "/signin") return <SignIn />;
   const [sceneReady, setSceneReady] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
+  const [fullScreen, setFullScreen] = useState(Boolean(document.fullscreenElement));
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installed, setInstalled] = useState(() =>
+    window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
+  );
+  const [resetArmed, armReset] = useState(false);
   const [assetLoad, setAssetLoad] = useState({
     loaded: 0,
     total: 14,
@@ -68,6 +86,28 @@ export default function App() {
   });
   const edit = (patch) => save((old) => ({ ...old, ...patch }));
   useEffect(() => localStorage.setItem("biro1", JSON.stringify(d)), [d]);
+  useEffect(() => {
+    if (page !== "Settings") armReset(false);
+  }, [page]);
+  useEffect(() => {
+    const deferInstall = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const installedApp = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+    };
+    const syncFullscreen = () => setFullScreen(Boolean(document.fullscreenElement));
+    window.addEventListener("beforeinstallprompt", deferInstall);
+    window.addEventListener("appinstalled", installedApp);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", deferInstall);
+      window.removeEventListener("appinstalled", installedApp);
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+    };
+  }, []);
   const [resumeData] = useState(() => {
     try {
       const stored = JSON.parse(sessionStorage.getItem(activeMatchKey));
@@ -405,14 +445,35 @@ export default function App() {
 
   const local = game?.mode === "Local";
   const win = result?.[0] === 2;
+  async function installApp() {
+    if (!installPrompt) {
+      go("Install app");
+      return;
+    }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === "accepted") setInstalled(true);
+    setInstallPrompt(null);
+  }
+  function newStory() {
+    if (!resetArmed) {
+      armReset(true);
+      setTimeout(() => armReset(false), 5000);
+      return;
+    }
+    localStorage.removeItem("biro1");
+    sessionStorage.removeItem(activeMatchKey);
+    save({ ...initial });
+    armReset(false);
+    go("New story");
+  }
   const settings = (
     <>
       <button onClick={() => edit({ guide: !d.guide })}>
         Aim guide · {d.guide ? "Long" : "Short"}
       </button>
       <button onClick={() => edit({ sound: !d.sound })}>
-        <Volume2 />
-        Sound {d.sound ? "on" : "off"}
+        <Volume2 /> Sound {d.sound ? "on" : "off"}
       </button>
     </>
   );
@@ -576,7 +637,9 @@ export default function App() {
           />
         )
       )}
-      {!game && !page && <Home {...{ d, go, story, browse, save }} />}
+      {!game && !page && (
+        <Home {...{ d, go, story }} />
+      )}
       {page === "Ladder" && (
         <Ladder
           {...{ d, selected, pick, difficulty, play, practice, back, edit }}
@@ -711,7 +774,11 @@ export default function App() {
         !claiming &&
         !film && (
           <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
-            <article role="dialog" aria-label={page || "Match"}>
+            <article
+              className={page === "Settings" ? "settingsArticle" : ""}
+              role="dialog"
+              aria-label={page || "Match"}
+            >
               {!result && (
                 <button className="back" aria-label="Back" onClick={back}>
                   <ArrowLeft />
@@ -810,10 +877,107 @@ export default function App() {
                 </>
               )}
               {page === "Settings" && (
-                <>
-                  {settings}
-                  <button onClick={() => go("How to play")}>How to play</button>
-                </>
+                <div className="settingsList">
+                  <button
+                    className="settingsRow"
+                    onClick={() => localStorage.getItem("biroAuthToken") ? go("Profile") : window.location.assign("/signin")}
+                  >
+                    <span>Account</span>
+                    <small>{localStorage.getItem("biroAuthToken") ? "Connected" : "Sign in"}</small>
+                    <ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={() => go("Shop")}>
+                    <span>Coins</span><small>{d.cash}</small><ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={browse}>
+                    <span>Battle venue</span><small>{venues[d.venue].name}</small><MapPin />
+                  </button>
+                  <div className="settingsAttendance"><Attendance d={d} save={edit} /></div>
+                  <button
+                    className="settingsRow"
+                    onClick={() => fullScreen ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.()}
+                  >
+                    <span>Full screen</span><small>{fullScreen ? "On" : "Off"}</small><ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={() => edit({ sound: !d.sound })}>
+                    <span>Sound</span><small>{d.sound ? "On" : "Off"}</small><Volume2 />
+                  </button>
+                  <button className="settingsRow" onClick={() => edit({ guide: !d.guide })}>
+                    <span>Aim guide</span><small>{d.guide ? "Long" : "Short"}</small><ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={installApp}>
+                    <span>Install app</span><small>{installed ? "Installed" : "Add to device"}</small><Smartphone />
+                  </button>
+                  <button className="settingsRow" onClick={() => go("How to play")}>
+                    <span>How it works</span><ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={() => go("Collect pens")}>
+                    <span>Getting started</span><small>How to collect pens</small><ChevronRight />
+                  </button>
+                  <button
+                    className="settingsRow"
+                    onClick={() => window.location.assign("mailto:?subject=Biro%20Brawl%20feedback")}
+                  >
+                    <span>Send feedback</span><ChevronRight />
+                  </button>
+                  <button className="settingsRow settingsDanger" onClick={newStory}>
+                    <span>New story</span>
+                    <small>{resetArmed ? "Click again to wipe progress" : "Reset story progress"}</small>
+                    <ChevronRight />
+                  </button>
+                  <div className="settingsSupport">
+                    <Trophy size={21} />
+                    <div><b>Made by Light Potato</b><p>Thanks for playing Biro Brawl.</p></div>
+                  </div>
+                  <footer className="settingsLegal">
+                    <span>© 2026 Biro Brawl</span>
+                    <button onClick={() => go("About")}>About</button>
+                    <button onClick={() => go("Privacy")}>Privacy</button>
+                    <button onClick={() => go("Terms")}>Terms</button>
+                  </footer>
+                </div>
+              )}
+              {page === "Collect pens" && (
+                <div className="settingsCopy">
+                  <p><b>Play Story mode</b><br />Beat rivals to win their pens and coins.</p>
+                  <p><b>Play Ranked matches</b><br />Challenge real players and climb the ladder.</p>
+                  <p><b>Visit the Black market</b><br />Spend coins earned in fights on new pens.</p>
+                  <button className="cta" onClick={() => go("Settings")}>Got it</button>
+                </div>
+              )}
+              {page === "Install app" && (
+                <div className="settingsCopy">
+                  <p>Add Biro Brawl to your home screen for quick, full-screen play.</p>
+                  {/iphone|ipad|ipod/i.test(navigator.userAgent) ? (
+                    <p>In Safari, tap Share, then choose <b>Add to Home Screen</b>.</p>
+                  ) : (
+                    <p>Open your browser menu and choose <b>Install app</b> or <b>Add to Home Screen</b>.</p>
+                  )}
+                  <button className="cta" onClick={() => go("Settings")}>Got it</button>
+                </div>
+              )}
+              {page === "About" && (
+                <div className="settingsCopy">
+                  <p><b>Biro Brawl</b> is a stationery desk fighting game. Flick your pen, outplay rivals, collect pens, and battle friends.</p>
+                  <p>Made by Light Potato for people who know a pen can do more than take notes.</p>
+                  <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
+                </div>
+              )}
+              {page === "Privacy" && (
+                <div className="settingsCopy">
+                  <p>Your game progress, inventory, and settings are saved in this browser.</p>
+                  <p>If you sign in with Google, Biro Brawl stores your verified email, Google account identifier, display name, and profile image in its account database. Login sessions are stored as token hashes.</p>
+                  <p>Online play uses a browser session token for matchmaking and ratings. This local build has no payment processing.</p>
+                  <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
+                </div>
+              )}
+              {page === "Terms" && (
+                <div className="settingsCopy">
+                  <p>Play fairly and use only accounts you control. Ranked match results can change your rating.</p>
+                  <p>Biro Brawl is a local development game. Game progress or account data may be reset while the project is being developed.</p>
+                  <p>By playing, you agree to use the game responsibly and respect other players.</p>
+                  <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
+                </div>
               )}
               {page === "How to play" && (
                 <>

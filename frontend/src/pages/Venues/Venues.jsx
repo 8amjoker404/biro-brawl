@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect } from "react";
-import { venues } from "../data/venues";
+import { venues } from "../../data/venues";
 import "./Venues.css";
 
 export default function Venues({ venue, preview, confirm, back }) {

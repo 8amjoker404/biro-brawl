@@ -1,0 +1,32 @@
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: "/",
+  timeout: 6000,
+  headers: { "Content-Type": "application/json" },
+});
+
+export async function googleSignIn(credential) {
+  const { data } = await api.post("/api/auth/google", { credential });
+  return data;
+}
+
+export async function loadAccount(token) {
+  const { data } = await api.get("/api/account/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+}
+
+export async function saveAccount(token, save) {
+  const { data } = await api.put(
+    "/api/account/save",
+    { save },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}
+
+export function errorMessage(error, fallback) {
+  return error.response?.data?.error || fallback;
+}

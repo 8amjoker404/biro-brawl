@@ -1,18 +1,18 @@
-import { profile } from "../data/pens";
-import RivalArt from "../components/RivalArt";
-import RoundBar from "../components/RoundBar";
-import { equipment } from "../story/elite";
-import { fixedClock } from "../game/clock";
-import { introDuration } from "../scenes/duelCamera";
-import FlickHand from "../components/FlickHand";
-import { pens } from "../data/catalog";
-import { roster } from "../data/roster";
-import { venues } from "../data/venues";
-import { choose, start } from "../game/competition.js";
+import { profile } from "../../data/pens";
+import RivalArt from "../../components/RivalArt";
+import RoundBar from "../../components/RoundBar";
+import { equipment } from "../../story/elite";
+import { fixedClock } from "../../game/clock";
+import { introDuration } from "../../scenes/duelCamera";
+import FlickHand from "../../components/FlickHand";
+import { pens } from "../../data/catalog";
+import { roster } from "../../data/roster";
+import { venues } from "../../data/venues";
+import { choose, start } from "../../game/competition.js";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
-import { braking, round, impulse, shoot, fall, edgeInfo, unsupported } from "../game/physics";
+import { braking, round, impulse, shoot, fall, edgeInfo, unsupported } from "../../game/physics";
 const { Engine, Body } = Matter;
 export default function Match({
   name,

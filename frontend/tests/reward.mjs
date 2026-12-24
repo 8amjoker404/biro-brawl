@@ -21,7 +21,7 @@ try {
       });
   });
   // Stub only the match outcome, keeping the real ladder, scene, reward and save logic.
-  await p.route("**/pages/Match.jsx*", (route) =>
+  await p.route("**/pages/Match/Match.jsx*", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: 'import React from "/node_modules/.vite/deps/react.js"; export default function Match({finish}){return React.createElement("button",{style:{position:"fixed",top:200,zIndex:50},onClick:()=>finish([2,0])},"Finish test");}',
