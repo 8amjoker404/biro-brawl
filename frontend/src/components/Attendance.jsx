@@ -39,8 +39,16 @@ function Prize({ reward: r }) {
     );
   return <PenTool fill="#ffc053" />;
 }
+function countdown(milliseconds) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(remainder).padStart(2, "0")}s`;
+}
 export default function Attendance({ d, save }) {
   const [data, set] = useState(null),
+    [remaining, setRemaining] = useState(0),
     [error, fail] = useState(false),
     [busy, wait] = useState(false),
     [open, show] = useState(false);
@@ -99,6 +107,14 @@ export default function Attendance({ d, save }) {
   useEffect(() => {
     if (open) dialog.current.showModal();
   }, [open]);
+  useEffect(() => {
+    if (!data) return;
+    setRemaining(data.refreshIn);
+    const timer = setInterval(() => {
+      setRemaining((value) => Math.max(0, value - 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [data]);
   function dismiss() {
     if (data) sessionStorage.dismissedRegister = String(data.day);
     show(false);
@@ -215,8 +231,10 @@ export default function Attendance({ d, save }) {
             </div>
             <footer>
               {data?.claimed
-                ? "Next roll call at 00:00 UTC"
-                : "Miss a day and restart at Day 1. Resets at 00:00 UTC."}
+                ? `Next reward in ${countdown(remaining)} · 00:00 UTC`
+                : data
+                  ? `Claim before reset in ${countdown(remaining)} · Miss a day and restart at Day 1.`
+                  : "Resets at 00:00 UTC."}
             </footer>
           </div>
         </dialog>

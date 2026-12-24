@@ -21,7 +21,7 @@ export default function SignIn() {
     googleOrigins.includes(window.location.origin);
 
   useEffect(() => {
-    if (adminRoute || !googleAvailable) return;
+    if (!googleAvailable) return;
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
@@ -30,7 +30,15 @@ export default function SignIn() {
       window.__biroGoogleCredential = async ({ credential }) => {
           try {
             const data = await googleSignIn(credential);
-            finishPlayerLogin(data);
+            if (adminRoute) {
+              if (!data.isAdmin) {
+                setError("This Google account is not authorized for admin access.");
+                return;
+              }
+              finishAdminLogin(data);
+            } else {
+              finishPlayerLogin(data);
+            }
           } catch (e) {
             setError(errorMessage(e, "Google sign-in failed"));
           }
@@ -69,9 +77,21 @@ export default function SignIn() {
   function finishPlayerLogin(data) {
     localStorage.setItem("biroAuthToken", data.token);
     localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    if (data.isAdmin) {
+      localStorage.setItem("biroAdminToken", data.token);
+      localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
+    }
     if (new URLSearchParams(window.location.search).get("intent") === "online")
       sessionStorage.setItem("biroOpenOnline", "1");
     window.location.assign("/");
+  }
+
+  function finishAdminLogin(data) {
+    localStorage.setItem("biroAuthToken", data.token);
+    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    localStorage.setItem("biroAdminToken", data.token);
+    localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
+    window.location.assign("/lia/admin-dashboard");
   }
 
   async function submit(event) {
@@ -110,11 +130,15 @@ export default function SignIn() {
         <p style={brandStyle}>BIRO BRAWL</p>
         <h1 style={titleStyle}>{adminRoute ? "ADMIN ACCESS" : "PLAYER SIGN IN"}</h1>
         {adminRoute ? (
-          <form onSubmit={submit} style={formStyle}>
-            <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} style={inputStyle} autoComplete="username" /></label>
-            <label>Password<input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} autoComplete="current-password" /></label>
-            <button style={buttonStyle}>Sign in</button>
-          </form>
+          <>
+            {googleAvailable && <div id="google-signin" className="googleSignInButton" />}
+            <p style={hintStyle}>Use the authorized Google account for admin access.</p>
+            <form onSubmit={submit} style={formStyle}>
+              <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} style={inputStyle} autoComplete="username" /></label>
+              <label>Password<input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} autoComplete="current-password" /></label>
+              <button style={buttonStyle}>Sign in with admin password</button>
+            </form>
+          </>
         ) : (
           <>
             {googleAvailable ? (

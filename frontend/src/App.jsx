@@ -124,6 +124,10 @@ export default function App() {
       .then((account) => {
         if (!active) return;
         if (account.user) localStorage.setItem("biroAuthUser", JSON.stringify(account.user));
+        if (account.isAdmin) {
+          localStorage.setItem("biroAdminToken", token);
+          localStorage.setItem("biroAdmin", JSON.stringify({ email: account.user.email }));
+        }
         if (!localSaveAtStart.current && account.save) {
           save(migrate({ ...initial, ...account.save }));
           localSaveAtStart.current = true;
@@ -548,6 +552,8 @@ export default function App() {
     const clearLocalSession = () => {
       localStorage.removeItem("biroAuthToken");
       localStorage.removeItem("biroAuthUser");
+      localStorage.removeItem("biroAdminToken");
+      localStorage.removeItem("biroAdmin");
       window.location.assign("/");
     };
     if (!token) return clearLocalSession();
@@ -845,7 +851,7 @@ export default function App() {
         !film && (
           <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
             <article
-              className={page === "Settings" ? "settingsArticle" : ""}
+              className={["Settings", "Profile"].includes(page) ? "settingsArticle" : ""}
               role="dialog"
               aria-label={page || "Match"}
             >
@@ -883,6 +889,11 @@ export default function App() {
                   <button className="cta" onClick={() => go("My pens")}>
                     My pens · {d.owned.length} / {models.length}
                   </button>
+                  {localStorage.getItem("biroAdminToken") && (
+                    <button className="cta" onClick={() => window.location.assign("/lia/admin-dashboard")}>
+                      Admin dashboard
+                    </button>
+                  )}
                   <button className="cta" onClick={signOut}>
                     Sign out
                   </button>

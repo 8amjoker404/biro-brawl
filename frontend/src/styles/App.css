@@ -408,6 +408,15 @@ header button:last-child {
   height: 60px;
   padding: 6px 22px 6px 6px;
 }
+.profileButton {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-transform: none;
+}
 .profile img,
 .score img,
 .portrait {
@@ -566,8 +575,10 @@ article {
 article.settingsArticle {
   width: min(94vw, 560px);
   padding: clamp(18px, 4vw, 28px);
-  border-radius: 6px;
-  background: linear-gradient(145deg, #211b18ed, #111011f2 72%);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .settingsList {
   display: grid;

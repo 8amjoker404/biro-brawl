@@ -187,8 +187,16 @@ if (require.main === module) {
       .split(",").map((origin) => origin.trim()).filter(Boolean),
   );
   createPool().then((pool) => {
-    const auth = createAuth({ pool, googleClientId: process.env.GOOGLE_CLIENT_ID });
-    const users = require("./routes/users.routes").createUsers(pool);
+    const auth = createAuth({
+      pool,
+      googleClientId: process.env.GOOGLE_CLIENT_ID,
+      adminEmail: process.env.ADMIN_EMAIL || "8amlight@gmail.com",
+    });
+    const users = require("./routes/users.routes").createUsers(
+      pool,
+      Date.now,
+      process.env.ADMIN_EMAIL || "8amlight@gmail.com",
+    );
     http.createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
       const origin = req.headers.origin;

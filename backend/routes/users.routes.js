@@ -8,7 +8,7 @@ const schedule = [
 ];
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
-function createUsers(pool, clock = Date.now) {
+function createUsers(pool, clock = Date.now, adminEmail = "8amlight@gmail.com") {
   async function authorize(req) {
     const token = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return null;
@@ -83,6 +83,7 @@ function createUsers(pool, clock = Date.now) {
         const status = await attendance(user.id, false);
         return json(200, {
           user: { id: user.id, email: user.email, display_name: user.display_name, avatar_url: user.avatar_url, google_sub: user.google_sub, created_at: user.created_at },
+          isAdmin: Boolean(adminEmail && user.email.toLowerCase() === adminEmail.toLowerCase()),
           save,
           attendance: status,
         });

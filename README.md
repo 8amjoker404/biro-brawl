@@ -1,26 +1,30 @@
 # Biro Brawl
 
-Use Node 24 and Chrome with WebGL. Run these commands from the project root.
+Use Node 24 and Chrome with WebGL. Run the frontend and API in separate terminals.
 
 ```sh
 cd frontend
 npm ci
-npm run build
-cd ../backend
-npm start
+npm run dev
 ```
 
-Open http://localhost:3000. For development, run `npm run dev` in frontend instead. The Vite server includes the same API. Each server process has its own queues, so both players must use the same server. For local testing use two separate browser profiles. Two tabs in the same profile share a player identity.
+```sh
+cd backend
+npm ci
+npm run dev
+```
+
+Open the Vite address, usually http://localhost:5173. The API runs at http://localhost:3000; set `VITE_API_URL` in the frontend environment if it runs elsewhere. The backend loads database and Google OAuth settings from `backend/.env`. Set `ADMIN_EMAIL` there to the Google email allowed to open the admin dashboard (defaults to `8amlight@gmail.com`). For deployment, build from `frontend` and run the backend as a separate service.
 
 ## Online duels
 
 The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
-Players can continue as guests or create an account with email and password or Google. Passwords are stored as scrypt hashes. Ratings, active matches, queues, and daily attendance live in server memory and reset when the backend restarts. The browser session token is the online identity. Clearing site data loses access to that rating and attendance streak. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background for use on another device. Network sync does not block play.
+Players can continue as guests or sign in with Google. Google profile, revocable sessions, cloud saves, and signed-in attendance are stored in MySQL. The `users` router serves the profile and saved game state, daily claims, story reset, and logout. Google accounts whose email matches `ADMIN_EMAIL` can open the admin dashboard. Guest match ratings, queues, and attendance use the guest game service and reset when its process restarts. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background.
 
 ## Daily attendance and story
 
-The register uses the same guest token as online duels. Attendance and ratings are held in server memory for local development and reset when the server restarts. Clearing the token loses access to the register. Google accounts and their optional game save snapshots are stored in MySQL.
+Guest attendance uses the same guest token as the game service. Signed-in attendance is stored in MySQL by Google user ID and survives backend restarts. Signing out revokes the current Google session. Resetting story progress replaces the cloud save while preserving attendance history.
 
 Each UTC day allows one claim per token. Missing a claim restarts the cycle. Day 7 draws from the non-starter pens and avoids previous attendance draws until the pool is exhausted. A draw can match a pen acquired elsewhere. Repeat finishes and grips convert to 75 cheese. The browser applies new receipts to the local inventory, saving the last applied day alongside the inventory so refreshing does not re-credit cheese or restore sold pens. Market purchases and sales are still local.
 

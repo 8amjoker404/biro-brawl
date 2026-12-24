@@ -1,6 +1,8 @@
 const { randomInt } = require("node:crypto");
 const { models } = require("../frontend/src/data/pens.js");
 const DAY = 86400000;
+// Guest attendance is tied to the guest game token in SQLite. Google users use
+// the persistent MySQL implementation in routes/users.routes.js.
 const schedule = [
   { coins: 25 },
   { skin: "lagoon" },

@@ -15,7 +15,11 @@ export default function Home({ d, go, story }) {
   return (
     <>
       <header>
-        <div className="profile profileSummary">
+        <button
+          className="profile profileSummary profileButton"
+          aria-label="Open player profile"
+          onClick={() => go("Profile")}
+        >
           <img src={d.photo || face(d.avatar)} />
           <span>
             {d.name === "Guest" ? "You" : d.name}
@@ -24,7 +28,7 @@ export default function Home({ d, go, story }) {
               {d.trophies ?? 0} trophies
             </small>
           </span>
-        </div>
+        </button>
         <button aria-label="Settings" onClick={() => go("Settings")}>
           <Settings />
         </button>

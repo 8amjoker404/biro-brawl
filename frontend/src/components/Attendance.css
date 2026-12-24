@@ -65,13 +65,23 @@
 }
 .register .shut {
   position: absolute;
-  right: 6px;
-  top: 5px;
-  background: none;
+  z-index: 2;
+  right: 2px;
+  top: -5px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 5px;
+  border: 1px solid #9c6c4b;
+  border-radius: 50%;
+  background: #fff2d1;
   color: #402c26;
-  border: none;
   box-shadow: none;
-  padding: 10px;
+}
+.register .shut svg {
+  width: 18px;
+  height: 18px;
 }
 .regTitle,
 .regNote {

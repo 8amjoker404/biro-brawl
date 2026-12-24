@@ -1,6 +1,6 @@
 # Biro Brawl
 
-Use Node 24. Run `npm ci` then `npm run dev` in this folder. Open the printed address in a WebGL 2 browser. Run `npm run lint` and `npm run build` before shipping.
+Use Node 24. Run `npm ci` then `npm run dev` in this folder. Start `npm run dev` in `../backend` as well for Google accounts, cloud saves, attendance, and API features. Open the frontend address in a WebGL 2 browser. Run `npm run lint` and `npm run build` before shipping.
 
 ## Playing
 

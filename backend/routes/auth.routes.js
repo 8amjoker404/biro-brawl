@@ -28,7 +28,7 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
     };
     if (url.pathname === "/api/admin/dashboard" && req.method === "GET") {
       try {
-        const admin = await requireAdminSession(req, pool);
+        const admin = await requireAdminSession(req, pool, adminEmail);
         if (!admin) return json(401, { error: "Admin sign-in required or session expired" });
         const [[users]] = await pool.execute("SELECT COUNT(*) AS total FROM users");
         const [[saves]] = await pool.execute("SELECT COUNT(*) AS total FROM user_saves");
@@ -89,7 +89,13 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
           [userId],
         );
         const token = await createUserSession(userId);
-        return json(200, { token, user: rows[0] });
+        const isAdmin = email === adminEmail.toLowerCase();
+        return json(200, {
+          token,
+          user: rows[0],
+          isAdmin,
+          admin: isAdmin ? { email: rows[0].email } : null,
+        });
       } catch (error) {
         console.error("Google auth failed", error);
         return json(500, { error: "Sign-in is temporarily unavailable" });
