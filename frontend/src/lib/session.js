@@ -1,5 +1,5 @@
 export async function send(body) {
-  const r = await fetch("/api/play", {
+  const r = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/play`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, token: localStorage.biroSession }),

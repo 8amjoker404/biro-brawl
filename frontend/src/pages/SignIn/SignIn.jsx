@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import Room from "../../scenes/Room";
 import {
   adminSignIn,
   errorMessage,
@@ -9,6 +10,7 @@ import {
 } from "../../lib/auth";
 
 export default function SignIn() {
+  const roomApi = useRef(null);
   const adminRoute = window.location.pathname === "/lia";
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
@@ -31,24 +33,43 @@ export default function SignIn() {
     script.async = true;
     document.head.appendChild(script);
     script.onload = () => {
-      window.google?.accounts.id.initialize({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-        callback: async ({ credential }) => {
+      window.__biroGoogleCredential = async ({ credential }) => {
           try {
             const data = await googleSignIn(credential);
             finishPlayerLogin(data);
           } catch (e) {
             setError(errorMessage(e, "Google sign-in failed"));
           }
-        },
-      });
-      window.google?.accounts.id.renderButton(
-        document.getElementById("google-signin"),
-        { theme: "filled_black", size: "large", shape: "pill", width: 330 },
-      );
+      };
+      const google = window.google?.accounts.id;
+      if (!google) return;
+      if (window.__biroGoogleClient !== import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+        google.initialize({
+          client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+          callback: (response) => window.__biroGoogleCredential?.(response),
+        });
+        window.__biroGoogleClient = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+      }
+      const target = document.getElementById("google-signin");
+      if (!target) return;
+      const renderGoogleButton = () => {
+        const width = Math.max(180, Math.floor(target.getBoundingClientRect().width));
+        target.replaceChildren();
+        google.renderButton(target, {
+          theme: "filled_black", size: "large", shape: "rectangular", width,
+          text: "continue_with", logo_alignment: "left",
+        });
+      };
+      renderGoogleButton();
+      const observer = new ResizeObserver(renderGoogleButton);
+      observer.observe(target);
+      target.__biroGoogleObserver = observer;
     };
     script.onerror = () => setError("Google sign-in could not load. Use email and password below.");
-    return () => script.remove();
+    return () => {
+      document.getElementById("google-signin")?.__biroGoogleObserver?.disconnect();
+      script.remove();
+    };
   }, [adminRoute, googleAvailable]);
 
   function finishPlayerLogin(data) {
@@ -67,7 +88,7 @@ export default function SignIn() {
         const data = await adminSignIn(email, password);
         localStorage.setItem("biroAdminToken", data.token);
         localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
-        window.location.assign("/lia");
+        window.location.assign("/lia/admin-dashboard");
         return;
       }
       const data = mode === "register"
@@ -105,6 +126,20 @@ export default function SignIn() {
 
   return (
     <main style={mainStyle}>
+      <Room
+        api={roomApi}
+        mode="home"
+        color="#ff772f"
+        player={0}
+        opponent={4}
+        rivalKit={undefined}
+        mods={{}}
+        collection={[]}
+        selected={0}
+        rot={0}
+        venue={0}
+      />
+      <div style={sceneShadeStyle} aria-hidden="true" />
       <section style={cardStyle}>
         <p style={brandStyle}>BIRO BRAWL</p>
         <h1 style={titleStyle}>{adminRoute ? "ADMIN ACCESS" : mode === "register" ? "CREATE ACCOUNT" : "PLAYER SIGN IN"}</h1>
@@ -149,8 +184,9 @@ export default function SignIn() {
   );
 }
 
-const mainStyle = { minHeight: "100dvh", display: "grid", placeItems: "center", background: "radial-gradient(ellipse at 50% 45%, #211915 0%, #151211 58%, #100f11 100%)", color: "#f4f0e7", fontFamily: "Barlow, sans-serif", padding: 16 };
-const cardStyle = { boxSizing: "border-box", width: "min(430px, 100%)", maxHeight: "calc(100dvh - 32px)", overflow: "auto", padding: "clamp(20px, 6vw, 30px)", border: "1px solid #f7dfbd55", borderRadius: 14, background: "linear-gradient(150deg, #211b18, #111011 72%)", boxShadow: "0 24px 80px #0009, inset 0 1px #fff1" };
+const mainStyle = { minHeight: "100dvh", display: "grid", placeItems: "center", background: "#120e0c", color: "#f4f0e7", fontFamily: "Barlow, sans-serif", padding: 16 };
+const sceneShadeStyle = { position: "absolute", zIndex: -1, inset: 0, background: "linear-gradient(180deg, #100b09a8, #160e0bc9 52%, #100d0deb)", pointerEvents: "none" };
+const cardStyle = { boxSizing: "border-box", position: "relative", zIndex: 1, width: "min(430px, 100%)", maxHeight: "calc(100dvh - 32px)", overflow: "auto", padding: "clamp(20px, 6vw, 30px)", border: "1px solid #f7dfbd55", borderRadius: 14, background: "linear-gradient(150deg, #211b18ee, #111011f2 72%)", boxShadow: "0 24px 80px #0009, inset 0 1px #fff1" };
 const brandStyle = { color: "#ff9a52", letterSpacing: ".18em", fontWeight: 800, margin: "0 0 12px" };
 const titleStyle = { fontFamily: "Anton, sans-serif", fontSize: 36, lineHeight: 1, color: "#fff2df", margin: "8px 0 22px", textAlign: "center", transform: "skew(-7deg)" };
 const formStyle = { display: "grid", gap: 14 };

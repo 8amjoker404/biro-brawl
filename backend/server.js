@@ -178,47 +178,40 @@ function service(
 }
 module.exports = service;
 if (require.main === module) {
-  const http = require("node:http"),
-    fs = require("node:fs"),
-    root = path.resolve(__dirname, "../frontend/dist"),
-    api = service(process.env.BIRO_DB);
-  const { createAuth, createPool } = require("./routes/auth.routes");
+  const http = require("node:http");
+  const api = service(process.env.BIRO_DB);
+  const { createAuth } = require("./routes/auth.routes");
+  const { createPool } = require("./db/pool");
+  const allowedOrigins = new Set(
+    (process.env.FRONTEND_ORIGINS || "http://localhost:5173,http://localhost:3000")
+      .split(",").map((origin) => origin.trim()).filter(Boolean),
+  );
   createPool().then((pool) => {
     const auth = createAuth({ pool, googleClientId: process.env.GOOGLE_CLIENT_ID });
     http.createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
-      if (url.pathname === "/api/play") return api(req, res);
-      if (
-        (req.method === "POST" && ["/api/auth/google", "/api/auth/register", "/api/auth/login", "/lia"].includes(url.pathname)) ||
-        (req.method === "GET" && url.pathname === "/api/account/me") ||
-        (req.method === "PUT" && url.pathname === "/api/account/save")
-      ) return auth(req, res, url);
-      const file = path.join(
-        root,
-        ["/", "/lia", "/signin"].includes(url.pathname)
-          ? "index.html"
-          : url.pathname,
-      );
-      if (
-        !file.startsWith(root + path.sep) ||
-        !fs.statSync(file, { throwIfNoEntry: false })?.isFile()
-      ) {
-        res.writeHead(404);
+      const origin = req.headers.origin;
+      if (origin && allowedOrigins.has(origin)) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+        res.setHeader("Access-Control-Max-Age", "600");
+        res.setHeader("Vary", "Origin");
+      }
+      if (req.method === "OPTIONS") {
+        res.writeHead(origin && !allowedOrigins.has(origin) ? 403 : 204);
         return res.end();
       }
-      res.setHeader(
-        "Content-Type",
-        {
-          ".js": "text/javascript",
-          ".html": "text/html",
-          ".css": "text/css",
-          ".webp": "image/webp",
-          ".woff2": "font/woff2",
-          ".svg": "image/svg+xml",
-        }[path.extname(file)] || "application/octet-stream",
-      );
-      fs.createReadStream(file).pipe(res);
+      if (req.method === "GET" && url.pathname === "/api/health") {
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        return res.end(JSON.stringify({ status: "ok" }));
+      }
+      if (url.pathname === "/api/play") return api(req, res);
+      if (url.pathname.startsWith("/api/")) return auth(req, res, url);
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "API route not found" }));
     }).listen(process.env.PORT || 3000);
+    console.log(`Biro Brawl API listening on ${process.env.PORT || 3000}`);
   }).catch((error) => {
     console.error("Could not connect to MySQL. Check MYSQL_* settings.", error.message);
     process.exitCode = 1;

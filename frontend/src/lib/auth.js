@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "/",
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000",
   timeout: 6000,
   headers: { "Content-Type": "application/json" },
 });
@@ -12,7 +12,14 @@ export async function googleSignIn(credential) {
 }
 
 export async function adminSignIn(email, password) {
-  const { data } = await api.post("/lia", { email, password });
+  const { data } = await api.post("/api/admin/auth/login", { email, password });
+  return data;
+}
+
+export async function loadAdminDashboard(token) {
+  const { data } = await api.get("/api/admin/dashboard", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   return data;
 }
 

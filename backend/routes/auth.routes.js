@@ -1,5 +1,5 @@
-const mysql = require("mysql2/promise");
 const { createHash, randomBytes, timingSafeEqual, scryptSync } = require("node:crypto");
+const { requireAdminSession } = require("../middleware/adminAuth");
 
 function digest(value) {
   return createHash("sha256").update(value).digest();
@@ -67,7 +67,25 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
         return json(500, { error: "Account data is temporarily unavailable" });
       }
     }
-    if (req.method !== "POST") return json(405, { error: "Method not allowed" });
+    if (url.pathname === "/api/admin/dashboard" && req.method === "GET") {
+      try {
+        const admin = await requireAdminSession(req, pool);
+        if (!admin) return json(401, { error: "Admin sign-in required or session expired" });
+        const [[users]] = await pool.execute("SELECT COUNT(*) AS total FROM users");
+        const [[saves]] = await pool.execute("SELECT COUNT(*) AS total FROM user_saves");
+        const [recentUsers] = await pool.execute(
+          "SELECT id, email, display_name, created_at FROM users ORDER BY created_at DESC LIMIT 8",
+        );
+        return json(200, {
+          admin: { email: admin.email },
+          stats: { users: Number(users.total), savedAccounts: Number(saves.total) },
+          recentUsers,
+        });
+      } catch (error) {
+        console.error("Admin dashboard failed", error);
+        return json(500, { error: "Dashboard data is temporarily unavailable" });
+      }
+    }
     if (req.method !== "POST") return json(405, { error: "Method not allowed" });
     let body = "";
     for await (const chunk of req) {
@@ -163,7 +181,7 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
       }
     }
 
-    if (url.pathname === "/lia") {
+    if (url.pathname === "/api/admin/auth/login") {
       const email = String(input.email || "").trim().toLowerCase();
       if (!adminEmail) return json(503, { error: "Admin login is not configured" });
       const [rows] = await pool.execute("SELECT id, email, password_hash FROM admins WHERE email=?", [adminEmail.toLowerCase()]);
@@ -178,60 +196,4 @@ function createAuth({ pool, googleClientId, adminEmail = "8amlight@gmail.com" })
   return route;
 }
 
-async function createPool(env = process.env) {
-  const pool = mysql.createPool({
-    host: env.MYSQL_HOST || "127.0.0.1",
-    port: Number(env.MYSQL_PORT || 3306),
-    user: env.MYSQL_USER || "root",
-    password: env.MYSQL_PASSWORD || "",
-    database: env.MYSQL_DATABASE || "biro_brawl",
-    waitForConnections: true,
-    connectionLimit: 10,
-    charset: "utf8mb4",
-  });
-  await pool.execute(`CREATE TABLE IF NOT EXISTS users (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    google_sub VARCHAR(255) NULL UNIQUE,
-    email VARCHAR(320) NOT NULL,
-    display_name VARCHAR(100) NOT NULL,
-    avatar_url TEXT NULL,
-    password_hash VARCHAR(180) NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX users_email_idx (email)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await pool.execute("ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL");
-  await pool.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(180) NULL");
-  const [emailIndexes] = await pool.execute(
-    `SELECT COUNT(*) AS count FROM information_schema.statistics
-     WHERE table_schema=DATABASE() AND table_name='users'
-       AND column_name='email' AND non_unique=0`,
-  );
-  if (Number(emailIndexes[0].count) === 0)
-    await pool.execute("CREATE UNIQUE INDEX users_email_unique ON users(email)");
-  await pool.execute(`CREATE TABLE IF NOT EXISTS admins (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    email VARCHAR(320) NOT NULL UNIQUE,
-    password_hash VARCHAR(180) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await pool.execute(`CREATE TABLE IF NOT EXISTS sessions (
-    token_hash CHAR(64) NOT NULL PRIMARY KEY,
-    user_id BIGINT UNSIGNED NULL,
-    admin_id BIGINT UNSIGNED NULL,
-    expires_at DATETIME NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT sessions_admin_fk FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE,
-    INDEX sessions_expiry_idx (expires_at)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await pool.execute(`CREATE TABLE IF NOT EXISTS user_saves (
-    user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
-    save_data JSON NOT NULL,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT user_saves_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  return pool;
-}
-
-module.exports = { createAuth, createPool };
+module.exports = { createAuth };

@@ -45,6 +45,7 @@ import Home from "./pages/Home/Home";
 import BlackMarket from "./pages/BlackMarket/BlackMarket";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
+import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import { loadAccount, saveAccount } from "./lib/auth";
 const initial = {
   name: "Guest",
@@ -65,7 +66,8 @@ const initial = {
 };
 const activeMatchKey = "biroActiveMatch";
 export default function App() {
-  if (window.location.pathname === "/lia" || window.location.pathname === "/signin") return <SignIn />;
+  if (window.location.pathname === "/lia/admin-dashboard") return <AdminDashboard />;
+  if (["/lia", "/signin"].includes(window.location.pathname)) return <SignIn />;
   const [sceneReady, setSceneReady] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
