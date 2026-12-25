@@ -2,7 +2,7 @@ import { tune } from "../data/pens.js";
 import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
-export const braking = 14;
+export const braking = 2.5;
 // Human input is kept on the familiar 10–100% scale. A smooth response curve
 // makes every step useful: low forces can reposition, while the top end still
 // has enough impulse for decisive collisions and ring-outs.
@@ -120,7 +120,7 @@ export function impulse(p, angle, power, offset) {
   const gripTransfer = 0.96 + (p.spec.grip / 100) * 0.08;
   const speed =
     ((1 - slip) *
-      (15.2 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
+      (17 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,
