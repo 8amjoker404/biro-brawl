@@ -140,6 +140,7 @@ function build(canvas, onReady) {
   let contestRotation = false,
     contestRotationStarted = 0,
     contestTop = false;
+  let duelPresentation = false;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
     marketSelection = null,
@@ -749,6 +750,25 @@ function build(canvas, onReady) {
       contestTop = Boolean(enabled);
       paint();
     },
+    setDuelPresentation(enabled) {
+      duelPresentation = Boolean(enabled);
+      if (!view) return;
+      const nextMode = duelPresentation
+        ? (view.mode === "top" ? "top" : "desk")
+        : (view.mode === "desk" || view.mode === "top" ? "contest" : view.mode);
+      if (view.mode !== nextMode) {
+        view = { ...view, mode: nextMode };
+        paint();
+      }
+    },
+    setDuelView(overhead) {
+      if (!duelPresentation || !view) return;
+      const nextMode = overhead ? "top" : "desk";
+      if (view.mode !== nextMode) {
+        view = { ...view, mode: nextMode };
+        paint();
+      }
+    },
     resize: () => paint(),
     point(e) {
       const r = canvas.getBoundingClientRect();
@@ -815,6 +835,8 @@ export default function Room({
       hold: () => room.current.hold(),
       rotateCamera: (enabled) => room.current?.rotateCamera(enabled),
       setContestTop: (enabled) => room.current?.setContestTop(enabled),
+      setDuelPresentation: (enabled) => room.current?.setDuelPresentation(enabled),
+      setDuelView: (overhead) => room.current?.setDuelView(overhead),
       project: (...args) => room.current.project(...args),
       point: (e) => room.current.point(e),
     }),

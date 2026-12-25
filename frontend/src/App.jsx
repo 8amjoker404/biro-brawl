@@ -6,6 +6,8 @@ import ModeSelect from "./components/ModeSelect";
 import Online from "./pages/Online/Online";
 import Friends from "./pages/Friends/Friends";
 import Arena from "./pages/Arena/Arena";
+import ReactionControl from "./components/ReactionControl";
+import DuelDialog from "./components/DuelDialog";
 import { start, today } from "./game/competition";
 import "./styles/competition.css";
 import PenReward from "./components/PenReward";
@@ -17,7 +19,6 @@ import { venues, homeCourts } from "./data/venues";
 import Venues from "./pages/Venues/Venues";
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import {
-  ArrowLeft,
   Volume2,
   ChevronRight,
   Camera,
@@ -367,7 +368,6 @@ function GameApp() {
 
   const [claiming, claim] = useState(false);
   const [reaction, react] = useState("");
-  const [reactionMenu, setReactionMenu] = useState(false);
   const [attempt, restart] = useState(0);
   const [competition, launch] = useState(null);
   const [modeIndex, selectMode] = useState(0);
@@ -827,7 +827,7 @@ function GameApp() {
         <>
           <Match
             key={attempt}
-            {...{ api, local, finish, top }}
+            {...{ api, local, finish, top, sceneReady }}
             photo={d.photo || face(d.avatar)}
             rival={game.portrait}
             name={d.name}
@@ -847,12 +847,7 @@ function GameApp() {
             onCheckpoint={saveMatchCheckpoint}
           />
           <div className="controls">
-            <button
-              aria-expanded={reactionMenu}
-              onClick={() => setReactionMenu((open) => !open)}
-            >
-              😄 React
-            </button>
+            <ReactionControl onReact={react} />
             <button aria-label="Pause" onClick={() => pause(true)}>
               <Pause size={18} />
             </button>
@@ -861,24 +856,6 @@ function GameApp() {
               {top ? "Top view" : "Desk view"}
             </button>
           </div>
-          {reactionMenu && (
-            <div className="reactionMenu">
-              <div className="reactionEmojis">
-                {["😂", "😮", "😤", "👏", "🔥", "😭"].map((emoji) => (
-                  <button key={emoji} onClick={() => { react({ emoji, text: "" }); setReactionMenu(false); }} aria-label={`React ${emoji}`}>
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-              <div className="reactionLines">
-                {["Nice flick!", "So close!", "Is that all?", "Bye bye, pen 👋", "It's done, bro", "Time's running! ⏰", "GG"].map((line) => (
-                  <button key={line} onClick={() => { react({ emoji: "", text: line }); setReactionMenu(false); }}>
-                    {line}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {reaction && (reaction.text ? <div className="playerBubble"><b>{d.name}</b><span>{reaction.text}</span></div> : <div className="emoji">{reaction.emoji}</div>)}
         </>
       )}
@@ -896,28 +873,21 @@ function GameApp() {
         (result && game.mode !== "Ladder")) &&
         !claiming &&
         !film && (
-          <aside className={result ? "afterMatch" : paused ? "paused" : ""}>
-            <article
-              className={["Settings", "Profile"].includes(page) ? "settingsArticle" : ""}
-              role="dialog"
-              aria-label={page || "Match"}
-            >
-              {!result && (
-                <button className="back" aria-label="Back" onClick={back}>
-                  <ArrowLeft />
-                </button>
-              )}
-              <h2>
-                {result
-                  ? local
-                    ? (win ? d.name : "Player 2") + " wins"
-                    : win
-                      ? "Victory"
-                      : "Defeat"
-                  : paused
-                    ? "Paused"
-                    : page}
-              </h2>
+          <DuelDialog
+            variant={result ? "afterMatch" : paused ? "paused" : ""}
+            articleClass={["Settings", "Profile"].includes(page) ? "settingsArticle" : ""}
+            ariaLabel={page || "Match"}
+            title={result
+              ? local
+                ? (win ? d.name : "Player 2") + " wins"
+                : win
+                  ? "Victory"
+                  : "Defeat"
+              : paused
+                ? "Paused"
+                : page}
+            onBack={!result ? back : undefined}
+          >
               {page === "Profile" && (
                 <>
                   <p>{JSON.parse(localStorage.getItem("biroAuthUser") || "null")?.email || "Google account"}</p>
@@ -1170,8 +1140,7 @@ function GameApp() {
                   </button>
                 </>
               )}
-            </article>
-          </aside>
+          </DuelDialog>
         )}
     </main>
   );

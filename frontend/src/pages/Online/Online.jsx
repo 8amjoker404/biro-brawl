@@ -79,6 +79,7 @@ export default function Online({ d, api, home }) {
         online={info}
         error={status}
         quit={back}
+        sendReaction={(emoji) => act("react", { emoji, match: info.id })}
         submit={(shot) =>
           act("shoot", { shot, match: info.id, serial: info.state.serial })
         }

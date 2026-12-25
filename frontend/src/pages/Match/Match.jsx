@@ -27,6 +27,7 @@ export default function Match({
   rank,
   level,
   api,
+  sceneReady,
   photo,
   rival,
   guide,
@@ -232,7 +233,7 @@ export default function Match({
     return () => clearTimeout(timer);
   }, [hitCallout]);
   useEffect(() => {
-    if (ready || paused) return;
+    if (ready || paused || !sceneReady || !api.current) return;
     const scene = api.current;
     let frame, start;
     function tick(now) {
@@ -251,7 +252,7 @@ export default function Match({
       cancelAnimationFrame(frame);
       scene.introduce(1);
     };
-  }, [ready, paused, api]);
+  }, [ready, paused, api, sceneReady]);
   function guideLine(p, offset, angle, power) {
     const x = p.position.x + offset * Math.cos(p.angle),
       y = p.position.y + offset * Math.sin(p.angle);
@@ -338,6 +339,7 @@ export default function Match({
     }
   });
   useEffect(() => {
+    if (!sceneReady || !api.current) return;
     const s = state;
     function poses() {
       return s.pens.map((p) => [
@@ -561,6 +563,7 @@ export default function Match({
       Matter.Events.off(s.engine, "collisionStart", impact);
     };
   }, [
+    sceneReady,
     state,
     paused,
     message,

@@ -1,6 +1,6 @@
 import { rivals } from "../../data/catalog";
 import { useState, useEffect, useRef, useEffectEvent, useCallback } from "react";
-import { Camera, Crosshair, Pause, RotateCcw } from "lucide-react";
+import { Camera, Pause, RotateCcw } from "lucide-react";
 import {
   choose,
   frame,
@@ -24,6 +24,8 @@ import { introDuration } from "../../scenes/duelCamera";
 import { face, pens as penNames } from "../../data/catalog";
 import DuelHUD from "../../components/DuelHUD";
 import DuelIntro from "../../components/DuelIntro";
+import ReactionControl from "../../components/ReactionControl";
+import DuelDialog from "../../components/DuelDialog";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {
@@ -56,7 +58,7 @@ export default function Arena({
     [paused, pause] = useState(false);
   const [introPhase, setIntroPhase] = useState("far");
   const [topView, setTopView] = useState(false);
-  const [guideEnabled, setGuideEnabled] = useState(Boolean(d.guide));
+  const [localReaction, setLocalReaction] = useState(null);
   const [movie, animate] = useState(null),
     [last, remember] = useState(null),
     [cue, draw] = useState(null),
@@ -89,8 +91,14 @@ export default function Arena({
   }, [online?.inviteCode, firstBlood, rotating, api]);
   useEffect(() => () => api.current?.rotateCamera(false), [api]);
   useEffect(() => {
-    if (m === 0) api.current?.setContestTop(topView);
+    api.current?.setDuelPresentation(m === 0);
+    if (m === 0) api.current?.setDuelView(topView);
   }, [m, topView, api]);
+  useEffect(() => {
+    if (!localReaction) return;
+    const timer = setTimeout(() => setLocalReaction(null), 2600);
+    return () => clearTimeout(timer);
+  }, [localReaction]);
   const sound = (event, amount) => {
     if (d.sound) penSound(event, amount);
   };
@@ -249,7 +257,7 @@ export default function Arena({
     return {
       ...cue,
       shot: { spin: prediction.spin },
-      trail: guideEnabled
+      trail: d.guide
         ? prediction.frames
             .filter((_, i) => i % 3 === 0)
             .map((poses) => {
@@ -465,7 +473,7 @@ export default function Arena({
       {crackMode && s.pieces.some((p) => p.crackedPart) && (
         <span className="leak"><i>INK LEAK · {s.pieces.find((p) => p.crackedPart)?.crackedPart}</i></span>
       )}
-      {firstBlood && online?.reactions?.map((reaction, index) => reaction && (
+      {online?.reactions?.map((reaction, index) => reaction && (
         <span
           className={`firstBloodReactionPop ${index === seat ? "left" : "right"}`}
           key={`${index}-${reaction.at}`}
@@ -475,7 +483,7 @@ export default function Arena({
       {cue && !movie && (
         <>
           {m === 0 ? (
-            <ShotCue cue={cue} guide={guideEnabled} power={cue.power} aim={cue.x == null ? null : cue} />
+            <ShotCue cue={cue} guide={Boolean(d.guide)} power={cue.power} aim={cue.x == null ? null : cue} />
           ) : (
             <>
               <FlickHand cue={cue} guide={false} />
@@ -488,6 +496,11 @@ export default function Arena({
         <div className="followThrough" onAnimationEnd={() => releaseHand(null)}>
           <FlickHand cue={releaseCue} guide={false} />
         </div>
+      )}
+      {localReaction && (
+        localReaction.text ? (
+          <div className="playerBubble"><b>{name(seat)}</b><span>{localReaction.text}</span></div>
+        ) : <div className="emoji">{localReaction.emoji}</div>
       )}
       {m === 0 && !intro ? (
         <DuelHUD
@@ -593,9 +606,10 @@ export default function Arena({
       )}
       {m === 0 && !intro && !over && (
         <div className="controls">
-          <button onClick={() => setGuideEnabled((value) => !value)} aria-pressed={guideEnabled}>
-            <Crosshair size={16} /> Guide {guideEnabled ? "on" : "off"}
-          </button>
+          <ReactionControl onReact={(value) => {
+            setLocalReaction(value);
+            if (online) sendReaction?.(value.emoji || "👏");
+          }} />
           <button aria-label="Pause" onClick={() => pause(true)}><Pause size={18} /></button>
           <button onClick={() => setTopView((value) => !value)}>
             <Camera size={18} /> {topView ? "Desk view" : "Top view"}
@@ -699,11 +713,12 @@ export default function Arena({
         )
       )}
       {(paused || (over && !movie)) && (
-        <div className={`arenaOverlay ${over ? "afterMatch" : "paused"}`}>
-          <div className="setup">
-            <h2>
-              {over ? (s.winner === seat ? "Victory" : "Defeat") : "Paused"}
-            </h2>
+        <DuelDialog
+          variant={`arenaOverlay ${over ? "afterMatch" : "paused"}`}
+          contentClass="setup"
+          ariaLabel={over ? "Match results" : "Match paused"}
+          title={over ? (s.winner === seat ? "Victory" : "Defeat") : "Paused"}
+        >
             {over ? (
               <>
                 <p>
@@ -757,8 +772,7 @@ export default function Arena({
                 <button onClick={quit}>Quit match</button>
               </>
             )}
-          </div>
-        </div>
+        </DuelDialog>
       )}
     </section>
   );
