@@ -5,6 +5,7 @@ import { equipment } from "../../story/elite";
 import { fixedClock } from "../../game/clock";
 import { introDuration } from "../../scenes/duelCamera";
 import FlickHand from "../../components/FlickHand";
+import ShotCue from "../../components/ShotCue";
 import { pens } from "../../data/catalog";
 import { roster } from "../../data/roster";
 import { venues } from "../../data/venues";
@@ -660,7 +661,6 @@ export default function Match({
   }
   const cue = aim || preview;
   const power = cue?.power || 0;
-  const spin = Math.abs(cue?.shot.spin || 0);
   const edge = ready ? edgeInfo(state.pens[turn]) : null;
   return (
     <section className={ready ? "match" : "match introducing"}>
@@ -736,41 +736,7 @@ export default function Match({
         )}
         {cue && (
           <>
-            <FlickHand cue={cue} guide={guide} />
-            <div className="grip" style={{ left: cue.sx, top: cue.sy }} />
-            {power >= 0.1 && (
-              <>
-                <div
-                  className="arrow"
-                  style={{
-                    left: cue.sx,
-                    top: cue.sy,
-                    width: power * (guide ? 128 : 64),
-                    transform: "rotate(" + cue.angle + "rad)",
-                  }}
-                />
-                <div
-                  className="tether"
-                  style={{
-                    left: cue.sx,
-                    top: cue.sy,
-                    width: aim
-                      ? Math.hypot(aim.x - aim.sx, aim.y - aim.sy)
-                      : power * 110,
-                    transform: "rotate(" + (cue.angle + Math.PI) + "rad)",
-                  }}
-                />
-                <div className="meter">
-                  <b>{Math.round(power * 100)}%</b>{" "}
-                  {spin > 0.055
-                    ? "Big spin"
-                    : spin > 0.018
-                      ? "Light spin"
-                      : "Straight"}
-                  <div style={{ width: power * 100 + "%" }} />
-                </div>
-              </>
-            )}
+            <ShotCue cue={cue} guide={guide} power={power} aim={aim} />
           </>
         )}
       </div>

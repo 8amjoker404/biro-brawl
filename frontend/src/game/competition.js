@@ -281,7 +281,7 @@ function simulate(s, shot, preview) {
         air: p.air,
       });
     });
-    if (!preview) frames.push(frame(pieces));
+    frames.push(frame(pieces));
     still = pens.every(
       (p, i) =>
         pieces[i].out ||
@@ -383,6 +383,14 @@ export function playTurn(s, shot) {
     hitEvents: sim.hitEvents,
     shot,
   };
+}
+
+// Aim preview is rendered from the same rules, venue drag, pen mods, and
+// collision simulation used by playTurn. It only exposes the first second.
+export function predictShot(s, shot) {
+  if (!legal(s, shot)) return { frames: [], spin: 0 };
+  const sim = simulate(s, shot, true);
+  return { frames: sim.frames, spin: sim.spin };
 }
 
 // A missed online clock consumes one move without simulating a flick.

@@ -8,6 +8,7 @@ import {
   levels,
   modes,
   owns,
+  predictShot,
   playTurn,
   styles,
 } from "../../game/competition";
@@ -16,6 +17,7 @@ import { tune } from "../../data/pens";
 import { penSound } from "../../lib/audio";
 import { edgeInfo } from "../../game/physics";
 import FlickHand from "../../components/FlickHand";
+import ShotCue from "../../components/ShotCue";
 import RoundBar from "../../components/RoundBar";
 import { firstBloodParts, toughness } from "../../game/firstBlood";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
@@ -53,6 +55,7 @@ export default function Arena({
     [cue, draw] = useState(null),
     [marks, label] = useState([]),
     [hitCallout, announceHit] = useState(null);
+  const [releaseCue, releaseHand] = useState(null);
   const [selection, pick] = useState(0),
     [angle, aim] = useState(0),
     [offset, shift] = useState(0),
@@ -78,8 +81,8 @@ export default function Arena({
     if (online?.inviteCode && firstBlood) api.current?.rotateCamera(rotating);
   }, [online?.inviteCode, firstBlood, rotating, api]);
   useEffect(() => () => api.current?.rotateCamera(false), [api]);
-  const sound = (event) => {
-    if (d.sound) penSound(event);
+  const sound = (event, amount) => {
+    if (d.sound) penSound(event, amount);
   };
   const isOnline = Boolean(online),
     onlineName0 = online?.names?.[0],
@@ -127,11 +130,7 @@ export default function Arena({
       first ??= now - (movie ? elapsed.current : 0);
       if (movie) {
         elapsed.current = now - first;
-        const f =
-          matchMedia("(prefers-reduced-motion: reduce)").matches &&
-          !movie.replay
-            ? movie.frames.length + 8
-            : (now - first) * 0.1 * (movie.replay ? 0.72 : 1);
+        const f = (now - first) * 0.06 * (movie.replay ? 0.72 : 1);
         if (!hit && movie.contactAt >= 0 && f >= movie.contactAt) {
           hit = true;
           if (d.sound) penSound("clash");
@@ -226,11 +225,30 @@ export default function Arena({
       trail: [],
     };
   }
-  const line = useEffectEvent((shot) =>
-    draw(tip(shot.index, shot.angle, shot.power, shot.offset)),
-  );
+  function aimCue(shot) {
+    const cue = tip(shot.index, shot.angle, shot.power, shot.offset);
+    if (m !== 0) return cue;
+    const prediction = predictShot(s, shot);
+    const spec = tune(s.pieces[shot.index].id, s.pieces[shot.index].mod);
+    return {
+      ...cue,
+      shot: { spin: prediction.spin },
+      trail: d.guide
+        ? prediction.frames
+            .filter((_, i) => i % 3 === 0)
+            .map((poses) => {
+              const pose = poses[shot.index];
+              return api.current.project(
+                pose[0] + 300 + spec.balance * Math.cos(pose[2]),
+                pose[1] + 300 + spec.balance * Math.sin(pose[2]),
+              );
+            })
+        : [],
+    };
+  }
+  const line = useEffectEvent((shot) => draw(aimCue(shot)));
   const fire = useEffectEvent((shot) => {
-    sound("flick");
+    sound("flick", 0.3 + 0.7 * shot.power);
     begin(playTurn(s, shot));
   });
   useEffect(() => {
@@ -253,7 +271,7 @@ export default function Arena({
   }, [online, s, style, intro, movie, over, paused]);
   async function flick(shot) {
     if (!yours) return;
-    sound("flick");
+    sound("flick", 0.3 + 0.7 * shot.power);
     draw(null);
     drag.current = null;
     if (online) {
@@ -278,7 +296,8 @@ export default function Arena({
       );
       const a = api.current.project(p.x + at * dx, p.y + at * dy);
       const distance = Math.hypot(a.x - e.clientX, a.y - e.clientY);
-      if (distance < Math.min(28, nearest)) {
+      const grabRange = m === 0 && e.pointerType === "touch" ? 38 : m === 0 ? 20 : 28;
+      if (distance < Math.min(grabRange, nearest)) {
         nearest = distance;
         pick(i);
         drag.current = {
@@ -293,6 +312,23 @@ export default function Arena({
       }
     });
     if (drag.current) {
+      if (m === 0) {
+        const p = s.pieces[drag.current.index],
+          at = drag.current.at,
+          anchor = api.current.project(
+            p.x + at * Math.cos(p.angle),
+            p.y + at * Math.sin(p.angle),
+          ),
+          threshold = e.pointerType === "touch" ? 38 : 20;
+        if (Math.hypot(anchor.x - e.clientX, anchor.y - e.clientY) > threshold) {
+          drag.current = null;
+          return;
+        }
+        drag.current.x = p.x + at * Math.cos(p.angle);
+        drag.current.y = p.y + at * Math.sin(p.angle);
+        api.current.hold();
+        draw(aimCue({ index: drag.current.index, angle: p.angle, power: 0, offset: at }));
+      }
       e.currentTarget.setPointerCapture(e.pointerId);
       sound("grip");
     }
@@ -301,17 +337,25 @@ export default function Arena({
     const g = drag.current;
     if (!g || e.pointerId !== g.id) return;
     const point = api.current.point(e),
-      theta = Math.atan2(g.y - point.y, g.x - point.x),
+      dx = g.sx - e.clientX,
+      dy = g.sy - e.clientY,
+      distance = Math.hypot(dx, dy),
       travel = Math.max(72, Math.min(112, innerHeight * 0.15, innerWidth * 0.32)),
-      amount = clamp(
-        (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) - 3) / (travel - 3),
-        0,
-        1,
-      );
+      amount = clamp((distance - 3) / (travel - 3), 0, 1),
+      theta = m === 0 && distance >= 3
+        ? (() => {
+            const a = api.current.point({ clientX: g.sx, clientY: g.sy });
+            const b = api.current.point({ clientX: g.sx + dx * 0.2, clientY: g.sy + dy * 0.2 });
+            return Math.atan2(b.y - a.y, b.x - a.x);
+          })()
+        : Math.atan2(g.y - point.y, g.x - point.x);
     if (!release) {
-      draw(tip(g.index, theta, amount, g.at));
+      const nextCue = aimCue({ index: g.index, angle: theta, power: amount, offset: g.at });
+      draw({ ...nextCue, x: e.clientX, y: e.clientY });
       return;
     }
+    if (m === 0 && amount >= 0.1)
+      releaseHand(aimCue({ index: g.index, angle: theta, power: amount, offset: g.at }));
     drag.current = null;
     draw(null);
     if (amount >= 0.1)
@@ -414,17 +458,20 @@ export default function Arena({
       ))}
       {cue && !movie && (
         <>
-          <FlickHand cue={cue} guide={false} />
-          <div
-            className="arrow"
-            style={{
-              left: cue.sx,
-              top: cue.sy,
-              width: cue.power * 104,
-              transform: "rotate(" + cue.angle + "rad)",
-            }}
-          />
+          {m === 0 ? (
+            <ShotCue cue={cue} guide={Boolean(d.guide)} power={cue.power} aim={cue.x == null ? null : cue} />
+          ) : (
+            <>
+              <FlickHand cue={cue} guide={false} />
+              <div className="arrow" style={{ left: cue.sx, top: cue.sy, width: cue.power * 104, transform: "rotate(" + cue.angle + "rad)" }} />
+            </>
+          )}
         </>
+      )}
+      {releaseCue && m === 0 && (
+        <div className="followThrough" onAnimationEnd={() => releaseHand(null)}>
+          <FlickHand cue={releaseCue} guide={false} />
+        </div>
       )}
       <div className="arenaHUD">
         <div>

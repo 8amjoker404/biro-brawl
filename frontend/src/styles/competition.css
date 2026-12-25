@@ -561,7 +561,21 @@
 .reactionButton { border-radius: 50%; }
 .leak { top: 40px; }
 .leak i { font-style: normal; }
-.arena[data-first-blood="true"] .turnText { top: 17%; }
+.arena[data-first-blood="true"] .turnText {
+  top: 22%;
+  bottom: auto;
+  left: 50%;
+  width: min(680px, calc(100% - 24px));
+  box-sizing: border-box;
+  white-space: normal;
+  line-height: 1.25;
+}
+.arena[data-first-blood="true"] .firstBloodReaction {
+  top: 15%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
 .leak {
   position: absolute;
   top: 25px;
@@ -603,6 +617,38 @@
   }
   .arenaHUD {
     font-size: 17px;
+  }
+  .arena[data-first-blood="true"] .arenaHUD {
+    left: 2%;
+    right: 2%;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 15px;
+  }
+  .arena[data-first-blood="true"] .arenaHUD > div:first-child {
+    max-width: 86px;
+    padding: 6px 8px;
+  }
+  .arena[data-first-blood="true"] .arenaHUD > div:first-child small {
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .arena[data-first-blood="true"] .arenaRoundSides {
+    gap: 3px;
+    padding: 4px 5px;
+  }
+  .arena[data-first-blood="true"] .arenaViewToggle {
+    gap: 3px;
+    padding: 7px 5px;
+    font-size: 8px;
+  }
+  .arena[data-first-blood="true"] .turnText {
+    top: 23%;
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .arena[data-first-blood="true"] .firstBloodReaction {
+    top: 17%;
   }
   .arenaHUD small,
   .marker small {
