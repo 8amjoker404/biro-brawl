@@ -155,7 +155,11 @@ main:after {
     linear-gradient(#08050366, transparent 30%, transparent 70%, #1009079c);
   z-index: -1;
 }
-main.playing:after {
+main:has(.match) {
+  min-height: 0;
+}
+main.playing:after,
+main:has(.match):after {
   background: linear-gradient(
     #140906ac,
     transparent 25%,
@@ -177,7 +181,7 @@ header,
 small,
 .controls,
 .score,
-.score span,
+.score > span,
 .hero,
 .tabs,
 .faces,
@@ -791,8 +795,8 @@ article small {
   text-align: center;
 }
 .intro div,
-.match strong,
-.score span,
+.matchPrompt,
+.score > span,
 .score b {
   padding: 12px 18px;
   background: #130f0dda;
@@ -806,7 +810,7 @@ article small {
 }
 .score,
 .controls,
-.match strong,
+.matchPrompt,
 .emoji {
   position: absolute;
   left: 50%;
@@ -822,11 +826,26 @@ article small {
 .score {
   align-items: flex-start;
 }
+.score > span:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.score > span > div {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score > span > em {
+  font: 20px Anton;
+  color: #ffc28a;
+}
+.score img { flex-shrink: 0; }
 .score,
-.match strong {
+.matchPrompt {
   pointer-events: none;
 }
-.score span.hot {
+.score > span.hot {
   border-bottom: 3px solid var(--orange);
 }
 .score b {
@@ -853,31 +872,66 @@ article small {
 }
 .controls {
   top: auto;
-  bottom: 4%;
+  bottom: max(4%, env(safe-area-inset-bottom));
   pointer-events: none;
+  z-index: 9;
 }
 .controls button {
   pointer-events: auto;
 }
-.controls > button:nth-child(2) {
+.viewControls {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.viewControls .rotateViewButton {
+  border-color: #ffb36e88;
+  background: #251a15ed;
+  white-space: nowrap;
+}
+.controls .pauseButton {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
 }
-.match strong {
-  top: 15%;
-  white-space: nowrap;
+.matchPrompt {
+  top: max(15%, 92px);
+  width: max-content;
+  max-width: 94%;
   font-size: 16px;
+  text-align: center;
+}
+.matchPrompt small {
+  display: block;
+  margin-top: 4px;
+  color: #ffc28a;
+  font-size: 13px;
+}
+.matchPrompt[data-clock-low="true"] {
+  color: #ffd078;
+  box-shadow: 0 0 0 1px #ff684f, 0 0 14px #ff684f66;
+}
+.match aside { z-index: 12; }
+.match .edgeHint {
+  bottom: calc(max(4%, env(safe-area-inset-bottom)) + 58px);
+  text-align: center;
+  width: max-content;
+  max-width: 90vw;
 }
 .emoji {
+  pointer-events: none;
   bottom: 15%;
   font-size: 56px;
 }
 .reactionMenu {
   position: absolute;
   z-index: 9;
-  left: 3%;
-  bottom: 11%;
+  left: 0;
+  bottom: calc(100% + 8px);
+  pointer-events: auto;
   width: min(290px, 78vw);
   max-height: min(58vh, 440px);
   overflow: auto;
@@ -932,6 +986,7 @@ article small {
   color: #21160f;
   box-shadow: 0 5px 18px #0008;
   animation: bubble-in .18s ease-out both;
+  pointer-events: none;
 }
 .playerBubble { top: auto; right: auto; left: 3%; bottom: 17%; }
 .playerBubble b,
@@ -946,6 +1001,96 @@ article small {
   font: 600 15px/1.25 Barlow;
 }
 @keyframes bubble-in { from { opacity: 0; translate: 0 5px; } }
+.rivalBubble.remoteReaction {
+  animation: remote-reaction 2.4s ease-out both;
+}
+@keyframes remote-reaction {
+  0%, 100% { opacity: 0; }
+  8%, 85% { opacity: 1; }
+}
+.penMarker {
+  position: absolute;
+  transform: translate(-50%, -150%);
+  color: #ffc28a;
+  background: #190f0bd9;
+  border: 1px solid #ffffff24;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font: 700 12px Barlow, sans-serif;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+button.penMarker {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.penMarker.below { transform: translate(-50%, 12px); }
+.penMarker.active.below:after {
+  top: auto;
+  bottom: 100%;
+  transform: rotate(180deg);
+}
+.penMarker.mine { color: #b1efff; }
+.penMarker.active { border-color: currentColor; }
+.penMarker.active:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: currentColor;
+}
+.penHealth {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  left: 3%;
+  right: 3%;
+  top: calc(4% + 79px);
+  pointer-events: none;
+}
+.penHealth > div {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 7px;
+  background: #140f0de8;
+  font: 800 12px/1 "Barlow Condensed", sans-serif;
+}
+.healthParts { display: flex; gap: 3px; }
+.healthParts span {
+  padding: 3px 4px;
+  color: #b2ffe3;
+  border-bottom: 3px solid #61d4ad;
+}
+.healthParts .damaged { border-color: #d8893e; color: #ffcf8a; }
+.healthParts .cracked { border-color: #ed3755; color: #ffadb9; }
+@media (max-width: 850px) {
+  .penHealth { top: auto; bottom: calc(4% + 60px); }
+  .penHealth > div { font-size: 10px; }
+  .healthParts span { padding-inline: 2px; }
+  .penHealth ~ .edgeHint { bottom: calc(4% + 116px); }
+}
+@media (max-width: 600px) {
+  .controls .rotateViewButton { width: 44px; padding: 0; }
+  .rotateViewButton span { display: none; }
+  .viewControls { gap: 5px; }
+  .matchPrompt { padding: 8px 12px; font-size: 14px; }
+  .score .roundVictories { font-size: 20px; }
+  .score small { font-size: 11px; }
+}
+@media (max-width: 400px) {
+  .controls .pauseButton { position: static; transform: none; }
+  .controls .viewControls button { padding-inline: 7px; }
+}
+@media (max-height: 540px) {
+  .score { top: 2%; }
+  .score > span { padding: 5px 8px; font-size: 14px; }
+  .score img, .score .rivalArt { width: 30px; height: 30px; }
+  .matchPrompt { top: 2%; max-width: 42%; font-size: 13px; padding: 5px; }
+  .controls button { height: 38px; }
+}
 .desk {
   touch-action: none;
   user-select: none;
@@ -1029,13 +1174,14 @@ article small {
   header button {
     padding: 0 10px;
   }
-  .score span {
+  .score > span {
     padding: 6px;
     font-size: 14px;
-    max-width: 41%;
+    gap: 6px;
+    max-width: 48%;
     overflow: hidden;
   }
-  .score img {
+  .score img, .score .rivalArt {
     width: 32px;
     height: 32px;
   }
@@ -1044,6 +1190,9 @@ article small {
   }
   .controls button {
     font-size: 14px;
+    gap: 5px;
+    padding: 0 11px;
+    height: 44px;
   }
 }
 nav .free {
@@ -1139,6 +1288,9 @@ nav .free img + img {
   border-top: 1.5px solid #fffd;
 }
 .score small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -1162,10 +1314,6 @@ aside.paused article {
     align-items: end;
     padding-bottom: 4vh;
   }
-}
-.introducing :is(.score, strong),
-.introducing + .controls {
-  display: none;
 }
 .duelIntro {
   position: fixed;
@@ -1264,9 +1412,6 @@ aside.paused article {
   }
 }
 
-.match strong:empty {
-  display: none;
-}
 .followThrough .flickHand {
   animation: releasePen 0.16s ease-out forwards;
 }

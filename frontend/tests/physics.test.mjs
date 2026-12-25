@@ -16,12 +16,14 @@ test("grip position changes spin and launch speed", () => {
   const half = Math.abs(flick(0, 0.5).y) / Math.abs(flick(0).y);
   assert.ok(half > 0.5 && half < 0.6);
 });
-test("full center opening hits without an instant knockout", () => {
+test("half-power centre opening makes contact and both pens stay on the desk", () => {
   const s = round(0, 0, 0);
-  shoot(s, impulse(s.pens[0], -Math.PI / 2, 1, 0));
-  for (let i = 0; i < 300; i++) Matter.Engine.update(s.engine, 1000 / 120);
-  assert.ok(s.pens[1].position.y < 180);
-  for (const p of s.pens) assert.ok(p.position.y > 0 && p.position.y < 600);
+  shoot(s, impulse(s.pens[0], -Math.PI / 2, 0.5, 0));
+  for (let i = 0; i < 180; i++) Matter.Engine.update(s.engine, 1000 / 120);
+  const travel = 420 - s.pens[0].position.y;
+  assert.ok(travel > 225 && travel < 240);
+  assert.ok(s.pens[1].position.y > 150 && s.pens[1].position.y < 170);
+  for (const p of s.pens) assert.ok(p.speed < 0.22);
 });
 test("Midnight resists spin while Ice Blue travels farther", () => {
   const results = [4, 5, 6].map((id) => {
@@ -78,11 +80,11 @@ test("glancing flicks lose speed and opposite edges tip opposite ends", () => {
   }
 });
 
-test("half power settles within 0.65 seconds on classroom wood", () => {
+test("quarter power repositions and settles within 0.75 seconds on classroom wood", () => {
   const s = round(0, 0, 0),
     p = s.pens[0];
-  shoot(s, impulse(p, -Math.PI / 2, 0.5, 0));
-  for (let i = 0; i < 78; i++) Matter.Engine.update(s.engine, 1000 / 120);
+  shoot(s, impulse(p, -Math.PI / 2, 0.25, 0));
+  for (let i = 0; i < 90; i++) Matter.Engine.update(s.engine, 1000 / 120);
   assert.ok(p.speed < 0.22);
   assert.ok(420 - p.position.y > 65 && 420 - p.position.y < 90);
 });

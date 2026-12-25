@@ -1,7 +1,7 @@
 import { roster } from "../data/roster.js";
 import { planShot } from "./rivals.js";
 import Matter from "matter-js";
-import { round, shoot, impulse, fall, edgeInfo, unsupported, bankAtRim } from "./physics.js";
+import { round, shoot, impulse, fall, edgeInfo, unsupported, bankAtRim, openingPose } from "./physics.js";
 import { tune, models } from "../data/pens.js";
 import { firstBloodParts, firstBloodNails, firstBloodPartAt, toughness } from "./firstBlood.js";
 
@@ -46,11 +46,10 @@ export const friendModes = [
   { id: "mystery", mode: 9, label: "Mystery Battle", text: modes[9][1], image: "/art/11.webp" },
 ];
 export const levels = ["Rookie", "Skilled", "Expert", "Master", "Adaptive"];
-export const styles = ["Aggressive", "Defensive", "Tactical", "Unpredictable"];
 const centre = (p) => Math.hypot(p.x - 300, p.y - 300);
 const safety = (p) =>
   Math.min(480 - Math.abs(p.x - 300), 270 - Math.abs(p.y - 300));
-const team = (m, i) => (m === 5 ? i : i % 2);
+export const team = (m, i) => (m === 5 ? i : i % 2);
 export const owns = (s, i) =>
   s.pieces[i] && !s.pieces[i].out && team(s.mode, i) === s.turn;
 export const goal = (m) => [2, 3, 1, 1, 10, 1, 5, 3, 1, 2][m];
@@ -81,6 +80,9 @@ function setup(s) {
     mk(a, 0, 300, king ? 300 : 420),
     mk(enemy, 1, 300, king ? 105 : 180),
   ];
+  if (s.openingLevel != null) {
+    s.pieces.forEach((p, i) => Object.assign(p, openingPose(i, n, s.openingLevel)));
+  }
   if (m === 2 || m === 5) {
     s.pieces = Array.from({ length: 6 }, (_, i) => {
       const x = 300 + [0, -265, 265][i >> 1];
@@ -121,12 +123,18 @@ export function start({
   rivalMods = {},
   first = 0,
   firstBlood = false,
+  storyRank,
+  openingLevel,
+  moveLimit = mode === 6 ? 6 : mode === 2 || mode === 5 ? 42 : 18,
   seed = Math.floor(Math.random() * 1e8),
 } = {}) {
   const mystery = mode === 9;
   return setup({
     mode,
     firstBlood,
+    storyRank,
+    openingLevel,
+    moveLimit,
     kit: mystery ? [seed % models.length] : kit,
     mods: mystery ? {} : mods,
     venue: mystery ? Math.floor(seed / 32) % 6 : venue,
@@ -150,21 +158,24 @@ export function start({
     })),
   });
 }
-export function frame(pieces) {
-  return pieces.map((p) => [
-    p.x - 300 - tune(p.id, p.mod).balance * Math.cos(p.angle),
-    p.y - 300 - tune(p.id, p.mod).balance * Math.sin(p.angle),
-    p.angle,
-    p.drop || 0,
-    p.pitch || 0,
-    p.air || 0,
-    p.roll || 0,
-    p.id,
-    p.mod,
-    p.out,
-    p.damage,
-    p.crackedPart || null,
-  ]);
+export function frame(pieces, specs) {
+  return pieces.map((p, i) => {
+    const { balance } = specs?.[i] ?? tune(p.id, p.mod);
+    return [
+      p.x - 300 - balance * Math.cos(p.angle),
+      p.y - 300 - balance * Math.sin(p.angle),
+      p.angle,
+      p.drop || 0,
+      p.pitch || 0,
+      p.air || 0,
+      p.roll || 0,
+      p.id,
+      p.mod,
+      p.out,
+      p.damage?.slice(),
+      p.crackedPart || null,
+    ];
+  });
 }
 export function legal(s, { index, angle, power, offset }) {
   if (
@@ -184,10 +195,11 @@ export function legal(s, { index, angle, power, offset }) {
     offset + spec.balance <= spec.rear + 0.001
   );
 }
-function simulate(s, shot, preview) {
+function simulate(s, shot, preview, continuation) {
   const pieces = structuredClone(s.pieces);
   const world = round(shot.index, 0, 0, [], s.venue, {}, pieces);
   const { engine, pens } = world;
+  const specs = pens.map((p) => p.spec);
   if (s.firstBlood) {
     Matter.Composite.add(engine.world, firstBloodNails.map(({ x, y }) =>
       Matter.Bodies.circle(300 + x, 300 + y, 10, {
@@ -206,18 +218,21 @@ function simulate(s, shot, preview) {
   const hit = new Set(),
     frames = [],
     contacts = [],
-    hitEvents = [];
+    hitEvents = [],
+    events = [];
+  let tick = 0;
   Matter.Events.on(engine, "collisionStart", ({ pairs }) => {
     for (const pair of pairs) {
       const a = pair.bodyA.parent,
         b = pair.bodyB.parent;
-      if (!Number.isInteger(a.slot) || !Number.isInteger(b.slot)) continue;
       const speed = Math.hypot(
         a.velocity.x - b.velocity.x,
         a.velocity.y - b.velocity.y,
       );
       const pt = pair.collision.supports[0];
       if (!pt || speed < 0.25) continue;
+      if (!preview) events.push({ tick, type: "clash", strength: speed / 7 });
+      if (!Number.isInteger(a.slot) || !Number.isInteger(b.slot)) continue;
       const striker = a.slot === shot.index ? a : b.slot === shot.index ? b : null;
       const target = striker === a ? b : striker === b ? a : null;
       if (striker && target && !hitEvents.some((event) => event.target === target.slot)) {
@@ -237,14 +252,18 @@ function simulate(s, shot, preview) {
             (pt.x - target.position.x) * -Math.sin(target.angle) +
               (pt.y - target.position.y) * Math.cos(target.angle),
           ) / target.spec.width;
-        hitEvents.push({
+        const event = {
+          tick,
+          type: "hit",
           attacker: striker.slot,
           target: target.slot,
           speed,
           points: Math.max(10, Math.round(speed * 10)),
           zone,
           style: across > 0.72 ? "glancing" : "direct",
-        });
+        };
+        hitEvents.push(event);
+        if (!preview) events.push(event);
       }
       for (const [p, q] of [
         [a, b],
@@ -263,9 +282,8 @@ function simulate(s, shot, preview) {
             const threshold = toughness(pieces[p.slot].id, pieces[p.slot].mod)[zone];
             if (++pieces[p.slot].damage[zone] >= threshold) {
               pieces[p.slot].cracked = true;
-              pieces[p.slot].crackedPart = crackMode
-                ? firstBloodParts[zone].id
-                : ["tail", "body", "tip"][zone];
+              pieces[p.slot].crackedPart = firstBloodParts[zone].id;
+              if (!preview) events.push({ tick, type: "out", index: p.slot, part: pieces[p.slot].crackedPart });
             }
           }
         }
@@ -273,12 +291,25 @@ function simulate(s, shot, preview) {
     }
   });
   const kick = impulse(pens[shot.index], shot.angle, shot.power, shot.offset);
-  shoot(world, kick);
+  if (continuation) {
+    // Old session saves store moving bodies instead of a shot and a playback cursor.
+    continuation.pens.forEach(({ velocity, angularVelocity, ...saved }, i) => {
+      const pen = pens[i];
+      Matter.Body.setVelocity(pen, velocity);
+      Matter.Body.setAngularVelocity(pen, angularVelocity);
+      for (const key of ["air", "drop", "pitch", "pitchRate", "vertical", "bounced", "landed", "frictionAir"])
+        if (saved[key] != null) pen[key] = saved[key];
+      if (pen.air) pen.collisionFilter.mask = 0;
+    });
+  } else {
+    if (!preview) events.push({ tick: 0, type: "flick" });
+    shoot(world, kick);
+  }
   let still = 0,
     contactAt = -1;
-  for (let t = 0; t < (preview ? 65 : 300); t++) {
+  for (; tick < (preview ? 65 : 300); tick++) {
     for (let j = 0; j < 2; j++) Matter.Engine.update(engine, 1000 / 120);
-    if (hit.size && contactAt < 0) contactAt = t;
+    if (hit.size && contactAt < 0) contactAt = tick;
     pens.forEach((p, i) => {
       const v = pieces[i];
       if (v.out) return;
@@ -286,7 +317,11 @@ function simulate(s, shot, preview) {
       if (unsupported(p) || p.air) {
         p.collisionFilter.mask = 0;
         if (preview) v.out = true;
-        else fall(p);
+        else {
+          if (!p.air && !v.cracked) events.push({ tick, type: "out", index: i });
+          fall(p);
+          if (p.impact > 1.7) events.push({ tick, type: "floor", strength: p.impact / 18 });
+        }
       }
       Object.assign(v, {
         x: p.position.x,
@@ -298,7 +333,7 @@ function simulate(s, shot, preview) {
         air: p.air,
       });
     });
-    frames.push(frame(pieces));
+    frames.push(frame(pieces, specs));
     still = pens.every(
       (p, i) =>
         pieces[i].out ||
@@ -312,6 +347,7 @@ function simulate(s, shot, preview) {
   return {
     pieces,
     frames,
+    events,
     hits: hit.size,
     hitEvents,
     spin: Math.abs(kick.spin),
@@ -320,7 +356,11 @@ function simulate(s, shot, preview) {
 }
 export function playTurn(s, shot) {
   if (!legal(s, shot)) throw Error("Invalid shot");
-  const sim = simulate(s, shot, false),
+  return resolveTurn(s, shot);
+}
+
+function resolveTurn(s, shot, continuation) {
+  const sim = simulate(s, shot, false, continuation),
     m = s.mode;
   const next = {
     ...s,
@@ -330,18 +370,43 @@ export function playTurn(s, shot) {
     stats: structuredClone(s.stats),
     score: [...s.score],
   };
+  if (s.storyRank != null && s.turn === 0)
+    next.lastFlick = { power: shot.power, offset: shot.offset };
   const stats = next.stats[s.turn];
   stats.shots++;
   stats.hits += sim.hits;
   stats.spin = Math.max(stats.spin, sim.spin);
   stats.stylePoints += sim.hitEvents
-    .filter((event) => event.attacker === s.turn)
+    .filter((event) => team(m, event.attacker) === s.turn)
     .reduce((total, event) => total + event.points, 0);
-  const alive = [];
-  next.pieces.forEach((p, i) => {
-    if (!p.out) alive.push(i);
-    else if (!s.pieces[i].out && team(m, i) !== s.turn) stats.outs++;
-  });
+  stats.outs += next.pieces.filter((p, i) =>
+    p.out && !s.pieces[i].out && team(m, i) !== s.turn,
+  ).length;
+  let outcome = {};
+  if (m === 7) {
+    const spec = tune(s.pieces[0].id, s.pieces[0].mod);
+    const x = shot.offset + spec.balance;
+    const zone = Math.abs(x) < spec.length / 6 ? 1 : x < 0 ? 0 : 2;
+    if (sim.hits && zone === s.score[0] && !next.pieces[0].out) next.score[0]++;
+    else next.score[1]++;
+    if (next.score[0] === 3 || next.serial === 6)
+      next.winner = next.score[0] === 3 ? 0 : 1;
+    else setup(next);
+  } else outcome = settleBoard(s, next);
+  return {
+    state: next,
+    frames: sim.frames,
+    events: sim.events,
+    ...outcome,
+    contactAt: sim.contactAt,
+    hitEvents: sim.hitEvents,
+    shot,
+  };
+}
+
+function settleBoard(s, next) {
+  const m = s.mode;
+  const alive = next.pieces.flatMap((p, i) => p.out ? [] : [i]);
   if (
     (m === 2 || m === 5) &&
     alive.length > 1 &&
@@ -353,53 +418,55 @@ export function playTurn(s, shot) {
     next.pieces[alive.pop()].out = true;
   }
   const sides = new Set(alive.map((i) => team(m, i)));
-  const limit = m === 6 ? 6 : m === 2 || m === 5 ? 42 : 18;
   let win = null;
-  if (m === 7) {
-    const spec = tune(s.pieces[0].id, s.pieces[0].mod);
-    const x = shot.offset + spec.balance;
-    const zone = Math.abs(x) < spec.length / 6 ? 1 : x < 0 ? 0 : 2;
-    if (sim.hits && zone === s.score[0] && !next.pieces[0].out) next.score[0]++;
-    else next.score[1]++;
-    if (next.score[0] === 3 || next.serial === 6)
-      next.winner = next.score[0] === 3 ? 0 : 1;
-    else setup(next);
+  if (!alive.length) {
+    setup(next);
+    if (s.openingLevel == null) next.turn = 1 - (s.turn % 2);
+  } else if (sides.size === 1) win = [...sides][0];
+  else if (s.moveLimit != null && next.moves >= s.moveLimit) {
+    const sorted = alive.sort(
+      (a, b) => centre(next.pieces[a]) - centre(next.pieces[b]),
+    );
+    win = team(m, sorted[0]);
+    if (m === 2) {
+      const count = alive.filter((i) => i % 2 === 0).length;
+      if (count * 2 !== alive.length) win = count * 2 > alive.length ? 0 : 1;
+    }
   } else {
-    if (!alive.length) {
-      setup(next);
-      next.turn = 1 - (s.turn % 2);
-    } else if (sides.size === 1) win = [...sides][0];
-    else if (next.moves >= limit) {
-      const sorted = alive.sort(
-        (a, b) => centre(next.pieces[a]) - centre(next.pieces[b]),
-      );
-      win = team(m, sorted[0]);
-      if (m === 2) {
-        const count = alive.filter((i) => i % 2 === 0).length;
-        if (count * 2 !== alive.length) win = count * 2 > alive.length ? 0 : 1;
-      }
-    } else {
-      next.turn = (s.turn + 1) % (m === 5 ? 6 : 2);
-      while (!sides.has(next.turn)) next.turn = (next.turn + 1) % 6;
-    }
-    if (win !== null) {
-      if (m === 5) next.score[win === 0 ? 0 : 1] = 1;
-      else next.score[win]++;
-      if (
-        next.score[win === 0 ? 0 : 1] >= goal(m) ||
-        ([4, 6].includes(m) && win !== 0)
-      )
-        next.winner = win;
-      else setup(next);
-    }
+    next.turn = (s.turn + 1) % (m === 5 ? 6 : 2);
+    while (!sides.has(next.turn)) next.turn = (next.turn + 1) % 6;
   }
-  return {
-    state: next,
-    frames: sim.frames,
-    contactAt: sim.contactAt,
-    hitEvents: sim.hitEvents,
-    shot,
-  };
+  if (win !== null) {
+    if (m === 5) next.score[win === 0 ? 0 : 1] = 1;
+    else next.score[win]++;
+    if (
+      next.score[win === 0 ? 0 : 1] >= goal(m) ||
+      ([4, 6].includes(m) && win !== 0)
+    )
+      next.winner = win;
+    else setup(next);
+  }
+  return { roundWinner: win, doubleKnockout: !alive.length };
+}
+
+// Rebuild a suspended game using the same resolver as a live turn.
+export function restoreMatch(options, checkpoint) {
+  if (checkpoint?.state) {
+    const { state, shot, cursor = 0 } = checkpoint;
+    return { state, movie: shot ? playTurn(state, shot) : null, cursor };
+  }
+  const state = start(options);
+  if (checkpoint?.pens?.length !== state.pieces.length) return { state };
+  state.score = checkpoint.scores;
+  setup(state);
+  if (checkpoint.message) return { state };
+  state.turn = checkpoint.turn;
+  checkpoint.pens.forEach(({ x, y, angle, roll }, i) => {
+    Object.assign(state.pieces[i], { x, y, angle, roll });
+  });
+  if (!checkpoint.moving) return { state };
+  const shot = { index: state.turn, offset: 0, angle: 0, power: 0 };
+  return { state, movie: resolveTurn(state, shot, checkpoint) };
 }
 
 // Aim preview is rendered from the same rules, venue drag, pen mods, and
@@ -413,7 +480,6 @@ export function predictShot(s, shot) {
 // A missed online clock consumes one move without simulating a flick.
 export function skipTurn(s) {
   if (s.winner !== null) return { state: s };
-  const m = s.mode;
   const next = {
     ...s,
     pieces: structuredClone(s.pieces),
@@ -421,37 +487,13 @@ export function skipTurn(s) {
     moves: s.moves + 1,
     score: [...s.score],
   };
-  let alive = next.pieces.map((p, i) => (p.out ? -1 : i)).filter((i) => i >= 0);
-  if ((m === 2 || m === 5) && alive.length > 1 && next.moves >= 9 && (next.moves - 9) % 4 === 0) {
-    alive.sort((a, b) => centre(next.pieces[a]) - centre(next.pieces[b]));
-    next.pieces[alive.pop()].out = true;
-    alive = alive.filter((i) => !next.pieces[i].out);
-  }
-  const sides = new Set(alive.map((i) => team(m, i)));
-  const limit = m === 6 ? 6 : m === 2 || m === 5 ? 42 : 18;
-  let winner = sides.size === 1 ? [...sides][0] : null;
-  if (winner === null && next.moves >= limit && alive.length) {
-    alive.sort((a, b) => centre(next.pieces[a]) - centre(next.pieces[b]));
-    winner = team(m, alive[0]);
-    if (m === 2) {
-      const count = alive.filter((i) => i % 2 === 0).length;
-      if (count * 2 !== alive.length) winner = count * 2 > alive.length ? 0 : 1;
-    }
-  }
-  if (winner !== null) {
-    next.score[winner]++;
-    if (next.score[winner] >= goal(m) || ([4, 6].includes(m) && winner !== 0)) next.winner = winner;
-    else setup(next);
-  } else {
-    next.turn = (s.turn + 1) % (m === 5 ? 6 : 2);
-    while (alive.length && !sides.has(next.turn)) next.turn = (next.turn + 1) % (m === 5 ? 6 : 2);
-  }
+  settleBoard(s, next);
   return { state: next };
 }
 export function choose(
   s,
   side = s.turn,
-  style = side % 4,
+  style = s.openingLevel != null ? s.level : (side + s.level + s.score[0]) % 4,
   random = Math.random,
   options = {},
 ) {
@@ -541,7 +583,7 @@ export function choose(
       );
       shot.power = 0.48 + edge.danger * 0.42;
     }
-    if (personality && (!escape || rank < 4)) {
+    else if (personality && (!escape || rank < 4)) {
       const [offset, angle, power] = planShot(
         b,
         a,

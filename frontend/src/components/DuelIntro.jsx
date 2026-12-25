@@ -11,7 +11,7 @@ export default function DuelIntro({ phase, farName, farPen, nearName, nearPen, v
         </h2>
         {modeDetail && <small className="duelModeDetail">{modeDetail}</small>}
       </div>
-      <button onClick={onSkip}>Skip intro ›</button>
+      <button data-back onClick={onSkip}>Skip intro ›</button>
     </div>
   );
 }

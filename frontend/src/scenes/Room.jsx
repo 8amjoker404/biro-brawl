@@ -2,12 +2,13 @@ import { director } from "../story/director";
 import { woodLibrary } from "./surfaces";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { rewardCamera } from "./rewardCamera";
-import { duelCamera } from "./duelCamera";
+import { duelCamera, tableFraming } from "./duelCamera";
 import { penModel } from "./penModel";
 import { drawer } from "./drawer";
 import { environment } from "./environment";
 import { venues } from "../data/venues";
 import { menuCamera } from "./menuCamera";
+import { models } from "../data/pens";
 import { colors } from "../data/catalog";
 import { firstBloodNails } from "../game/firstBlood.js";
 
@@ -128,7 +129,6 @@ function build(canvas, onReady) {
     plane = new T.Plane(new T.Vector3(0, 1, 0), -8);
   let last,
     view,
-    focus = 0,
     frame = 0,
     previousMode,
     moving = false,
@@ -137,11 +137,6 @@ function build(canvas, onReady) {
   let eliteShot;
   let lastCameraFrame = 0,
     switchView;
-  let contestRotation = false,
-    contestRotationStarted = 0,
-    contestTop = false;
-  let duelPresentation = false;
-  let duelOverhead = false;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
     marketSelection = null,
@@ -184,17 +179,18 @@ function build(canvas, onReady) {
   function paint(
     config = view,
     items = last,
-    active = focus,
     travelling = moving,
-    introProgress = 1,
   ) {
-    if (duelPresentation && config?.mode === "contest") {
-      config = { ...config, mode: duelOverhead ? "top" : "desk" };
-    }
-    focus = active;
     cancelAnimationFrame(frame);
     view = config;
-    last = items;
+    const game = config.mode === "desk" || config.mode === "top";
+    last = game ? items : null;
+    moving = game && travelling;
+    if (!game) {
+      switchView = null;
+      entry = 1;
+    }
+    if (config.mode !== "top") cam.up.set(0, 1, 0);
     const {
       mode,
       color,
@@ -206,7 +202,7 @@ function build(canvas, onReady) {
       selected,
       rot,
     } = config;
-    cage.visible = mode === "contest" && Boolean(config.firstBlood);
+    cage.visible = game && Boolean(config.firstBlood);
     const market = mode === "market";
     if (market && selected !== marketSelection) {
       marketSelection = selected;
@@ -327,96 +323,6 @@ function build(canvas, onReady) {
       if (t < 1) frame = requestAnimationFrame(() => paint());
       return;
     }
-    if (mode === "contest") {
-      tray(0, selected, collection, mods, 0);
-      if (!items?.[0]?.[8]) return;
-      const many = items.length > 2;
-      if (!many) {
-        const [x, z] = items[focus],
-          [u, v] = items[1 - focus],
-          gap = Math.hypot(u - x, v - z),
-          d = Math.max(358 / a, 450, gap * 1.34 + 250),
-          tilt = mobile ? 0.93 : 0.79;
-        if (!travelling) lockedYaw = Math.atan2(x - u, z - v);
-        moving = travelling;
-        const aim = contestTop
-            ? new T.Vector3()
-            : new T.Vector3((x + u) * 0.5, 8, (z + v) * 0.5),
-          topDistance = mobile ? Math.max(1580, 870 / a) : Math.max(970, 1500 / a),
-          desired = contestTop
-            ? new T.Vector3(0, topDistance, 0)
-            : new T.Vector3(
-                d * Math.sin(tilt) * Math.sin(lockedYaw),
-                d * Math.cos(tilt),
-                d * Math.sin(tilt) * Math.cos(lockedYaw),
-              ).add(aim);
-        target.copy(aim);
-        if (entry < 1 && !reduced.matches) {
-          duelCamera(cam, [items[focus], items[1 - focus]], entry, desired, aim);
-        } else if (previousMode !== mode || contestTop || reduced.matches) {
-          cam.position.copy(desired);
-          cam.lookAt(aim);
-        } else {
-          const now = performance.now(),
-            dt = Math.min(0.05, (now - lastCameraFrame) / 1000);
-          lastCameraFrame = now;
-          const k = 1 - Math.exp(-10 * dt);
-          target.lerp(aim, k);
-          const delta = cam.position.clone().sub(target),
-            angle = Math.atan2(delta.x, delta.z),
-            diff = Math.atan2(Math.sin(lockedYaw - angle), Math.cos(lockedYaw - angle)),
-            theta = angle + T.MathUtils.clamp(diff * (1 - Math.exp(-6 * dt)), -4 * dt, 4 * dt),
-            range = T.MathUtils.lerp(delta.length(), d, k);
-          cam.position.set(
-            range * Math.sin(tilt) * Math.sin(theta),
-            range * Math.cos(tilt),
-            range * Math.sin(tilt) * Math.cos(theta),
-          ).add(target);
-          cam.lookAt(target);
-          if (cam.position.distanceTo(desired) > 1 || target.distanceTo(aim) > 0.4)
-            frame = requestAnimationFrame(() => paint());
-        }
-        pens.forEach((p, i) => {
-          const pose = items[i];
-          p.visible = !!pose && !pose[9];
-          if (!p.visible) return;
-          const [px, pz, r, drop, pitch, , roll, id, mod, , damage, crackedPart] = pose;
-          p.userData.build(id, { ...mod, damage, crackedPart });
-          p.userData.place(px, pz, -r, roll, 1, 0, 0, pitch, drop);
-        });
-        previousMode = mode;
-        draw();
-        return;
-      }
-      const portrait = a < 0.85;
-      const height = many
-        ? Math.max(1280, portrait ? 840 / a : 1520 / a)
-        : Math.max(1040, 710 / a);
-      const blend = T.MathUtils.smoothstep(introProgress, 0, 1);
-      const angle = (portrait && many ? Math.PI / 2 : 0) + 0.55 * (1 - blend) +
-        (contestRotation ? (performance.now() - contestRotationStarted) * 0.000055 : 0);
-      const tilt = 0.26 + 0.57 * (1 - blend);
-      const range = height * (0.45 + 0.55 * blend);
-      cam.position.set(
-        Math.sin(angle) * Math.sin(tilt) * range,
-        range * Math.cos(tilt),
-        Math.cos(angle) * Math.sin(tilt) * range,
-      );
-      cam.lookAt(0, 0, 0);
-      pens.forEach((p, i) => {
-        const pose = items[i];
-        p.visible = !!pose && !pose[9];
-        if (!p.visible) return;
-        const [x, z, r, drop, pitch, , roll, id, mod, , damage, crackedPart] = pose;
-        p.userData.build(id, { ...mod, damage, crackedPart });
-        p.userData.place(x, z, -r, roll, 1, 0, 0, pitch, drop);
-      });
-      previousMode = mode;
-      draw();
-      if (contestRotation && !document.hidden)
-        frame = requestAnimationFrame(() => paint());
-      return;
-    }
     if (mode === "reward") {
       if (previousMode !== "reward") rewardTime = 0;
       pens.forEach((pen, i) => (pen.visible = i === 1));
@@ -458,7 +364,6 @@ function build(canvas, onReady) {
       draw();
       return;
     }
-    const game = mode === "desk" || mode === "top";
 
     let replay;
     if (preview) {
@@ -549,15 +454,11 @@ function build(canvas, onReady) {
         frame = requestAnimationFrame(animate);
     } else if (game) {
       if (!items) return;
-      const [x, z] = items[focus],
-        [u, v] = items[1 - focus];
-      const gap = Math.hypot(u - x, v - z);
       const overhead = mode === "top";
-      const d = overhead
-        ? mobile
-          ? Math.max(1580, 870 / a)
-          : Math.max(970, 1500 / a)
-        : Math.max(358 / a, 450, gap * 1.34 + 250);
+      const { aim, yaw, tilt, distance: d } = tableFraming(
+        items, config, a, travelling ? lockedYaw : undefined,
+      );
+      if (!overhead && !travelling) lockedYaw = yaw;
       if (mode !== previousMode) {
         switchView =
           ["desk", "top"].includes(previousMode) &&
@@ -570,17 +471,15 @@ function build(canvas, onReady) {
               }
             : null;
       }
-      if (overhead && !switchView && entry === 1 && !items.some((p) => p[5])) {
+      if (overhead && !switchView && entry === 1 && !items.some((p) => !p[9] && p[5])) {
         cam.near = Math.max(1, d - 170);
         cam.updateProjectionMatrix();
       }
-      const tilt = overhead ? 0.0001 : mobile ? 0.93 : 0.79;
-      if (!travelling) lockedYaw = Math.atan2(x - u, z - v);
-      moving = travelling;
-      const yaw = overhead ? (mobile ? Math.PI / 2 : 0) : lockedYaw;
-      const aim = overhead
-        ? new T.Vector3()
-        : new T.Vector3((x + u) * 0.5, 8, (z + v) * 0.5);
+      cam.up.set(
+        overhead ? -Math.sin(yaw) : 0,
+        overhead ? 0 : 1,
+        overhead ? -Math.cos(yaw) : 0,
+      );
       const desired = new T.Vector3(
         d * Math.sin(tilt) * Math.sin(yaw),
         d * Math.cos(tilt),
@@ -631,7 +530,7 @@ function build(canvas, onReady) {
       }
       cam.lookAt(target);
       if (entry < 1 && !reduced.matches)
-        duelCamera(cam, items, entry, desired, aim);
+        duelCamera(cam, [items[config.near], items[config.far]], entry, desired, aim);
     } else {
       cam.position.set(0, mobile ? 235 : 164, mobile ? 415 : 327);
       cam.lookAt(0, 0, mobile ? 35 : 30);
@@ -672,12 +571,13 @@ function build(canvas, onReady) {
       marketTime = now;
     }
     pens.forEach((p, i) => {
+      if (game) p.visible = Boolean(poses[i] && !poses[i][9]);
       if (!p.visible) return;
-      const [x, z, r, drop = 0, pitch = 0] = poses[i];
-      const id = market ? selected : [player, opponent, 6, 3][i];
-      p.userData.build(
-        id,
-        market || i === 0 ? mods[id] : game ? config.rivalKit : undefined,
+      const [x, z, r, drop = 0, pitch = 0, , roll, penId, mod, , damage, crackedPart] = poses[i];
+      const id = game ? penId : market ? selected : [player, opponent, 6, 3][i];
+      p.userData.build(id, game
+        ? { ...mod, damage, crackedPart }
+        : market || i === 0 ? mods[id] : undefined,
       );
       const marketScale = T.MathUtils.lerp(
         0.78,
@@ -693,7 +593,7 @@ function build(canvas, onReady) {
         x,
         z,
         market ? marketAngle + rot : -r,
-        poses[i][6] || 0,
+        roll || 0,
         scale,
         0,
         0,
@@ -702,7 +602,7 @@ function build(canvas, onReady) {
       );
     });
     if (game && !reduced.matches) {
-      const falling = items.find((item) => item[5] > 0);
+      const falling = items.find((item) => !item[9] && item[5] > 0);
       if (falling) {
         const [x, z, , drop, , age] = falling;
         const t = Math.min(1, age / 30),
@@ -716,13 +616,20 @@ function build(canvas, onReady) {
         eye.x += direction.z * 154;
         eye.z -= direction.x * 154;
         eye.y += 147;
+        cam.up.set(0, 1, 0);
         cam.position.lerp(eye, fade);
         cam.lookAt(target.clone().lerp(aim, fade));
         cancelAnimationFrame(frame);
       }
     }
+    // A wide portrait shot can put the camera above the ceiling lights.
+    if (game && cam.position.y > 1000) {
+      cam.near = Math.max(cam.near, cam.position.y - 1000);
+      cam.updateProjectionMatrix();
+    }
     previousMode = mode;
     draw();
+    if (game) config.onProject?.(project);
   }
   return {
     paint,
@@ -739,40 +646,11 @@ function build(canvas, onReady) {
       const restore = entry < 1 && t === 1;
       entry = t;
       if (restore) previousMode = undefined;
-      if (last && ["top", "desk", "contest"].includes(view.mode)) paint();
+      if (last) paint();
     },
     hold: () => {
       switchView = null;
       cancelAnimationFrame(frame);
-    },
-    rotateCamera(enabled) {
-      contestRotation = Boolean(enabled);
-      contestRotationStarted = performance.now();
-      paint();
-    },
-    setContestTop(enabled) {
-      contestTop = Boolean(enabled);
-      paint();
-    },
-    setDuelPresentation(enabled) {
-      duelPresentation = Boolean(enabled);
-      if (!view) return;
-      const nextMode = duelPresentation
-        ? (duelOverhead ? "top" : "desk")
-        : (view.mode === "desk" || view.mode === "top" ? "contest" : view.mode);
-      if (view.mode !== nextMode) {
-        view = { ...view, mode: nextMode };
-        paint();
-      }
-    },
-    setDuelView(overhead) {
-      if (!duelPresentation || !view) return;
-      duelOverhead = Boolean(overhead);
-      const nextMode = duelOverhead ? "top" : "desk";
-      if (view.mode !== nextMode) {
-        view = { ...view, mode: nextMode };
-        paint();
-      }
     },
     resize: () => paint(),
     point(e) {
@@ -821,11 +699,12 @@ export default function Room({
   selected,
   rot,
   venue = 0,
-  firstBlood = false,
   onReady,
 }) {
   const canvas = useRef(),
     room = useRef(),
+    background = useRef(),
+    inMatch = useRef(false),
     onReadyRef = useRef(onReady);
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -833,15 +712,18 @@ export default function Room({
   useImperativeHandle(
     api,
     () => ({
-      paint: (...args) => room.current.paint(...args),
+      paintMatch(poses, view, moving = false) {
+        inMatch.current = true;
+        room.current.paint({ ...background.current, ...view }, poses, moving);
+      },
+      endMatch() {
+        inMatch.current = false;
+        if (room.current && background.current) room.current.paint(background.current);
+      },
       film: (movie, time) => room.current?.film(movie, time),
       reward: (t) => room.current?.reward(t),
       introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),
-      rotateCamera: (enabled) => room.current?.rotateCamera(enabled),
-      setContestTop: (enabled) => room.current?.setContestTop(enabled),
-      setDuelPresentation: (enabled) => room.current?.setDuelPresentation(enabled),
-      setDuelView: (overhead) => room.current?.setDuelView(overhead),
       project: (...args) => room.current.project(...args),
       point: (e) => room.current.point(e),
     }),
@@ -854,51 +736,65 @@ export default function Room({
     } catch (error) {
       console.warn("3D room unavailable; using the lightweight desk fallback", error);
       const context = canvas.current.getContext("2d");
+      let config = {}, items = [], scale = 1, yaw = 0;
       const fallback = {
-        paint(_view, poses = []) {
+        paint(view = config, poses = items) {
+          config = view;
+          items = ["desk", "top"].includes(view.mode) ? poses : [];
           const c = canvas.current;
           if (!c || !context) return;
-          const w = c.clientWidth,
-            h = c.clientHeight,
-            dpr = Math.min(devicePixelRatio || 1, 1.5);
+          const w = c.clientWidth, h = c.clientHeight;
+          const dpr = Math.min(devicePixelRatio || 1, 1.5);
           c.width = w * dpr;
           c.height = h * dpr;
           context.setTransform(dpr, 0, 0, dpr, 0, 0);
           context.fillStyle = "#101522";
           context.fillRect(0, 0, w, h);
-          const g = context.createLinearGradient(0, h * 0.25, 0, h);
+          yaw = (w < h ? Math.PI / 2 : 0) +
+            (view.mode === "top" ? T.MathUtils.degToRad(view.rotation) : view.seat === 1 ? Math.PI : 0);
+          const vertical = Math.abs(Math.sin(yaw)) > 0.5;
+          scale = Math.min(w * 0.94 / (vertical ? 540 : 960), h * 0.73 / (vertical ? 960 : 540));
+          context.translate(w / 2, h / 2);
+          context.scale(scale, scale);
+          context.rotate(yaw);
+          const g = context.createLinearGradient(0, -270, 0, 270);
           g.addColorStop(0, "#74422d");
-          g.addColorStop(1, "#21130f");
+          g.addColorStop(1, "#382019");
           context.fillStyle = g;
-          context.fillRect(0, h * 0.3, w, h * 0.7);
-          context.fillStyle = "#d39a62";
-          context.font = "700 14px sans-serif";
-          context.textAlign = "center";
-          context.fillText("BIRO BRAWL · DESK VIEW", w / 2, h * 0.35);
-          poses.forEach((pose, i) => {
-            const [x, y, angle, drop = 0] = pose;
-            const px = w / 2 + x * w / 960,
-              py = h * 0.58 + y * h / 540 - drop * h / 540;
+          context.fillRect(-480, -270, 960, 540);
+          items.forEach(([x, y, angle, drop, , , , id, mod, out]) => {
+            if (out) return;
+            const { length, width, color } = models[id];
             context.save();
-            context.translate(px, py);
-            context.rotate(angle || 0);
-            context.fillStyle = i % 2 ? "#e7b85f" : "#62cde7";
+            context.translate(x, y + drop);
+            context.rotate(angle);
+            context.fillStyle = mod?.color || color;
             context.strokeStyle = "#20150f";
-            context.lineWidth = 3;
+            context.lineWidth = 2;
             context.beginPath();
-            context.roundRect(-w * 0.065, -7, w * 0.13, 14, 7);
+            context.roundRect(-length / 2, -width / 2, length, width, width / 2);
             context.fill();
             context.stroke();
             context.restore();
           });
+          view.onProject?.(this.project);
         },
         project(x, y) {
           const r = canvas.current.getBoundingClientRect();
-          return { x: r.left + r.width / 2 + (x - 300) * r.width / 960, y: r.top + r.height * 0.58 + (y - 300) * r.height / 540 };
+          const dx = (x - 300) * scale, dy = (y - 300) * scale;
+          return {
+            x: r.left + r.width / 2 + dx * Math.cos(yaw) - dy * Math.sin(yaw),
+            y: r.top + r.height / 2 + dx * Math.sin(yaw) + dy * Math.cos(yaw),
+          };
         },
         point(e) {
           const r = canvas.current.getBoundingClientRect();
-          return { x: 300 + (e.clientX - r.left - r.width / 2) * 960 / r.width, y: 300 + (e.clientY - r.top - r.height * 0.58) * 540 / r.height };
+          const dx = (e.clientX - r.left - r.width / 2) / scale;
+          const dy = (e.clientY - r.top - r.height / 2) / scale;
+          return {
+            x: 300 + dx * Math.cos(yaw) + dy * Math.sin(yaw),
+            y: 300 - dx * Math.sin(yaw) + dy * Math.cos(yaw),
+          };
         },
         film() {}, reward() {}, introduce() {}, hold() {}, resize() { this.paint(); }, dispose() {},
       };
@@ -916,8 +812,8 @@ export default function Room({
     };
   }, [api]);
   useEffect(
-    () =>
-      room.current.paint({
+    () => {
+      background.current = {
         mode,
         color,
         player,
@@ -928,8 +824,9 @@ export default function Room({
         selected,
         rot,
         venue,
-        firstBlood,
-      }),
+      };
+      if (!inMatch.current) room.current.paint(background.current);
+    },
     [
       api,
       mode,
@@ -942,7 +839,6 @@ export default function Room({
       selected,
       rot,
       venue,
-      firstBlood,
     ],
   );
   return <canvas className="room" ref={canvas} />;

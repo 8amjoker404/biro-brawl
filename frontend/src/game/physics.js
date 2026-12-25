@@ -16,6 +16,17 @@ export function flickPower(distance, width, height) {
   const travel = Math.max(72, Math.min(112, height * 0.15, width * 0.32));
   return Math.max(0, Math.min(1, (distance - 3) / (travel - 3)));
 }
+export function openingPose(side, index, level) {
+  const shift = [0, 32, -28][index % 3] + level * 12;
+  return {
+    x: 300 + (side ? shift : -shift),
+    y: side ? 180 : 420,
+    angle: side ? 0.12 + index * 0.12 : -0.33 + index * 0.24,
+  };
+}
+export const airDrag = (spec, venue) =>
+  (0.018 + spec.grip * 0.00013) * venues[venue].drag;
+
 export function round(
   first,
   index,
@@ -26,11 +37,10 @@ export function round(
   lineup,
   rivalKit = {},
 ) {
-  const shift = [0, 32, -28][index] + level * 12;
   const engine = Engine.create();
   engine.gravity.y = 0;
-  const pens = (lineup?.map((p) => p.y) ?? [420, 180]).map((y, i) => {
-    const item = lineup?.[i];
+  const positions = lineup ?? [0, 1].map((side) => openingPose(side, index, level));
+  const pens = positions.map((item, i) => {
     const spec = tune(
       item?.id ?? kit[i] ?? 0,
       item?.mod ?? (i ? rivalKit : mod),
@@ -40,7 +50,7 @@ export function round(
     // made compound pen sections catch on each other during glancing contacts.
     const p = Bodies.rectangle(0, 0, spec.length, spec.width, {
       chamfer: { radius: Math.min(r * 0.35, 3) },
-      frictionAir: (0.018 + spec.grip * 0.00013) * venues[venue].drag,
+      frictionAir: airDrag(spec, venue),
       restitution: 0.62 - spec.grip * 0.0012,
       friction: Math.max(0.02, Math.min(0.18, spec.grip * 0.0018)),
       frictionStatic: 0.08,
@@ -50,11 +60,9 @@ export function round(
     // that point by the pen's capward COM offset.
     p.comOffset = spec.comOffset;
     Body.setCentre(p, { x: p.comOffset, y: 0 });
-    Body.setPosition(p, { x: item?.x ?? 300 + (i ? shift : -shift), y });
-    Body.setAngle(
-      p,
-      item?.angle ?? (i ? 0.12 + index * 0.12 : -0.33 + index * 0.24),
-    );
+    Body.setPosition(p, { x: item.x, y: item.y });
+    Body.setAngle(p, item.angle);
+    p.roll = item.roll || 0;
     // Mass/inertia stay tied to the selected pen and its installed parts.
     Body.setMass(p, spec.mass);
     Body.setInertia(p, Math.max(spec.inertia, spec.mass * spec.width * spec.width / 8));
@@ -189,11 +197,12 @@ export function edgeInfo(p) {
       s = Math.sin(axis),
       halfL = p.spec.length / 2,
       halfW = p.spec.width / 2;
-    return [-1, 1].flatMap((along) => [-1, 1].map((across) => ({
+    // Clipping and area both require the corners in perimeter order.
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([along, across]) => ({
       // Body.position is the COM; geometry is offset toward the cap.
       x: p.x + (along * halfL - (p.comOffset ?? p.spec.comOffset ?? p.spec.balance)) * c - across * halfW * s,
       y: p.y + (along * halfL - (p.comOffset ?? p.spec.comOffset ?? p.spec.balance)) * s + across * halfW * c,
-    })));
+    }));
   })();
   const support = supportRatio(vertices, p.spec);
   const center = p.position || p;

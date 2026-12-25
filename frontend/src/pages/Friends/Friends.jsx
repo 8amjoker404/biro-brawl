@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
-import Arena from "../Arena/Arena";
+import Match from "../Match/Match";
 import { connect, send } from "../../lib/session";
 import CrackTable from "../../components/CrackTable";
 import SquadPicker from "../../components/SquadPicker";
-import { friendModes, start } from "../../game/competition";
+import { friendModes } from "../../game/competition";
 import "./Friends.css";
 
 const lineup = (data) => [...new Set([data.pen, ...(data.owned || []), 0, 1, 2])].slice(0, 3);
-const selectedMods = (data, ids) => Object.fromEntries(
-  ids.map((id) => [id, data.mods?.[id] || {}]),
+const selectedMods = (mods, ids) => Object.fromEntries(
+  ids.map((id) => [id, mods?.[id] || {}]),
 );
 
-export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
+export default function Friends({ d, edit, api, sceneReady, onBack }) {
   const initial = new URLSearchParams(window.location.search);
   const joinCode = initial.get("join")?.toUpperCase() || "";
   const initialRule = initial.get("r") || "straight";
@@ -42,7 +42,7 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
           name: d.name,
           pen: d.pen,
           kit,
-          mods: selectedMods(d, rule === "squad" ? kit : [d.pen]),
+          mods: selectedMods(d.mods, rule === "squad" ? kit : [d.pen]),
         });
         if (!active) return;
         if (match.id) {
@@ -95,7 +95,10 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
       try {
         const status = await send({ action: "status" });
         if (!active) return;
-        if (status.id === activeMatchId) setInfo(status);
+        if (status.id === activeMatchId && !pending.current) {
+          setInfo((old) => old.state.serial > status.state.serial || old.state.winner != null ? old : status);
+          setMessage("");
+        }
       } catch {
         if (active) setMessage("Connection lost · reconnecting…");
       }
@@ -119,7 +122,7 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
         pen: d.pen,
         kit,
         venue: d.venue,
-        mods: selectedMods(d, rule === "squad" ? kit : [d.pen]),
+        mods: selectedMods(d.mods, rule === "squad" ? kit : [d.pen]),
       });
       setInvitation(result.invitation);
       setStep("waiting");
@@ -189,6 +192,7 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
     try {
       const result = await send({ action, ...extra });
       if (result.id) setInfo(result);
+      setMessage("");
       return result;
     } catch {
       setMessage("Connection lost · reconnecting…");
@@ -199,32 +203,31 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
     }
   }
 
+  function chooseRule() {
+    setLocalGame(null);
+    setStep("localRules");
+  }
+
   if (localGame) return (
-    <Arena
+    <Match
       key={localRun}
-      api={api}
-      sceneReady={sceneReady}
-      d={d}
-      initial={start(localGame)}
+      {...{ api, sceneReady, d, edit }}
+      options={localGame}
       local
-      quit={() => { setLocalGame(null); setStep("localRules"); }}
-      complete={() => {}}
+      quit={chooseRule}
       again={() => setLocalRun((run) => run + 1)}
-      menu={() => { setLocalGame(null); setStep("localRules"); }}
+      menu={chooseRule}
     />
   );
 
   if (step === "match" && info?.id) return (
-    <Arena
+    <Match
       key={info.id}
-      api={api}
-      sceneReady={sceneReady}
-      d={d}
+      {...{ api, sceneReady, d, edit }}
       online={info}
       error={message}
       quit={leave}
-      sendReaction={(emoji) => act("react", { emoji, match: info.id })}
-      submit={(shot) => act("shoot", { shot, match: info.id, serial: info.state.serial })}
+      request={act}
     />
   );
 
@@ -249,7 +252,7 @@ export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
           <div className="friendRuleGrid">
             {friendModes.map((item) => (
               <div className="friendRuleOption" key={item.id}>
-                <button className={`friendRule${rule === item.id ? " selected" : ""}`} onClick={() => { setRule(item.id); onModeChange?.(item.id); }}>
+                <button className={`friendRule${rule === item.id ? " selected" : ""}`} onClick={() => setRule(item.id)}>
                   <img src={item.image} alt="" />
                   <span><b>{item.label}</b><small>{item.text}</small></span>
                   {rule === item.id && <Check className="friendCheck" size={20} />}

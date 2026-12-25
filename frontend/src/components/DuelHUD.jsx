@@ -1,24 +1,17 @@
+import RivalArt from "./RivalArt";
 import RoundBar from "./RoundBar";
 
-export default function DuelHUD({ player, rival, turn, score, rounds = 2 }) {
+export default function DuelHUD({ player, rival, turn, score, rounds }) {
   return (
     <div className="score">
-      <span className={!turn ? "hot" : ""}>
-        {player.art}
-        <div>
-          {player.name}
-          <small>{player.pen}</small>
-        </div>
-        <RoundBar wins={score[0]} rounds={rounds} side="player" />
-      </span>
-      <span className={turn ? "hot" : ""}>
-        <RoundBar wins={score[1]} rounds={rounds} side="opponent" />
-        <div>
-          {rival.name}
-          <small>{rival.pen}</small>
-        </div>
-        {rival.art}
-      </span>
+      {[player, rival].map(({ name, photo, rank, pen, count }, side) => (
+        <span key={side} className={turn === side ? "hot" : ""}>
+          {rank != null ? <RivalArt i={rank} /> : <img src={photo} alt="" />}
+          <div>{name}<small>{pen}</small></div>
+          {count && <em>{count}</em>}
+          {rounds > 0 && <RoundBar wins={score[side]} rounds={rounds} side={side ? "opponent" : "player"} />}
+        </span>
+      ))}
     </div>
   );
 }

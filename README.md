@@ -32,8 +32,12 @@ Each UTC day allows one claim per token. Missing a claim restarts the cycle. Day
 
 Story continues into Backbench Elite after onboarding. Practice earns reputation. Defeated rivals remain available for rematches with no additional first-win payout.
 
+## Shared match flow
+
+Story, Practice, VS Computer, Friends and Online all render `frontend/src/pages/Match/Match.jsx`. The screen owns the controls, aiming, shot playback, audio, pause and results. Story adds its films and chapter rewards. The server and client both use `game/competition.js` for legal shots, simulation and scoring. Add rule descriptions and progress in `game/matchInfo.js` and any extra indicators in `pages/Match/RuleExtras.jsx`. The table camera frames the live pens from their poses.
+
 ## Verification
 
-See [review capture instructions](review/README.md). From frontend, run `node --test tests/*.test.mjs` for the simulation and HTTP suites. With the built server running, set GAME_URL to its address and run `FULL=1 node tests/navigation.mjs` and `node tests/online.mjs` on an isolated test server. The story reward test uses the Vite dev server because it replaces the match outcome module.
+See [review capture instructions](review/README.md). From frontend, run `node --test tests/*.test.mjs` for the simulation and HTTP suites. With the built server running, set GAME_URL to its address and run `FULL=1 node tests/navigation.mjs` and `node tests/online.mjs` on an isolated test server. Run `node tests/reward.mjs` to check Story and Practice payouts by resuming a decisive shot. Set `LIGHTWEIGHT=1` for these browser checks to exercise the canvas fallback on machines without WebGL.
 
 With GAME_URL pointing at a running test instance, run `node tests/elite.mjs` for story navigation and `node tests/week.mjs` for seven touch claims and customization. The latter forwards API requests to a temporary server whose clock advances between claims.

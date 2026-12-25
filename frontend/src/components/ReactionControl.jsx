@@ -1,3 +1,4 @@
+import { emojis, lines } from "../game/reactions";
 import { useState } from "react";
 
 export default function ReactionControl({ onReact }) {
@@ -10,14 +11,14 @@ export default function ReactionControl({ onReact }) {
       {open && (
         <div className="reactionMenu">
           <div className="reactionEmojis">
-            {["😂", "😮", "😤", "👏", "🔥", "😭"].map((emoji) => (
+            {emojis.map((emoji) => (
               <button key={emoji} onClick={() => { onReact({ emoji, text: "" }); setOpen(false); }} aria-label={`React ${emoji}`}>
                 {emoji}
               </button>
             ))}
           </div>
           <div className="reactionLines">
-            {["Nice flick!", "So close!", "Is that all?", "Bye bye, pen 👋", "It's done, bro", "Time's running! ⏰", "GG"].map((line) => (
+            {lines.map((line) => (
               <button key={line} onClick={() => { onReact({ emoji: "", text: line }); setOpen(false); }}>
                 {line}
               </button>

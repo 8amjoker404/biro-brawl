@@ -31,6 +31,12 @@ test("two real HTTP clients, queue isolation, turn ownership, results, forfeits 
     );
     let info = await post("join", users[1], { kind: "Ranked" });
     assert.equal(info.id, (await post("status", users[0])).id);
+    const reaction = { match: info.id, text: "Nice flick!" };
+    await post("react", users[0], reaction);
+    const other = await post("status", users[1]);
+    assert.equal(other.reactions[0].text, reaction.text);
+    assert.equal(other.state.serial, 0);
+    assert.equal((await post("react", users[0], { ...reaction, text: "Unlisted" })).error, "Reaction rejected");
     while (info.state.winner === null) {
       const index = info.state.turn;
       const move = {

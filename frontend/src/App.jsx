@@ -5,10 +5,8 @@ import { storyFilm } from "./story/timeline";
 import ModeSelect from "./components/ModeSelect";
 import Online from "./pages/Online/Online";
 import Friends from "./pages/Friends/Friends";
-import Arena from "./pages/Arena/Arena";
-import ReactionControl from "./components/ReactionControl";
 import DuelDialog from "./components/DuelDialog";
-import { start, today } from "./game/competition";
+import { today } from "./game/competition";
 import "./styles/competition.css";
 import PenReward from "./components/PenReward";
 import Attendance from "./components/Attendance";
@@ -21,8 +19,6 @@ import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react"
 import {
   Volume2,
   ChevronRight,
-  Camera,
-  Pause,
   Trophy,
   Smartphone,
   MapPin,
@@ -188,6 +184,8 @@ function GameApp() {
     };
   }, []);
   const [resumeData] = useState(() => {
+    if (new URLSearchParams(window.location.search).has("join") ||
+        sessionStorage.getItem("biroOpenOnline") === "1") return null;
     try {
       const stored = JSON.parse(sessionStorage.getItem(activeMatchKey));
       if (!stored?.game || Date.now() - stored.savedAt > 6 * 60 * 60 * 1000) {
@@ -211,11 +209,8 @@ function GameApp() {
   }),
     [game, setGame] = useState(() => resumeData?.game ?? null),
     [result, end] = useState(null),
-    [paused, pause] = useState(() => Boolean(resumeData?.game)),
-    [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [film, screen] = useState(null);
-  const [friendRule, setFriendRule] = useState(() => new URLSearchParams(window.location.search).get("r") || "straight");
   const go = (next) => {
     if (next !== "Settings") armReset(false);
     setPage(next);
@@ -367,7 +362,6 @@ function GameApp() {
   );
 
   const [claiming, claim] = useState(false);
-  const [reaction, react] = useState("");
   const [attempt, restart] = useState(0);
   const [competition, launch] = useState(null);
   const [modeIndex, selectMode] = useState(0);
@@ -381,8 +375,6 @@ function GameApp() {
   function home() {
     launch(null);
     go("");
-    pause(false);
-    view(false);
   }
   function closeFriends() {
     if (new URLSearchParams(window.location.search).has("join"))
@@ -391,7 +383,7 @@ function GameApp() {
   }
   function begin(options) {
     selectMode(options.mode);
-    launch({ initial: start(options), options });
+    launch(options);
     restart((n) => n + 1);
   }
   function record(s) {
@@ -400,7 +392,7 @@ function GameApp() {
       ...d.records,
       [s.mode]: Math.min(d.records?.[s.mode] ?? Infinity, s.stats[0].shots),
     };
-    const daily = competition.options.daily;
+    const daily = competition.daily;
     edit({
       records,
       wins: d.wins + 1,
@@ -414,8 +406,8 @@ function GameApp() {
       screen(null);
       return;
     }
-    if (hub) {
-      const scope = document.querySelector(".arenaOverlay") || document;
+    if (hub || document.querySelector(".match")) {
+      const scope = document.querySelector(".match aside") || document;
       scope.querySelector("[data-back]")?.click();
       return;
     }
@@ -435,8 +427,7 @@ function GameApp() {
       go("");
       return;
     }
-    if (game && !result) pause(!paused);
-    else if (result) exit();
+    if (result) exit();
     else if (page === "Venues") go(origin);
     else if (page === "Practice") go(practiceOrigin);
     else if (page === "Edit profile") go("Profile");
@@ -457,7 +448,6 @@ function GameApp() {
     setResumeCheckpoint(null);
     sealed.current = false;
     rewarded(false);
-    view(false);
     const ladder = mode === "Ladder";
     if (ladder)
       screen(
@@ -475,12 +465,10 @@ function GameApp() {
       reward: ladder ? signature(d, i) : [4, 6, 5][i],
     });
     restart(attempt + 1);
-    pause(false);
     end(null);
     go("");
   }
   function exit(quit = false) {
-    view(false);
     go(
       quit || game.mode === "Local"
         ? ""
@@ -490,7 +478,6 @@ function GameApp() {
     );
     setGame(null);
     end(null);
-    pause(false);
     pick(Math.min(d.rank, 9));
   }
   function finish(scores) {
@@ -516,12 +503,6 @@ function GameApp() {
     }
     end(scores);
   }
-  useEffect(() => {
-    if (reaction) {
-      const t = setTimeout(() => react(""), 2400);
-      return () => clearTimeout(t);
-    }
-  }, [reaction]);
   const difficulty = (
     <div className="tabs">
       {levels.map((l, i) => (
@@ -596,16 +577,7 @@ function GameApp() {
     localStorage.removeItem("biroAdmin");
     window.location.assign("/");
   }
-  const settings = (
-    <>
-      <button onClick={() => edit({ guide: !d.guide })}>
-        Aim guide · {d.guide ? "Long" : "Short"}
-      </button>
-      <button onClick={() => edit({ sound: !d.sound })}>
-        <Volume2 /> Sound {d.sound ? "on" : "off"}
-      </button>
-    </>
-  );
+  const matchProps = { api, sceneReady, d, edit };
   return (
     <main
       className={game || film ? "playing" : ""}
@@ -616,8 +588,6 @@ function GameApp() {
       <Suspense fallback={null}><Room
         venue={
           (film ? homeCourts[film.i] : undefined) ??
-          competition?.initial.venue ??
-          (page === "Online" ? 0 : undefined) ??
           game?.venue ??
           (page === "Venues"
             ? venue
@@ -625,7 +595,6 @@ function GameApp() {
               ? homeCourts[selected]
               : d.venue)
         }
-        firstBlood={page === "Friends" && friendRule === "firstblood"}
         api={api}
         player={result && (!win || paid) ? game.reward : d.pen}
         opponent={
@@ -658,31 +627,19 @@ function GameApp() {
             ? "elite"
             : film
               ? "film"
-              : competition
-                ? competition.initial.mode === 0
-                  ? "desk"
-                  : "contest"
-                : page === "Online" || page === "Friends"
-                  ? "contest"
-                : claiming
-                  ? "reward"
-                  : result
-                    ? "victory"
-                    : isMarket
-                      ? "market"
-                      : drawer
-                        ? modify
-                          ? "workshop"
-                          : "drawer"
-                        : game
-                          ? top
-                            ? "top"
-                            : "desk"
-                          : page === "Starter"
-                            ? "starter"
-                            : page === "Venues"
-                              ? "venue"
-                              : "home"
+              : claiming
+                ? "reward"
+                : result
+                  ? "victory"
+                  : isMarket
+                    ? "market"
+                    : drawer
+                      ? modify ? "workshop" : "drawer"
+                      : page === "Starter"
+                        ? "starter"
+                        : page === "Venues"
+                          ? "venue"
+                          : "home"
         }
         color={colors[page === "Starter" ? starter : d.pen]}
         onReady={() => setSceneReady(true)}
@@ -765,30 +722,21 @@ function GameApp() {
       )}
       {page === "Computer" &&
         (competition ? (
-          <Arena
+          <Match
             key={attempt}
-            api={api}
-            d={d}
-            preview={competition.options.preview}
-            initial={competition.initial}
-            sceneReady={sceneReady}
+            {...matchProps}
+            options={competition}
             quit={home}
-            complete={record}
-            again={() => begin(competition.options)}
+            finish={(_, state) => record(state)}
+            again={() => begin(competition)}
             menu={() => launch(null)}
           />
         ) : (
           <ModeSelect initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
-      {page === "Online" && <Online api={api} home={home} d={d} sceneReady={sceneReady} />}
+      {page === "Online" && <Online {...matchProps} home={home} />}
       {page === "Friends" && (
-        <Friends
-          d={d}
-          api={api}
-          sceneReady={sceneReady}
-          onBack={closeFriends}
-          onModeChange={setFriendRule}
-        />
+        <Friends {...matchProps} onBack={closeFriends} />
       )}
       {page === "Venues" && (
         <Venues
@@ -828,70 +776,49 @@ function GameApp() {
           }}
         />
       )}
-      {!film && game && !result && (
-        <>
-          <Match
-            key={attempt}
-            {...{ api, local, finish, top, sceneReady }}
-            photo={d.photo || face(d.avatar)}
-            rival={game.portrait}
-            name={d.name}
-            opponent={game.opponent}
-            venue={game.venue}
-            mod={d.mods[d.pen]}
-            playerPen={d.pen}
-            enemyPen={game.reward}
-            rank={game.mode === "Ladder" ? game.i : undefined}
-            level={game.level}
-            paused={paused || !!result}
-            sound={d.sound ? penSound : null}
-            guide={d.guide}
-            matchMode={game.mode}
-            playerReaction={reaction}
-            checkpoint={resumeCheckpoint}
-            onCheckpoint={saveMatchCheckpoint}
-          />
-          <div className="controls">
-            <ReactionControl onReact={react} />
-            <button aria-label="Pause" onClick={() => pause(true)}>
-              <Pause size={18} />
-            </button>
-            <button onClick={() => view(!top)}>
-              <Camera size={18} />
-              {top ? "Top view" : "Desk view"}
-            </button>
-          </div>
-          {reaction && (reaction.text ? <div className="playerBubble"><b>{d.name}</b><span>{reaction.text}</span></div> : <div className="emoji">{reaction.emoji}</div>)}
-        </>
+      {!film && game && !(result && game.mode === "Ladder") && (
+        <Match
+          key={attempt}
+          {...matchProps}
+          {...{ game, local, finish }}
+          options={{
+            kit: [d.pen],
+            mods: d.mods,
+            foe: game.reward,
+            venue: game.venue,
+            rivalMods: game.mode === "Ladder" ? { [game.reward]: equipment[game.i] } : {},
+            storyRank: game.mode === "Ladder" ? game.i : undefined,
+            level: Math.min(3, game.level + (game.mode === "Ladder" && game.i >= 6 ? 1 : 0)),
+            openingLevel: game.level,
+            moveLimit: null,
+          }}
+          checkpoint={resumeCheckpoint}
+          onCheckpoint={saveMatchCheckpoint}
+          resumePaused={game === resumeData?.game}
+          again={() => play(game.mode, game.i, paid || game.alreadyPaid)}
+          menu={!local ? () => exit() : undefined}
+          menuLabel="Back to Backbench Elite"
+          quit={() => exit(true)}
+        >
+          {paid && !local && (
+            <>
+              <Pen color={colors[game.reward]} />
+              <p>{pens[game.reward]} · +50 cheese · +50 rep</p>
+            </>
+          )}
+          {win && !paid && !local && <small>Rival already beaten · Reward claimed</small>}
+        </Match>
       )}
       {result && game.mode === "Ladder" && !claiming && !film && (
         <Result {...{ d, game, win, paid, result, edit, play, exit }} />
       )}
-      {((page &&
-        !hub &&
-        page !== "Ladder" &&
-        !drawer &&
-        page !== "Venues" &&
-        page !== "Starter" &&
-        !["Edit profile", "Story look"].includes(page)) ||
-        paused ||
-        (result && game.mode !== "Ladder")) &&
-        !claiming &&
-        !film && (
+      {page && !hub && !drawer && !claiming && !film &&
+        !["Ladder", "Venues", "Starter", "Edit profile", "Story look"].includes(page) && (
           <DuelDialog
-            variant={result ? "afterMatch" : paused ? "paused" : ""}
             articleClass={["Settings", "Profile"].includes(page) ? "settingsArticle" : ""}
-            ariaLabel={page || "Match"}
-            title={result
-              ? local
-                ? (win ? d.name : "Player 2") + " wins"
-                : win
-                  ? "Victory"
-                  : "Defeat"
-              : paused
-                ? "Paused"
-                : page}
-            onBack={!result ? back : undefined}
+            ariaLabel={page}
+            title={page}
+            onBack={back}
           >
               {page === "Profile" && (
                 <>
@@ -1101,47 +1028,6 @@ function GameApp() {
                   <p>Tap the camera to switch between desk and top views.</p>
                   <button className="cta" onClick={back}>
                     Got it
-                  </button>
-                </>
-              )}
-              {paused && (
-                <>
-                  <button className="cta" onClick={back}>
-                    Resume
-                  </button>
-                  {settings}
-                  <button onClick={() => exit(true)}>Quit match</button>
-                </>
-              )}
-              {result && (
-                <>
-                  <p>
-                    {d.name} {result.join(" – ")} {game.opponent}
-                  </p>
-                  {paid && !local && (
-                    <>
-                      <Pen color={colors[game.reward]} />
-                      <p>
-                        {pens[game.reward]} · +50 cheese{" "}
-                        {game.mode === "Practice" && "· +50 rep"}
-                      </p>
-                    </>
-                  )}
-                  {win && !paid && !local && (
-                    <small>Rival already beaten · Reward claimed</small>
-                  )}
-                  <button
-                    className="cta"
-                    onClick={() =>
-                      play(game.mode, game.i, paid || game.alreadyPaid)
-                    }
-                  >
-                    Rematch
-                  </button>
-                  <button onClick={() => exit()}>
-                    {game.mode === "Practice" || game.mode === "Ladder"
-                      ? "Back to Backbench Elite"
-                      : "Main menu"}
                   </button>
                 </>
               )}

@@ -4,7 +4,6 @@ export default function DuelDialog({
   title,
   children,
   variant = "",
-  contentClass = "",
   articleClass = "",
   ariaLabel = "Match",
   onBack,
@@ -18,7 +17,7 @@ export default function DuelDialog({
           </button>
         )}
         <h2>{title}</h2>
-        {contentClass ? <div className={contentClass}>{children}</div> : children}
+        {children}
       </article>
     </aside>
   );

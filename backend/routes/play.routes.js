@@ -1,3 +1,4 @@
+import { emojis, lines } from "../../frontend/src/game/reactions.js";
 import { models } from "../../frontend/src/data/pens.js";
 import express from "express";
 import { randomUUID, randomInt } from "node:crypto";
@@ -250,11 +251,10 @@ function createPlayRouter(
     }
     const seat = m.players.indexOf(p);
     if (action === "react") {
-      const emoji = String(input.emoji || "");
-      if (input.match !== m.id || !m.inviteCode || !["🔥", "😮", "😂", "👏"].includes(emoji))
+      const { emoji, text } = input;
+      if (input.match !== m.id || m.final || !(emojis.includes(emoji) || lines.includes(text)))
         throw Error("Reaction rejected");
-      m.reactions ||= [null, null];
-      m.reactions[seat] = { emoji, at: now };
+      m.reactions[seat] = emojis.includes(emoji) ? { emoji, at: now } : { text, at: now };
       return matchInfo(m, p, now);
     }
     if (action === "shoot") {

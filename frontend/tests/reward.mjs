@@ -1,12 +1,13 @@
-import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   channel: "chrome",
-  args: ["--enable-unsafe-swiftshader"],
+  timeout: 120000,
+  args: [process.env.LIGHTWEIGHT ? "--disable-webgl" : "--enable-unsafe-swiftshader"],
 });
 try {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  p.setDefaultTimeout(90000);
   const errors = [];
   p.on("pageerror", (err) => {
     errors.push(err);
@@ -20,17 +21,30 @@ try {
         owned: [0, 5],
       });
   });
-  // Stub only the match outcome, keeping the real ladder, scene, reward and save logic.
-  await p.route("**/pages/Match/Match.jsx*", (route) =>
-    route.fulfill({
-      contentType: "application/javascript",
-      body: 'import React from "/node_modules/.vite/deps/react.js"; export default function Match({finish}){return React.createElement("button",{style:{position:"fixed",top:200,zIndex:50},onClick:()=>finish([2,0])},"Finish test");}',
-    }),
-  );
+  // Start the decisive shot from an in-flight save. Exercise the actual
+  // simulation, playback, finish callback and award code on both wins.
+  async function finishRound() {
+    await p.waitForFunction(() => JSON.parse(sessionStorage.getItem("biroActiveMatch"))?.checkpoint?.state);
+    await p.evaluate(() => {
+      const save = JSON.parse(sessionStorage.biroActiveMatch);
+      const { state } = save.checkpoint;
+      state.score = [1, 0];
+      state.turn = 0;
+      Object.assign(state.pieces[0], { x: 300, y: 420, angle: -0.33 });
+      Object.assign(state.pieces[1], { x: 300, y: 125, angle: 0.12 });
+      save.checkpoint = {
+        state, shot: { index: 0, angle: -Math.PI / 2, power: 1, offset: 0 }, cursor: 5,
+      };
+      sessionStorage.biroActiveMatch = JSON.stringify(save);
+    });
+    await p.reload();
+    await p.locator(".game-loader").waitFor({ state: "detached" });
+    await click("Resume");
+  }
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
-  await dismissRegister(p);
+  await p.locator(".game-loader").waitFor({ state: "detached" });
   const click = (t) => p.getByText(t, { exact: true }).click();
-  await p.getByText(/Story/).first().click();
+  await p.locator(".story").click();
   await click("Practice for reputation");
   await p.keyboard.press("Escape");
   await click("Practice for reputation");
@@ -38,17 +52,17 @@ try {
   await click("Challenge Tobi");
   assert.equal(await p.locator(".filmTools button").count(), 1);
   await click("Skip");
-  await click("Finish test");
+  await finishRound();
   await click("Skip");
   await p.getByText("Added to My pens").waitFor();
-  await p.screenshot({ path: "/tmp/claim.jpg" });
+  await p.screenshot({ path: "../output/playwright/claim.jpg" });
   await click("Continue");
   await p.waitForTimeout(750);
-  await p.screenshot({ path: "../review/register/victory.jpg" });
+  await p.screenshot({ path: "../output/playwright/victory.jpg" });
   await p.getByRole("button", { name: /^Equip / }).click();
   await click("Rematch");
   await click("Skip");
-  await click("Finish test");
+  await finishRound();
   await click("Skip");
   await p.getByText(/Rival already beaten/).waitFor();
   const saved = await p.evaluate(() => JSON.parse(localStorage.biro1));
@@ -72,8 +86,23 @@ try {
     ...saved,
     revealed: 1,
   });
+  console.log("Story reward and rematch passed");
+  await click("Practice for reputation");
+  await p.getByRole("button", { name: /Theo/ }).click();
+  await finishRound();
+  await p.getByRole("dialog", { name: "Match results" }).waitFor();
+  const practice = await p.evaluate(() => JSON.parse(localStorage.biro1));
+  assert.equal(practice.rep, saved.rep + 50);
+  assert.equal(practice.cash, saved.cash + 50);
+  assert.ok(practice.owned.includes(4));
+  await click("Replay final shot");
+  await p.getByText("Instant replay").waitFor();
+  await click("Rematch");
+  await finishRound();
+  await p.getByText(/Rival already beaten/).waitFor();
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.biro1)), practice);
   assert.deepEqual(errors, []);
-  console.log("Story reward passed");
+  console.log("Practice reward, replay and rematch passed");
 } finally {
   await browser.close();
 }

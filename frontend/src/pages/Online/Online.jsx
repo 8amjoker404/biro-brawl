@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
-import Arena from "../Arena/Arena";
+import Match from "../Match/Match";
 import { connect, send } from "../../lib/session";
-export default function Online({ d, api, home, sceneReady }) {
+export default function Online({ d, edit, api, home, sceneReady }) {
   const [info, set] = useState({}),
     [status, report] = useState("Connecting…"),
     [queue, select] = useState(null);
@@ -72,18 +72,13 @@ export default function Online({ d, api, home, sceneReady }) {
   }
   if (info.id)
     return (
-      <Arena
+      <Match
         key={info.id}
-        api={api}
-        sceneReady={sceneReady}
-        d={d}
+        {...{ api, sceneReady, d, edit }}
         online={info}
         error={status}
         quit={back}
-        sendReaction={(emoji) => act("react", { emoji, match: info.id })}
-        submit={(shot) =>
-          act("shoot", { shot, match: info.id, serial: info.state.serial })
-        }
+        request={act}
       />
     );
   return (
