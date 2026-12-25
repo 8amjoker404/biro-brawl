@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Matter from "matter-js";
-import { round, impulse, shoot } from "../src/game/physics.js";
+import { round, impulse, shoot, forceResponse, flickPower } from "../src/game/physics.js";
+test("full flick travel reaches 100% normalized force", () => {
+  assert.equal(flickPower(3, 1440, 900), 0);
+  assert.equal(flickPower(112, 1440, 900), 1);
+  assert.equal(forceResponse(1), 1);
+});
 test("grip position changes spin and launch speed", () => {
   const [p] = round(0, 0, 0).pens;
   const flick = (offset, power = 1) => impulse(p, -Math.PI / 2, power, offset);

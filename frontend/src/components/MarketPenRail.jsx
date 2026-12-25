@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as T from "three";
 import { penModel } from "../scenes/penModel";
+import "./MarketPenRail.css";
 
 export default function MarketPenRail({ items, selectedIndex, onSelect }) {
   const canvas = useRef(null);

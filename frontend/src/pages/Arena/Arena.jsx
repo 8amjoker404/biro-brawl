@@ -15,7 +15,7 @@ import {
 import { venues } from "../../data/venues";
 import { tune } from "../../data/pens";
 import { penSound } from "../../lib/audio";
-import { edgeInfo } from "../../game/physics";
+import { edgeInfo, flickPower } from "../../game/physics";
 import FlickHand from "../../components/FlickHand";
 import ShotCue from "../../components/ShotCue";
 import RoundBar from "../../components/RoundBar";
@@ -367,8 +367,7 @@ export default function Arena({
       dx = g.sx - e.clientX,
       dy = g.sy - e.clientY,
       distance = Math.hypot(dx, dy),
-      travel = Math.max(72, Math.min(112, innerHeight * 0.15, innerWidth * 0.32)),
-      amount = clamp((distance - 3) / (travel - 3), 0, 1),
+      amount = flickPower(distance, innerWidth, innerHeight),
       theta = m === 0 && distance >= 3
         ? (() => {
             const a = api.current.point({ clientX: g.sx, clientY: g.sy });

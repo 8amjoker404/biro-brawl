@@ -14,7 +14,7 @@ import { choose, start } from "../../game/competition.js";
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import Matter from "matter-js";
 
-import { braking, round, impulse, shoot, fall, edgeInfo, unsupported } from "../../game/physics";
+import { braking, round, impulse, shoot, fall, edgeInfo, unsupported, flickPower } from "../../game/physics";
 const { Engine, Body } = Matter;
 export default function Match({
   name,
@@ -630,14 +630,7 @@ export default function Match({
     const dx = grip.x - e.clientX,
       dy = grip.y - e.clientY;
     const distance = Math.hypot(dx, dy);
-    const travel = Math.max(72, Math.min(112, innerHeight * 0.15, innerWidth * 0.32));
-    const power = Math.max(
-      0,
-      Math.min(
-        1,
-        (distance - 3) / (travel - 3),
-      ),
-    );
+    const power = flickPower(distance, innerWidth, innerHeight);
     // Cast a short ray in the flick direction to avoid perspective distortion near the horizon.
     const a = api.current.point({ clientX: grip.x, clientY: grip.y });
     const b = api.current.point({

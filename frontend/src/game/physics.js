@@ -12,6 +12,10 @@ export function forceResponse(power) {
   const level = 0.1 + force * 0.9;
   return level * level * (3 - 2 * level);
 }
+export function flickPower(distance, width, height) {
+  const travel = Math.max(72, Math.min(112, height * 0.15, width * 0.32));
+  return Math.max(0, Math.min(1, (distance - 3) / (travel - 3)));
+}
 export function round(
   first,
   index,

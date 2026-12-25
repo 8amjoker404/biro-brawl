@@ -234,6 +234,250 @@
   border-radius: 8px;
   transform: rotate(-10deg);
 }
+.difficultySetup {
+  width: min(1120px, calc(100vw - 40px));
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+}
+.difficultySetup > h2 {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 48px);
+}
+.difficultyHeading {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 2px;
+}
+.difficultyHeading small {
+  color: #ffad69;
+  font: 800 12px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.difficultyHeading p {
+  margin: 0;
+  color: #dcc8b3;
+}
+.difficultyCards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.difficultyCard {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: clamp(190px, 30vh, 290px);
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #fff2;
+  border-radius: 13px;
+  background: #282321;
+  text-align: left;
+  isolation: isolate;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+.setup button.difficultyCard {
+  display: block;
+  padding: 0;
+  border-radius: 13px;
+  background: #282321;
+  box-shadow: none;
+  font: inherit;
+  text-transform: none;
+}
+.difficultyCard:hover {
+  transform: translateY(-3px);
+  border-color: #ffb36e88;
+}
+.difficultyCard[aria-pressed="true"] {
+  transform: translateY(-4px);
+  border-color: #ff9a48;
+  box-shadow: 0 0 0 2px #ff9a4838, 0 14px 30px #0008;
+}
+.difficultyCard:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.difficultyCard img,
+.difficultyShade {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.difficultyCard img {
+  object-fit: cover;
+  object-position: center top;
+  transition: transform 260ms ease;
+}
+.difficultyCard:hover img,
+.difficultyCard[aria-pressed="true"] img {
+  transform: scale(1.045);
+}
+.difficultyShade {
+  z-index: -1;
+  background: linear-gradient(180deg, #100c0c05 22%, #100c0c20 48%, #100c0cf2 100%);
+}
+.difficultyCopy {
+  position: absolute;
+  right: 10px;
+  bottom: 22px;
+  left: 11px;
+  display: grid;
+  gap: 3px;
+}
+.difficultyCopy small {
+  color: #ffb477;
+  font: 800 11px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.difficultyCopy b {
+  color: #fff4df;
+  font: 400 clamp(21px, 2.4vw, 32px)/1 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.difficultyCopy span {
+  color: #e0d2c1;
+  font: 600 12px/1.2 Barlow, sans-serif;
+}
+.difficultyPips {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  left: 10px;
+  display: flex;
+  gap: 4px;
+}
+.difficultyPips i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: #fff3;
+}
+.difficultyPips i.lit {
+  background: #ff9a48;
+}
+.difficultyCheck {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff9a48;
+  color: #17110d;
+  font: 900 14px Barlow, sans-serif;
+}
+.difficultyDailyNote {
+  color: #ffbc80;
+  text-align: center;
+}
+.difficultyContinue {
+  width: min(420px, 90%);
+  min-height: 58px;
+  margin: 2px auto 0;
+  font-size: 24px;
+}
+.modePenPicker {
+  display: grid;
+  gap: 10px;
+}
+.modePenHeading {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.modePenHeading button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 7px;
+}
+.setup .modePenHeading button {
+  display: grid;
+  justify-content: center;
+  padding: 7px;
+}
+.modePenHeading div {
+  display: grid;
+  gap: 2px;
+}
+.modePenHeading b {
+  font: 400 25px/1 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.modePenHeading small,
+.modePenHint {
+  color: #d4c1ae;
+  font: 600 13px/1.3 Barlow, sans-serif;
+}
+.modePenPicker .market-mini-rail {
+  height: clamp(120px, 20vh, 176px);
+  flex-basis: auto;
+  overflow: hidden;
+  border: 1px solid #fff2;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #271f1de8, #100d0de8);
+}
+.modePenPicker .market-mini-selectors button {
+  font: 800 12px "Barlow Condensed", sans-serif;
+}
+.setup .modePenPicker .market-mini-selectors button {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 2px 3px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-transform: none;
+}
+.modePenHint {
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .difficultySetup {
+    width: calc(100vw - 32px);
+    max-height: calc(100dvh - 100px);
+    margin-top: 2vh;
+  }
+  .difficultyCards {
+    display: flex;
+    overflow-x: auto;
+    gap: 9px;
+    padding: 4px 3px 10px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  .difficultyCard {
+    flex: 0 0 clamp(150px, 44vw, 195px);
+    min-height: clamp(188px, 27vh, 260px);
+    scroll-snap-align: center;
+  }
+  .difficultyCopy span {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .difficultyCard,
+  .difficultyCard img {
+    transition: none;
+  }
+}
 .arena {
   overflow: hidden;
   user-select: none;
