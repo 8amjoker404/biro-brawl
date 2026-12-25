@@ -78,7 +78,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       });
 
       // Each API feature is mounted from its own route module.
-      app.use("/api/play", createPlayRouter(process.env.BIRO_DB));
+      app.use("/api/play", createPlayRouter(
+        process.env.BIRO_DB || path.join(here, "biro.sqlite"),
+      ));
       app.use("/api/auth", authRouter);
       app.use("/api/users", userRouter);
       app.use("/api/admin", adminRouter);

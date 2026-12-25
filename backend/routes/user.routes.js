@@ -13,6 +13,28 @@ const schedule = [
   { mystery: true },
 ];
 const digest = (value) => createHash("sha256").update(value).digest("hex");
+const progressionDefaults = {
+  wins: 0,
+  trophies: 0,
+  cash: 0,
+  owned: [0],
+  skins: [],
+  rank: 0,
+  rep: 0,
+  level: 1,
+  started: false,
+  eliteWins: [],
+  encounters: [],
+  bellStarted: false,
+};
+const progressionKeys = Object.keys(progressionDefaults);
+
+function withProgression(current, incoming) {
+  const save = { ...incoming };
+  for (const key of progressionKeys)
+    save[key] = current?.[key] ?? progressionDefaults[key];
+  return save;
+}
 
 function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.com") {
   const userRouter = express.Router();
@@ -125,10 +147,17 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
 
   // PUT /api/users/me/save
   userRouter.put("/me/save", authenticate, async (req, res) => {
-    const save = req.body?.save;
-    if (!save || typeof save !== "object" || Array.isArray(save))
+    const incoming = req.body?.save;
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
       return res.status(400).json({ error: "Invalid save data" });
     try {
+      const [rows] = await pool.execute(
+        "SELECT save_data FROM user_saves WHERE user_id=?",
+        [req.user.id],
+      );
+      let current = rows[0]?.save_data || null;
+      if (typeof current === "string") current = JSON.parse(current);
+      const save = withProgression(current, incoming);
       await pool.execute(
         `INSERT INTO user_saves (user_id, save_data) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE save_data=VALUES(save_data), updated_at=UTC_TIMESTAMP()`,
@@ -143,10 +172,11 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
 
   // POST /api/users/me/reset
   userRouter.post("/me/reset", authenticate, async (req, res) => {
-    const save = req.body?.save;
-    if (!save || typeof save !== "object" || Array.isArray(save))
+    const incoming = req.body?.save;
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
       return res.status(400).json({ error: "Invalid reset data" });
     try {
+      const save = withProgression(null, incoming);
       await pool.execute(
         `INSERT INTO user_saves (user_id, save_data) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE save_data=VALUES(save_data), updated_at=UTC_TIMESTAMP()`,

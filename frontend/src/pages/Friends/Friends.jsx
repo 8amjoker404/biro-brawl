@@ -20,7 +20,9 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
   const [info, setInfo] = useState(null);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [pendingAction, setPendingAction] = useState(false);
   const pending = useRef(false);
+  const invitationCode = invitation?.code;
 
   useEffect(() => {
     if (!joinCode) return;
@@ -51,10 +53,10 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
       }
     })();
     return () => { active = false; };
-  }, [joinCode]);
+  }, [joinCode, d.name, d.pen, d.mods]);
 
   useEffect(() => {
-    if (step !== "waiting" || !invitation) return;
+    if (step !== "waiting" || !invitationCode) return;
     let active = true;
     let timer;
     const poll = async () => {
@@ -75,11 +77,12 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
     };
     timer = setTimeout(poll, 500);
     return () => { active = false; clearTimeout(timer); };
-  }, [step, invitation?.code]);
+  }, [step, invitationCode]);
 
   async function createInvite() {
     if (pending.current) return;
     pending.current = true;
+    setPendingAction(true);
     setMessage("");
     try {
       await connect();
@@ -97,6 +100,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
       setMessage(error.message || "Could not create an invite. Check the server and try again.");
     } finally {
       pending.current = false;
+      setPendingAction(false);
     }
   }
 
@@ -130,7 +134,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
 
   async function leave() {
     if (invitation || info) {
-      try { await send({ action: "leave" }); } catch {}
+      try { await send({ action: "leave" }); } catch { /* The server may already have expired the room. */ }
     }
     onBack();
   }
@@ -138,6 +142,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
   async function act(action, extra = {}) {
     if (pending.current) return null;
     pending.current = true;
+    setPendingAction(true);
     try {
       const result = await send({ action, ...extra });
       if (result.id) setInfo(result);
@@ -147,6 +152,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
       return null;
     } finally {
       pending.current = false;
+      setPendingAction(false);
     }
   }
 
@@ -189,7 +195,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
               </button>
             ))}
           </div>
-          <button className="friendPrimary" disabled={pending.current} onClick={createInvite}>Create invite link</button>
+          <button className="friendPrimary" disabled={pendingAction} onClick={createInvite}>Create invite link</button>
         </div>
       )}
       {step === "waiting" && invitation && (

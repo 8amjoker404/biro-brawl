@@ -34,6 +34,6 @@ Story continues into Backbench Elite after onboarding. Practice earns reputation
 
 ## Verification
 
-See the [browser captures and test notes](review/navigation/README.md). From frontend, run `node --test tests/*.test.mjs` for the simulation and HTTP suites. With the built server running, set GAME_URL to its address and run `FULL=1 node tests/navigation.mjs` and `node tests/online.mjs` on an isolated test server. The story reward test uses the Vite dev server because it replaces the match outcome module.
+See [review capture instructions](review/README.md). From frontend, run `node --test tests/*.test.mjs` for the simulation and HTTP suites. With the built server running, set GAME_URL to its address and run `FULL=1 node tests/navigation.mjs` and `node tests/online.mjs` on an isolated test server. The story reward test uses the Vite dev server because it replaces the match outcome module.
 
-With GAME_URL pointing at a running test instance, run `node tests/elite.mjs` for story navigation and `node tests/week.mjs` for seven touch claims and customization. The latter forwards API requests to a temporary server whose clock advances between claims. See the [register and rival captures](review/register/).
+With GAME_URL pointing at a running test instance, run `node tests/elite.mjs` for story navigation and `node tests/week.mjs` for seven touch claims and customization. The latter forwards API requests to a temporary server whose clock advances between claims.

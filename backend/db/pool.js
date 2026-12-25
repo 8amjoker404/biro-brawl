@@ -22,12 +22,6 @@ async function createPool(env = process.env) {
     INDEX users_email_idx (email)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await pool.execute("ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL");
-  const [passwordColumns] = await pool.execute(
-    `SELECT COUNT(*) AS count FROM information_schema.columns
-     WHERE table_schema=DATABASE() AND table_name='users' AND column_name='password_hash'`,
-  );
-  if (Number(passwordColumns[0].count) > 0)
-    await pool.execute("ALTER TABLE users DROP COLUMN password_hash");
   const [emailIndexes] = await pool.execute(
     `SELECT COUNT(*) AS count FROM information_schema.statistics
      WHERE table_schema=DATABASE() AND table_name='users'

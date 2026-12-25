@@ -1,5 +1,5 @@
 import { rivals } from "../../data/catalog";
-import { useState, useEffect, useRef, useEffectEvent } from "react";
+import { useState, useEffect, useRef, useEffectEvent, useCallback } from "react";
 import { Camera, Pause, RotateCcw } from "lucide-react";
 import {
   choose,
@@ -77,7 +77,7 @@ export default function Arena({
   const sound = (event) => {
     if (d.sound) penSound(event);
   };
-  const name = (i) =>
+  const name = useCallback((i) =>
     online
       ? online.names[m === 2 ? i % 2 : i]
       : i === 0
@@ -86,7 +86,7 @@ export default function Arena({
           ? names[i]
           : [4, 6].includes(m)
             ? rivals[Math.min(9, s.score[0])]
-            : names[1];
+            : names[1], [online, m, d.name, s.score]);
   function begin(out, replay = false) {
     drag.current = null;
     draw(null);
@@ -180,7 +180,7 @@ export default function Arena({
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(id);
     };
-  }, [s, movie, intro, paused, api, d.sound]);
+  }, [s, movie, intro, paused, api, d.sound, name]);
   const sync = useEffectEvent(() => {
     const next = online.state;
     if (next.serial === s.serial + 1 && online.shot && !online.shot.timeout) {

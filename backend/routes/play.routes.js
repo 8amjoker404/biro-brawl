@@ -3,6 +3,7 @@ import express from "express";
 import { randomUUID, randomInt } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import attendance from "../attendance.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 import {
   start,
   legal,
@@ -275,7 +276,11 @@ function createPlayRouter(
     });
   });
 
-  router.post("/", (req, res) => {
+  const limitGuestRegistration = rateLimit({ limit: 12, windowMs: 15 * 60 * 1000 });
+  router.post("/", (req, res, next) => {
+    if (req.body?.action === "register") return limitGuestRegistration(req, res, next);
+    return next();
+  }, (req, res) => {
     try {
       if (!req.is("application/json")) throw Error("Expected JSON");
       return res.json(handle(req.body));

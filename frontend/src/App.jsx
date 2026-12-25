@@ -15,7 +15,7 @@ import { models } from "./data/pens";
 const allPens = models.map((p) => p.id);
 import { venues, homeCourts } from "./data/venues";
 import Venues from "./pages/Venues/Venues";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import {
   ArrowLeft,
   Volume2,
@@ -27,7 +27,6 @@ import {
   MapPin,
 } from "lucide-react";
 import Match from "./pages/Match/Match";
-import Room from "./scenes/Room";
 import { Pen } from "./components/Pen";
 import "./styles/App.css";
 import {
@@ -43,11 +42,12 @@ import Look from "./pages/Look/Look";
 import Starter from "./pages/Starter/Starter";
 import Ladder from "./pages/Ladder/Ladder";
 import Home from "./pages/Home/Home";
-import BlackMarket from "./pages/BlackMarket/BlackMarket";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
-import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import { loadAccount, logoutAccount, resetAccountSave, saveAccount } from "./lib/auth";
+const Room = lazy(() => import("./scenes/Room"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard/AdminDashboard"));
+const BlackMarket = lazy(() => import("./pages/BlackMarket/BlackMarket"));
 const initial = {
   name: "Guest",
   wins: 0,
@@ -67,8 +67,13 @@ const initial = {
 };
 const activeMatchKey = "biroActiveMatch";
 export default function App() {
-  if (window.location.pathname === "/lia/admin-dashboard") return <AdminDashboard />;
+  if (window.location.pathname === "/lia/admin-dashboard")
+    return <Suspense fallback={null}><AdminDashboard /></Suspense>;
   if (["/lia", "/signin"].includes(window.location.pathname)) return <SignIn />;
+  return <GameApp />;
+}
+
+function GameApp() {
   const [sceneReady, setSceneReady] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
@@ -129,10 +134,20 @@ export default function App() {
           localStorage.setItem("biroAdminToken", token);
           localStorage.setItem("biroAdmin", JSON.stringify({ email: account.user.email }));
         }
-        if (!localSaveAtStart.current && account.save) {
-          save(migrate({ ...initial, ...account.save }));
-          localSaveAtStart.current = true;
+        const ownerId = String(account.user?.id ?? "");
+        const local = JSON.parse(localStorage.getItem("biro1") || "null");
+        const localOwner = local?.ownerId == null ? null : String(local.ownerId);
+        if (localOwner && localOwner !== ownerId) {
+          const next = account.save ? migrate({ ...initial, ...account.save }) : migrate(initial);
+          save({ ...next, ownerId });
+        } else if (local) {
+          save({ ...migrate({ ...initial, ...local }), ownerId });
+        } else if (account.save) {
+          save({ ...migrate({ ...initial, ...account.save }), ownerId });
+        } else {
+          save({ ...initial, ownerId });
         }
+        localSaveAtStart.current = true;
       })
       .catch(() => {})
       .finally(() => {
@@ -145,6 +160,9 @@ export default function App() {
     localStorage.setItem("biro1", JSON.stringify(d));
     const token = localStorage.getItem("biroAuthToken");
     if (!token) return;
+    const user = JSON.parse(localStorage.getItem("biroAuthUser") || "null");
+    const ownerId = d.ownerId == null ? null : String(d.ownerId);
+    if (!user?.id || ownerId !== String(user.id)) return;
     pendingAccountSave.current = { token, save: d };
     const timer = setTimeout(() => void flushAccountSave(), 1200);
     return () => clearTimeout(timer);
@@ -184,7 +202,7 @@ export default function App() {
   const [resumeCheckpoint, setResumeCheckpoint] = useState(
     () => resumeData?.checkpoint ?? null,
   );
-  const [page, go] = useState(() => {
+  const [page, setPage] = useState(() => {
     if (new URLSearchParams(window.location.search).has("join")) return "Friends";
     const openOnline = sessionStorage.getItem("biroOpenOnline") === "1";
     sessionStorage.removeItem("biroOpenOnline");
@@ -196,9 +214,10 @@ export default function App() {
     [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [film, screen] = useState(null);
-  useEffect(() => {
-    if (page !== "Settings") armReset(false);
-  }, [page]);
+  const go = (next) => {
+    if (next !== "Settings") armReset(false);
+    setPage(next);
+  };
   const [starter, selectStarter] = useState(4);
   const [venue, preview] = useState(d.venue),
     [origin, returnTo] = useState("");
@@ -557,6 +576,7 @@ export default function App() {
     const token = localStorage.getItem("biroAuthToken");
     pendingAccountSave.current = null;
     const clearLocalSession = () => {
+      localStorage.removeItem("biro1");
       localStorage.removeItem("biroAuthToken");
       localStorage.removeItem("biroAuthUser");
       localStorage.removeItem("biroAdminToken");
@@ -583,7 +603,7 @@ export default function App() {
         if (!film && d.sound && e.target.closest("button")) penSound("button");
       }}
     >
-      <Room
+      <Suspense fallback={null}><Room
         venue={
           (film ? homeCourts[film.i] : undefined) ??
           competition?.initial.venue ??
@@ -651,7 +671,7 @@ export default function App() {
         }
         color={colors[page === "Starter" ? starter : d.pen]}
         onReady={() => setSceneReady(true)}
-      />
+      /></Suspense>
       {showLoader && (
         <div
           className={`game-loader${sceneReady && minimumLoadTimeElapsed ? " is-leaving" : ""}`}
@@ -701,7 +721,7 @@ export default function App() {
         />
       )}
       {isMarket ? (
-        <BlackMarket
+        <Suspense fallback={null}><BlackMarket
           d={d}
           edit={edit}
           id={model}
@@ -709,7 +729,7 @@ export default function App() {
           rotate={rotate}
           back={back}
           setPreview={setMarketPreview}
-        />
+        /></Suspense>
       ) : (
         drawer && (
           <Collection

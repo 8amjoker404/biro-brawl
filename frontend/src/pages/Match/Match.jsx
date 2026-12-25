@@ -574,6 +574,8 @@ export default function Match({
     mod,
     playerPen,
     enemyPen,
+    name,
+    opponent,
   ]);
   function grab(e) {
     if (

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import Room from "../../scenes/Room";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import {
   adminSignIn,
   errorMessage,
   googleSignIn,
 } from "../../lib/auth";
+
+const Room = lazy(() => import("../../scenes/Room"));
 
 export default function SignIn() {
   const roomApi = useRef(null);
@@ -19,6 +20,26 @@ export default function SignIn() {
   const googleAvailable =
     Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) &&
     googleOrigins.includes(window.location.origin);
+
+  function finishPlayerLogin(data) {
+    localStorage.setItem("biroAuthToken", data.token);
+    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    if (data.isAdmin) {
+      localStorage.setItem("biroAdminToken", data.token);
+      localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
+    }
+    if (new URLSearchParams(window.location.search).get("intent") === "online")
+      sessionStorage.setItem("biroOpenOnline", "1");
+    window.location.assign("/");
+  }
+
+  function finishAdminLogin(data) {
+    localStorage.setItem("biroAuthToken", data.token);
+    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    localStorage.setItem("biroAdminToken", data.token);
+    localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
+    window.location.assign("/lia/admin-dashboard");
+  }
 
   useEffect(() => {
     if (!googleAvailable) return;
@@ -74,26 +95,6 @@ export default function SignIn() {
     };
   }, [adminRoute, googleAvailable]);
 
-  function finishPlayerLogin(data) {
-    localStorage.setItem("biroAuthToken", data.token);
-    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
-    if (data.isAdmin) {
-      localStorage.setItem("biroAdminToken", data.token);
-      localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
-    }
-    if (new URLSearchParams(window.location.search).get("intent") === "online")
-      sessionStorage.setItem("biroOpenOnline", "1");
-    window.location.assign("/");
-  }
-
-  function finishAdminLogin(data) {
-    localStorage.setItem("biroAuthToken", data.token);
-    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
-    localStorage.setItem("biroAdminToken", data.token);
-    localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
-    window.location.assign("/lia/admin-dashboard");
-  }
-
   async function submit(event) {
     event.preventDefault();
     setError("");
@@ -112,7 +113,7 @@ export default function SignIn() {
 
   return (
     <main style={mainStyle}>
-      <Room
+      <Suspense fallback={null}><Room
         api={roomApi}
         mode="home"
         color="#ff772f"
@@ -124,7 +125,7 @@ export default function SignIn() {
         selected={0}
         rot={0}
         venue={0}
-      />
+      /></Suspense>
       <div style={sceneShadeStyle} aria-hidden="true" />
       <section style={cardStyle}>
         <p style={brandStyle}>BIRO BRAWL</p>

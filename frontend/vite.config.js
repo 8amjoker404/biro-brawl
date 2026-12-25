@@ -12,4 +12,19 @@ export default defineConfig({
   },
   devtools: { apply: false },
   plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "three",
+              test: /node_modules[\\/]three[\\/]/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
 });

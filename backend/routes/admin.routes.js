@@ -1,6 +1,7 @@
 import express from "express";
 import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { requireAdminSession } from "../middleware/adminAuth.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -15,7 +16,7 @@ function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
   const adminRouter = express.Router();
 
   // POST /api/admin/auth/login
-  adminRouter.post("/auth/login", async (req, res) => {
+  adminRouter.post("/auth/login", rateLimit({ limit: 5, windowMs: 15 * 60 * 1000 }), async (req, res) => {
     const email = String(req.body?.email || "").trim().toLowerCase();
     if (!adminEmail)
       return res.status(503).json({ error: "Admin login is not configured" });

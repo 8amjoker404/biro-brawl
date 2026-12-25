@@ -48,7 +48,7 @@ function countdown(milliseconds) {
 }
 export default function Attendance({ d, save }) {
   const [data, set] = useState(null),
-    [remaining, setRemaining] = useState(0),
+    [tick, setTick] = useState(0),
     [error, fail] = useState(false),
     [busy, wait] = useState(false),
     [open, show] = useState(false);
@@ -74,6 +74,7 @@ export default function Attendance({ d, save }) {
       if (!status.calendar) throw Error();
       save((old) => syncRegister(old, status.grants));
       set(status);
+      setTick(0);
       if (
         !status.claimed &&
         sessionStorage.dismissedRegister !== String(status.day)
@@ -109,12 +110,12 @@ export default function Attendance({ d, save }) {
   }, [open]);
   useEffect(() => {
     if (!data) return;
-    setRemaining(data.refreshIn);
-    const timer = setInterval(() => {
-      setRemaining((value) => Math.max(0, value - 1000));
-    }, 1000);
+    const timer = setInterval(() => setTick((value) => value + 1), 1000);
     return () => clearInterval(timer);
   }, [data]);
+  const remaining = data
+    ? Math.max(0, data.refreshIn - tick * 1000)
+    : 0;
   function dismiss() {
     if (data) sessionStorage.dismissedRegister = String(data.day);
     show(false);

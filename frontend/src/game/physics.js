@@ -2,7 +2,7 @@ import { tune } from "../data/pens.js";
 import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
-export const braking = 1.65;
+export const braking = 14;
 // Human input is kept on the familiar 10–100% scale. A smooth response curve
 // makes every step useful: low forces can reposition, while the top end still
 // has enough impulse for decisive collisions and ring-outs.

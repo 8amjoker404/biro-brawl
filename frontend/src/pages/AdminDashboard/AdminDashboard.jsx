@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Activity, ArrowLeft, CalendarDays, Database, LogOut, RefreshCw,
+  ArrowLeft, CalendarDays, Database, LogOut, RefreshCw,
   Search, Users, Save,
 } from "lucide-react";
 import { errorMessage, loadAdminDashboard, loadAdminUsers } from "../../lib/auth";
@@ -16,13 +16,15 @@ export default function AdminDashboard() {
   const [playersLoading, setPlayersLoading] = useState(false);
   const [playersError, setPlayersError] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async (showLoading = true) => {
     if (!token) {
       window.location.replace("/lia");
       return;
     }
-    setLoading(true);
-    setError("");
+    if (showLoading) {
+      setLoading(true);
+      setError("");
+    }
     try {
       setData(await loadAdminDashboard(token));
     } catch (cause) {
@@ -37,9 +39,12 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [token]);
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => void refresh(false), 0);
+    return () => clearTimeout(timer);
+  }, [refresh]);
 
   useEffect(() => {
     if (tab !== "players" || !token) return;

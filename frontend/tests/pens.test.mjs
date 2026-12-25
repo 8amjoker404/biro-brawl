@@ -44,16 +44,12 @@ test("compound contact surfaces follow every model and shifted balance point", (
   for (const { id } of models)
     for (const weight of [-1, 0, 1]) {
       const p = round(0, 0, 0, [id, 0], 0, { weight, wrap: true }).pens[0];
-      const longitudinal = p.parts
-        .slice(1)
-        .flatMap((part) =>
-          part.vertices.map(
-            (v) =>
-              (v.x - p.position.x) * Math.cos(p.angle) +
-              (v.y - p.position.y) * Math.sin(p.angle) +
-              p.spec.balance,
-          ),
-        );
+      const longitudinal = p.vertices.map(
+        (v) =>
+          (v.x - p.position.x) * Math.cos(p.angle) +
+          (v.y - p.position.y) * Math.sin(p.angle) +
+          p.spec.comOffset,
+      );
       assert.ok(Math.abs(Math.min(...longitudinal) + p.spec.length / 2) < 1e-6);
       assert.ok(Math.abs(Math.max(...longitudinal) - p.spec.length / 2) < 1e-6);
     }
