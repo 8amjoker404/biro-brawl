@@ -405,7 +405,7 @@ export default function Arena({
       offset: offset * spec.length * 0.0045 - spec.balance,
     };
   }
-  const title = preview ? "Practice flick" : online?.kind || modes[m][0],
+  const title = preview ? "Practice flick" : firstBlood ? "First Blood" : online?.kind || modes[m][0],
     stats = s.stats[seat];
   const duelPrompt =
     error ||
