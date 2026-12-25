@@ -138,7 +138,8 @@ function build(canvas, onReady) {
   let lastCameraFrame = 0,
     switchView;
   let contestRotation = false,
-    contestRotationStarted = 0;
+    contestRotationStarted = 0,
+    contestTop = false;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
     marketSelection = null,
@@ -222,6 +223,7 @@ function build(canvas, onReady) {
       h = canvas.clientHeight,
       a = w / h;
     if (!w || !h) return;
+    const mobile = a < 0.95;
     if (
       cam.aspect !== a ||
       canvas.height !== Math.floor(h * renderer.getPixelRatio())
@@ -324,6 +326,63 @@ function build(canvas, onReady) {
       tray(0, selected, collection, mods, 0);
       if (!items?.[0]?.[8]) return;
       const many = items.length > 2;
+      if (!many) {
+        const [x, z] = items[focus],
+          [u, v] = items[1 - focus],
+          gap = Math.hypot(u - x, v - z),
+          d = Math.max(358 / a, 450, gap * 1.34 + 250),
+          tilt = mobile ? 0.93 : 0.79;
+        if (!travelling) lockedYaw = Math.atan2(x - u, z - v);
+        moving = travelling;
+        const aim = contestTop
+            ? new T.Vector3()
+            : new T.Vector3((x + u) * 0.5, 8, (z + v) * 0.5),
+          topDistance = mobile ? Math.max(1580, 870 / a) : Math.max(970, 1500 / a),
+          desired = contestTop
+            ? new T.Vector3(0, topDistance, 0)
+            : new T.Vector3(
+                d * Math.sin(tilt) * Math.sin(lockedYaw),
+                d * Math.cos(tilt),
+                d * Math.sin(tilt) * Math.cos(lockedYaw),
+              ).add(aim);
+        target.copy(aim);
+        if (entry < 1 && !reduced.matches) {
+          duelCamera(cam, [items[focus], items[1 - focus]], entry, desired, aim);
+        } else if (previousMode !== mode || contestTop || reduced.matches) {
+          cam.position.copy(desired);
+          cam.lookAt(aim);
+        } else {
+          const now = performance.now(),
+            dt = Math.min(0.05, (now - lastCameraFrame) / 1000);
+          lastCameraFrame = now;
+          const k = 1 - Math.exp(-10 * dt);
+          target.lerp(aim, k);
+          const delta = cam.position.clone().sub(target),
+            angle = Math.atan2(delta.x, delta.z),
+            diff = Math.atan2(Math.sin(lockedYaw - angle), Math.cos(lockedYaw - angle)),
+            theta = angle + T.MathUtils.clamp(diff * (1 - Math.exp(-6 * dt)), -4 * dt, 4 * dt),
+            range = T.MathUtils.lerp(delta.length(), d, k);
+          cam.position.set(
+            range * Math.sin(tilt) * Math.sin(theta),
+            range * Math.cos(tilt),
+            range * Math.sin(tilt) * Math.cos(theta),
+          ).add(target);
+          cam.lookAt(target);
+          if (cam.position.distanceTo(desired) > 1 || target.distanceTo(aim) > 0.4)
+            frame = requestAnimationFrame(() => paint());
+        }
+        pens.forEach((p, i) => {
+          const pose = items[i];
+          p.visible = !!pose && !pose[9];
+          if (!p.visible) return;
+          const [px, pz, r, drop, pitch, , roll, id, mod, , damage, crackedPart] = pose;
+          p.userData.build(id, { ...mod, damage, crackedPart });
+          p.userData.place(px, pz, -r, roll, 1, 0, 0, pitch, drop);
+        });
+        previousMode = mode;
+        draw();
+        return;
+      }
       const portrait = a < 0.85;
       const height = many
         ? Math.max(1280, portrait ? 840 / a : 1520 / a)
@@ -395,7 +454,6 @@ function build(canvas, onReady) {
       return;
     }
     const game = mode === "desk" || mode === "top";
-    const mobile = a < 0.95;
 
     let replay;
     if (preview) {
@@ -676,7 +734,7 @@ function build(canvas, onReady) {
       const restore = entry < 1 && t === 1;
       entry = t;
       if (restore) previousMode = undefined;
-      if (last && (view.mode === "top" || view.mode === "desk")) paint();
+      if (last && ["top", "desk", "contest"].includes(view.mode)) paint();
     },
     hold: () => {
       switchView = null;
@@ -685,6 +743,10 @@ function build(canvas, onReady) {
     rotateCamera(enabled) {
       contestRotation = Boolean(enabled);
       contestRotationStarted = performance.now();
+      paint();
+    },
+    setContestTop(enabled) {
+      contestTop = Boolean(enabled);
       paint();
     },
     resize: () => paint(),
@@ -752,6 +814,7 @@ export default function Room({
       introduce: (t) => room.current?.introduce(t),
       hold: () => room.current.hold(),
       rotateCamera: (enabled) => room.current?.rotateCamera(enabled),
+      setContestTop: (enabled) => room.current?.setContestTop(enabled),
       project: (...args) => room.current.project(...args),
       point: (e) => room.current.point(e),
     }),

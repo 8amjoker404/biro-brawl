@@ -1,6 +1,6 @@
 import { rivals } from "../../data/catalog";
 import { useState, useEffect, useRef, useEffectEvent, useCallback } from "react";
-import { Camera, Pause, RotateCcw } from "lucide-react";
+import { Camera, Crosshair, Pause, RotateCcw } from "lucide-react";
 import {
   choose,
   frame,
@@ -20,6 +20,10 @@ import FlickHand from "../../components/FlickHand";
 import ShotCue from "../../components/ShotCue";
 import RoundBar from "../../components/RoundBar";
 import { firstBloodParts, toughness } from "../../game/firstBlood";
+import { introDuration } from "../../scenes/duelCamera";
+import { face, pens as penNames } from "../../data/catalog";
+import DuelHUD from "../../components/DuelHUD";
+import DuelIntro from "../../components/DuelIntro";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {
@@ -50,6 +54,9 @@ export default function Arena({
   const [s, set] = useState(() => initial || online.state),
     [intro, opening] = useState(true),
     [paused, pause] = useState(false);
+  const [introPhase, setIntroPhase] = useState("far");
+  const [topView, setTopView] = useState(false);
+  const [guideEnabled, setGuideEnabled] = useState(Boolean(d.guide));
   const [movie, animate] = useState(null),
     [last, remember] = useState(null),
     [cue, draw] = useState(null),
@@ -81,6 +88,9 @@ export default function Arena({
     if (online?.inviteCode && firstBlood) api.current?.rotateCamera(rotating);
   }, [online?.inviteCode, firstBlood, rotating, api]);
   useEffect(() => () => api.current?.rotateCamera(false), [api]);
+  useEffect(() => {
+    if (m === 0) api.current?.setContestTop(topView);
+  }, [m, topView, api]);
   const sound = (event, amount) => {
     if (d.sound) penSound(event, amount);
   };
@@ -107,8 +117,8 @@ export default function Arena({
     elapsed.current = 0;
     animate({ ...out, replay });
   }
-  const show = useEffectEvent((poses, t = 1) => {
-    api.current.paint(undefined, poses, 0, false, t);
+  const show = useEffectEvent((poses, t = 1, travelling = false) => {
+    api.current.paint(undefined, poses, seat, travelling, t);
   });
   const ending = useEffectEvent((out) => {
     if (preview && s.turn === 0) {
@@ -123,6 +133,7 @@ export default function Arena({
   });
   useEffect(() => {
     if (paused) return;
+    if (m === 0 && intro) show(frame(s.pieces));
     let id,
       first,
       hit = false;
@@ -154,16 +165,21 @@ export default function Arena({
             });
           }
         }
-        show(mix(movie.frames, f));
+        show(mix(movie.frames, f), 1, true);
         if (f >= movie.frames.length + 7) {
           ending(movie);
           return;
         }
       } else if (intro) {
+        const duration = m === 0 ? introDuration : 1600;
         const t = matchMedia("(prefers-reduced-motion: reduce)").matches
           ? 1
-          : Math.min(1, (now - first) / 1600);
-        show(frame(s.pieces), t);
+          : Math.min(1, (now - first) / duration);
+        const phase = t === 1 ? "play" : t < 0.34 ? "far" : t < 0.78 ? "near" : "both";
+        setIntroPhase((old) => old === phase ? old : phase);
+        if (m === 0) {
+          api.current.introduce(t);
+        } else show(frame(s.pieces), t);
         if (t === 1) {
           opening(false);
           return;
@@ -187,7 +203,7 @@ export default function Arena({
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(id);
     };
-  }, [s, movie, intro, paused, api, d.sound, name]);
+  }, [s, movie, intro, paused, api, d.sound, name, m]);
   const sync = useEffectEvent(() => {
     const next = online.state;
     if (next.serial === s.serial + 1 && online.shot && !online.shot.timeout) {
@@ -233,7 +249,7 @@ export default function Arena({
     return {
       ...cue,
       shot: { spin: prediction.spin },
-      trail: d.guide
+      trail: guideEnabled
         ? prediction.frames
             .filter((_, i) => i % 3 === 0)
             .map((poses) => {
@@ -418,7 +434,7 @@ export default function Arena({
           );
         })}
       {hitCallout && !intro && (
-        <div key={hitCallout.id} className={`hitCallout${hitCallout.knockout ? " knockout" : ""}`}>
+        <div key={hitCallout.id} className={`${m === 0 ? "matchHitCallout" : "hitCallout"}${hitCallout.knockout ? " knockout" : ""}`}>
           <b>{hitCallout.title}</b>
           <span>{hitCallout.detail}</span>
           {hitCallout.points > 0 && <strong>+{hitCallout.points} STYLE</strong>}
@@ -459,7 +475,7 @@ export default function Arena({
       {cue && !movie && (
         <>
           {m === 0 ? (
-            <ShotCue cue={cue} guide={Boolean(d.guide)} power={cue.power} aim={cue.x == null ? null : cue} />
+            <ShotCue cue={cue} guide={guideEnabled} power={cue.power} aim={cue.x == null ? null : cue} />
           ) : (
             <>
               <FlickHand cue={cue} guide={false} />
@@ -473,7 +489,23 @@ export default function Arena({
           <FlickHand cue={releaseCue} guide={false} />
         </div>
       )}
-      <div className="arenaHUD">
+      {m === 0 && !intro ? (
+        <DuelHUD
+          player={{
+            name: name(seat),
+            pen: tune(s.pieces[seat]?.id ?? 0, s.pieces[seat]?.mod).name,
+            art: <img src={d.photo || face(d.avatar)} alt="" />,
+          }}
+          rival={{
+            name: name(1 - seat),
+            pen: tune(s.pieces[1 - seat]?.id ?? 0, s.pieces[1 - seat]?.mod).name,
+            art: <img src={face(1)} alt="" />,
+          }}
+          turn={s.turn === seat ? 0 : 1}
+          score={[s.score[seat], s.score[1 - seat]]}
+          rounds={goal(m)}
+        />
+      ) : <div className="arenaHUD">
         <div>
           {title}
           <small>
@@ -517,9 +549,9 @@ export default function Arena({
             <Camera size={16} /> {rotating ? "ROTATE ON" : "ROTATE VIEW"}
           </button>
         )}
-      </div>
+      </div>}
       {!over && !intro && (
-        <div className="turnText" data-clock-low={String(Boolean(online && online.seconds <= 10))}>
+        <div className={`turnText${m === 0 ? " classicTurnText" : ""}`} data-clock-low={String(Boolean(online && online.seconds <= 10))}>
           {error ||
             (movie?.replay
               ? "Instant replay"
@@ -529,12 +561,16 @@ export default function Arena({
                   ? name(online.shot.player) + " ran out of time · turn passed"
                 : cue
                   ? Math.round(cue.power * 100) + "%"
+                  : m === 0
+                    ? yours
+                      ? "Your flick · Pull back and release"
+                      : name(s.turn) + " is lining up…"
                   : yours
                     ? online ? "Your flick · " + online.seconds + "s" : "Your flick"
                     : name(s.turn) +
                       " · " +
                       (online ? "Aiming · " + online.seconds + "s" : styles[style]))}
-          <small>
+          {m !== 0 && <small>
             {m === 7
               ? target + " hit · " + (6 - s.serial) + " attempts"
               : m === 6
@@ -549,13 +585,24 @@ export default function Arena({
                       : m === 8
                         ? Math.max(0, 18 - s.moves) + " flicks to the move limit · 90s per turn, timeout passes your turn"
                         : Math.max(0, 18 - s.moves) + " flicks to centre tiebreak"}
-          </small>
+          </small>}
         </div>
       )}
       {yours && edge?.available && edge.danger > 0.08 && (
         <small className="arenaEdgeHint">EDGE MOVE · Drag back, aim toward desk centre, release</small>
       )}
-      {yours && !cue && (
+      {m === 0 && !intro && !over && (
+        <div className="controls">
+          <button onClick={() => setGuideEnabled((value) => !value)} aria-pressed={guideEnabled}>
+            <Crosshair size={16} /> Guide {guideEnabled ? "on" : "off"}
+          </button>
+          <button aria-label="Pause" onClick={() => pause(true)}><Pause size={18} /></button>
+          <button onClick={() => setTopView((value) => !value)}>
+            <Camera size={18} /> {topView ? "Desk view" : "Top view"}
+          </button>
+        </div>
+      )}
+      {yours && !cue && m !== 0 && (
         <div className="actionBar">
           {m === 2 &&
             s.pieces.map(
@@ -618,29 +665,41 @@ export default function Arena({
         </div>
       )}
       {intro && !over && (
-        <div className="duelIntro">
-          <div className="duelCaption">
-            <span>
-              {m === 7
-                ? "Precision drill"
-                : m === 5
-                  ? "Six contenders"
-                  : name(seat) + " vs " + name(1 - seat)}
-            </span>
-            <h2>{title}</h2>
-            <small>
-              {m === 7
-                ? "Three precision hits"
-                : m === 5
-                  ? "Last pen standing"
-                  : "Target · " + goal(m)}
-            </small>
+        m === 0 ? (
+          <DuelIntro
+            phase={introPhase}
+            farName={name(1 - seat)}
+            farPen={penNames[s.pieces[1 - seat]?.id]}
+            nearName={name(seat)}
+            nearPen={penNames[s.pieces[seat]?.id]}
+            venue={venues[s.venue].name}
+            onSkip={() => { api.current.introduce(1); opening(false); }}
+          />
+        ) : (
+          <div className="duelIntro">
+            <div className="duelCaption">
+              <span>
+                {m === 7
+                  ? "Precision drill"
+                  : m === 5
+                    ? "Six contenders"
+                    : name(seat) + " vs " + name(1 - seat)}
+              </span>
+              <h2>{title}</h2>
+              <small>
+                {m === 7
+                  ? "Three precision hits"
+                  : m === 5
+                    ? "Last pen standing"
+                    : "Target · " + goal(m)}
+              </small>
+            </div>
+            <button onClick={() => opening(false)}>Skip intro ›</button>
           </div>
-          <button onClick={() => opening(false)}>Skip intro ›</button>
-        </div>
+        )
       )}
       {(paused || (over && !movie)) && (
-        <div className="arenaOverlay">
+        <div className={`arenaOverlay ${over ? "afterMatch" : "paused"}`}>
           <div className="setup">
             <h2>
               {over ? (s.winner === seat ? "Victory" : "Defeat") : "Paused"}

@@ -570,6 +570,12 @@
   white-space: normal;
   line-height: 1.25;
 }
+.arena .classicTurnText {
+  top: 15%;
+  bottom: auto;
+  max-width: min(88vw, 680px);
+  white-space: normal;
+}
 .arena[data-first-blood="true"] .firstBloodReaction {
   top: 15%;
   left: 50%;
@@ -590,6 +596,22 @@
 }
 .arenaOverlay .setup {
   margin: 0;
+  width: min(92vw, 465px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid #ffffff22;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #30241f, #121011 55%);
+  box-shadow: 0 18px 70px #0009;
+}
+.arenaOverlay.paused {
+  background: #0805078c;
+}
+.arenaOverlay.afterMatch {
+  place-items: center start;
+  padding-left: 5vw;
+  background: linear-gradient(90deg, #100b0cbd, transparent);
 }
 @keyframes hubin {
   from {
@@ -617,6 +639,10 @@
   }
   .arenaHUD {
     font-size: 17px;
+  }
+  .arenaOverlay.afterMatch {
+    align-items: end;
+    padding: 0 12px 4vh;
   }
   .arena[data-first-blood="true"] .arenaHUD {
     left: 2%;

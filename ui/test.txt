@@ -1,0 +1,6 @@
+Story and Practice already have the flow we want: 
+the intro, table and camera, aiming and flicking, 
+shot playback, sounds, pause, and results all work together. 
+The other modes should use that same shared flow. A mode 
+should provide its rules and only the extra UI those rules need,
+like Squad teammates or Trick Shot attempts.

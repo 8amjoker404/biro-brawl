@@ -1,6 +1,7 @@
 import { profile } from "../../data/pens";
 import RivalArt from "../../components/RivalArt";
-import RoundBar from "../../components/RoundBar";
+import DuelHUD from "../../components/DuelHUD";
+import DuelIntro from "../../components/DuelIntro";
 import { equipment } from "../../story/elite";
 import { fixedClock } from "../../game/clock";
 import { introDuration } from "../../scenes/duelCamera";
@@ -665,48 +666,26 @@ export default function Match({
   return (
     <section className={ready ? "match" : "match introducing"}>
       {!ready && (
-        <div className="duelIntro">
-          <div key={phase} className="duelCaption">
-            <span>
-              {phase === "far"
-                ? opponent
-                : phase === "near"
-                  ? name
-                  : venues[venue].name}
-            </span>
-            <h2>
-              {phase === "far"
-                ? pens[enemyPen]
-                : phase === "near"
-                  ? pens[playerPen]
-                  : "Round 1"}
-            </h2>
-          </div>
-          <button onClick={() => setPhase("play")}>Skip intro ›</button>
-        </div>
+        <DuelIntro
+          phase={phase}
+          farName={opponent}
+          farPen={pens[enemyPen]}
+          nearName={name}
+          nearPen={pens[playerPen]}
+          venue={venues[venue].name}
+          onSkip={() => setPhase("play")}
+        />
       )}
-      <div className="score">
-        <span className={!turn ? "hot" : ""}>
-          <img src={photo} />
-          <div>
-            {name}
-            <small>{pens[playerPen]}</small>
-          </div>
-          <RoundBar wins={scores[0]} rounds={2} side="player" />
-        </span>
-        <span className={turn ? "hot" : ""}>
-          <RoundBar wins={scores[1]} rounds={2} side="opponent" />
-          <div>
-            {opponent}
-            <small>{pens[enemyPen]}</small>
-          </div>
-          {rank != null ? (
-            <RivalArt i={rank} />
-          ) : (
-            <img src={"/faces/" + rival + ".webp"} />
-          )}
-        </span>
-      </div>
+      <DuelHUD
+        player={{ name, pen: pens[playerPen], art: <img src={photo} alt="" /> }}
+        rival={{
+          name: opponent,
+          pen: pens[enemyPen],
+          art: rank != null ? <RivalArt i={rank} /> : <img src={"/faces/" + rival + ".webp"} alt="" />,
+        }}
+        turn={turn}
+        score={scores}
+      />
       {hitCallout && ready && (
         <div key={hitCallout.id} className={`matchHitCallout${hitCallout.knockout ? " knockout" : ""}`}>
           <b>{hitCallout.title}</b>
