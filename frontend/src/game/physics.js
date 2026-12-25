@@ -120,7 +120,7 @@ export function impulse(p, angle, power, offset) {
   const gripTransfer = 0.96 + (p.spec.grip / 100) * 0.08;
   const speed =
     ((1 - slip) *
-      (19.261 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
+      (18.87578 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,
