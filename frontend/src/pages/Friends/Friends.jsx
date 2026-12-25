@@ -12,7 +12,7 @@ const rules = [
   { id: "firstblood", title: "First blood", text: "Find the weak section, work the cage rim, and bank off the nails.", image: "/art/4.webp" },
 ];
 
-export default function Friends({ d, api, onBack, onSameScreen, onModeChange }) {
+export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onModeChange }) {
   const initial = new URLSearchParams(window.location.search);
   const joinCode = initial.get("join")?.toUpperCase() || "";
   const [step, setStep] = useState(joinCode ? "joining" : "choose");
@@ -180,6 +180,7 @@ export default function Friends({ d, api, onBack, onSameScreen, onModeChange }) 
     <Arena
       key={info.id}
       api={api}
+      sceneReady={sceneReady}
       d={d}
       online={info}
       error={message}

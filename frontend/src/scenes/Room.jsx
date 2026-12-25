@@ -141,6 +141,7 @@ function build(canvas, onReady) {
     contestRotationStarted = 0,
     contestTop = false;
   let duelPresentation = false;
+  let duelOverhead = false;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
     marketSelection = null,
@@ -187,6 +188,9 @@ function build(canvas, onReady) {
     travelling = moving,
     introProgress = 1,
   ) {
+    if (duelPresentation && config?.mode === "contest") {
+      config = { ...config, mode: duelOverhead ? "top" : "desk" };
+    }
     focus = active;
     cancelAnimationFrame(frame);
     view = config;
@@ -754,7 +758,7 @@ function build(canvas, onReady) {
       duelPresentation = Boolean(enabled);
       if (!view) return;
       const nextMode = duelPresentation
-        ? (view.mode === "top" ? "top" : "desk")
+        ? (duelOverhead ? "top" : "desk")
         : (view.mode === "desk" || view.mode === "top" ? "contest" : view.mode);
       if (view.mode !== nextMode) {
         view = { ...view, mode: nextMode };
@@ -763,7 +767,8 @@ function build(canvas, onReady) {
     },
     setDuelView(overhead) {
       if (!duelPresentation || !view) return;
-      const nextMode = overhead ? "top" : "desk";
+      duelOverhead = Boolean(overhead);
+      const nextMode = duelOverhead ? "top" : "desk";
       if (view.mode !== nextMode) {
         view = { ...view, mode: nextMode };
         paint();

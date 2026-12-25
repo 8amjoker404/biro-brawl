@@ -41,6 +41,7 @@ function mix(frames, t) {
 }
 export default function Arena({
   api,
+  sceneReady,
   d,
   initial,
   preview,
@@ -91,9 +92,11 @@ export default function Arena({
   }, [online?.inviteCode, firstBlood, rotating, api]);
   useEffect(() => () => api.current?.rotateCamera(false), [api]);
   useEffect(() => {
+    if (!sceneReady || !api.current) return;
     api.current?.setDuelPresentation(m === 0);
     if (m === 0) api.current?.setDuelView(topView);
-  }, [m, topView, api]);
+  }, [m, topView, api, sceneReady]);
+  useEffect(() => () => api.current?.setDuelPresentation(false), [api]);
   useEffect(() => {
     if (!localReaction) return;
     const timer = setTimeout(() => setLocalReaction(null), 2600);
@@ -402,10 +405,23 @@ export default function Arena({
   }
   const title = preview ? "Practice flick" : online?.kind || modes[m][0],
     stats = s.stats[seat];
+  const duelPrompt =
+    error ||
+    (movie
+      ? ""
+      : online?.shot?.timeout && online.shot.serial === s.serial
+        ? name(online.shot.player) + " ran out of time · turn passed"
+        : cue
+          ? cue.power < 0.1
+            ? "Release to cancel"
+            : "Return to the pen to cancel"
+          : yours
+            ? "Your flick · Pull back and release"
+            : name(s.turn) + " is lining up…");
   const target = m === 7 ? ["Tip", "Centre", "Tail"][s.score[0]] : null;
   return (
     <section
-      className="arena"
+      className={`arena${m === 0 ? ` match${intro ? " introducing" : ""}` : ""}`}
       data-first-blood={String(firstBlood)}
       data-edge-available={String(Boolean(yours && edge?.available))}
       data-edge-support={edge?.support ?? ""}
@@ -502,7 +518,7 @@ export default function Arena({
           <div className="playerBubble"><b>{name(seat)}</b><span>{localReaction.text}</span></div>
         ) : <div className="emoji">{localReaction.emoji}</div>
       )}
-      {m === 0 && !intro ? (
+      {m === 0 ? (!intro && (
         <DuelHUD
           player={{
             name: name(seat),
@@ -518,7 +534,7 @@ export default function Arena({
           score={[s.score[seat], s.score[1 - seat]]}
           rounds={goal(m)}
         />
-      ) : <div className="arenaHUD">
+      )) : <div className="arenaHUD">
         <div>
           {title}
           <small>
@@ -563,8 +579,13 @@ export default function Arena({
           </button>
         )}
       </div>}
-      {!over && !intro && (
-        <div className={`turnText${m === 0 ? " classicTurnText" : ""}`} data-clock-low={String(Boolean(online && online.seconds <= 10))}>
+      {!over && !intro && (m === 0 ? (
+        <strong>
+          {duelPrompt}
+          {online && !error && ` · ${online.seconds}s`}
+        </strong>
+      ) : (
+        <div className="turnText" data-clock-low={String(Boolean(online && online.seconds <= 10))}>
           {error ||
             (movie?.replay
               ? "Instant replay"
@@ -572,18 +593,14 @@ export default function Arena({
                 ? ""
                 : online?.shot?.timeout && online.shot.serial === s.serial
                   ? name(online.shot.player) + " ran out of time · turn passed"
-                : cue
-                  ? Math.round(cue.power * 100) + "%"
-                  : m === 0
-                    ? yours
-                      ? "Your flick · Pull back and release"
-                      : name(s.turn) + " is lining up…"
-                  : yours
-                    ? online ? "Your flick · " + online.seconds + "s" : "Your flick"
-                    : name(s.turn) +
-                      " · " +
-                      (online ? "Aiming · " + online.seconds + "s" : styles[style]))}
-          {m !== 0 && <small>
+                  : cue
+                    ? Math.round(cue.power * 100) + "%"
+                    : yours
+                      ? online ? "Your flick · " + online.seconds + "s" : "Your flick"
+                      : name(s.turn) +
+                        " · " +
+                        (online ? "Aiming · " + online.seconds + "s" : styles[style]))}
+          <small>
             {m === 7
               ? target + " hit · " + (6 - s.serial) + " attempts"
               : m === 6
@@ -598,9 +615,9 @@ export default function Arena({
                       : m === 8
                         ? Math.max(0, 18 - s.moves) + " flicks to the move limit · 90s per turn, timeout passes your turn"
                         : Math.max(0, 18 - s.moves) + " flicks to centre tiebreak"}
-          </small>}
+          </small>
         </div>
-      )}
+      ))}
       {yours && edge?.available && edge.danger > 0.08 && (
         <small className="arenaEdgeHint">EDGE MOVE · Drag back, aim toward desk centre, release</small>
       )}
@@ -612,7 +629,7 @@ export default function Arena({
           }} />
           <button aria-label="Pause" onClick={() => pause(true)}><Pause size={18} /></button>
           <button onClick={() => setTopView((value) => !value)}>
-            <Camera size={18} /> {topView ? "Desk view" : "Top view"}
+            <Camera size={18} /> {topView ? "Top view" : "Desk view"}
           </button>
         </div>
       )}
@@ -687,6 +704,8 @@ export default function Arena({
             nearName={name(seat)}
             nearPen={penNames[s.pieces[seat]?.id]}
             venue={venues[s.venue].name}
+            modeLabel="Classic Duel"
+            modeDetail="First to two rounds · Knock the rival off the desk"
             onSkip={() => { api.current.introduce(1); opening(false); }}
           />
         ) : (
@@ -714,8 +733,8 @@ export default function Arena({
       )}
       {(paused || (over && !movie)) && (
         <DuelDialog
-          variant={`arenaOverlay ${over ? "afterMatch" : "paused"}`}
-          contentClass="setup"
+          variant={m === 0 ? (over ? "afterMatch" : "paused") : `arenaOverlay ${over ? "afterMatch" : "paused"}`}
+          contentClass={m === 0 ? "" : "setup"}
           ariaLabel={over ? "Match results" : "Match paused"}
           title={over ? (s.winner === seat ? "Victory" : "Defeat") : "Paused"}
         >
@@ -761,6 +780,25 @@ export default function Arena({
               </>
             ) : (
               <>
+                {m === 0 && (
+                  <div className="duelPauseSummary">
+                    <p>
+                      Round {s.score[seat] + s.score[1 - seat] + 1} · First to {goal(m)} wins
+                    </p>
+                    <p>
+                      Series score · {s.score[seat]}–{s.score[1 - seat]}
+                    </p>
+                    <p>
+                      {name(seat)} · {tune(s.pieces[seat]?.id ?? 0, s.pieces[seat]?.mod).name}
+                      {" vs "}
+                      {name(1 - seat)} · {tune(s.pieces[1 - seat]?.id ?? 0, s.pieces[1 - seat]?.mod).name}
+                    </p>
+                    <p>
+                      Turn · {name(s.turn)}
+                      {online ? ` · ${online.seconds}s` : ""}
+                    </p>
+                  </div>
+                )}
                 <p>
                   {online
                     ? "The online turn clock keeps running."

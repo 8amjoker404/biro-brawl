@@ -1209,6 +1209,38 @@ aside.paused article {
   font: clamp(32px, 6vmin, 72px)/1.2 Anton;
   text-transform: uppercase;
 }
+.duelModeLabel,
+.duelModeDetail {
+  display: block;
+  margin-top: 6px;
+  font: 700 12px/1.25 Barlow, sans-serif;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #ffe0bd;
+}
+.duelModeLabel {
+  margin: 0 0 8px;
+  color: #ffad69;
+}
+.duelModeDetail {
+  max-width: min(440px, 78vw);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.duelPauseSummary {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border: 1px solid #ffe4c433;
+  border-radius: 10px;
+  background: #0c0908a6;
+}
+.duelPauseSummary p {
+  margin: 4px 0;
+}
+.duelPauseSummary p:first-child {
+  color: #ffbd82;
+  font-weight: 800;
+}
 @keyframes penReveal {
   from {
     opacity: 0;

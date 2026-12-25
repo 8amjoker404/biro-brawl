@@ -20,6 +20,12 @@ export default function ModeSelect({ d, launch, home, initial }) {
   const [day] = useState(() => Math.floor(Date.now() / 86400000));
   const squad = mode === 2;
   const pool = squad ? [...new Set([...d.owned, 0, 1, 2])] : d.owned;
+  const steps = [
+    "Choose a mode",
+    "Difficulty",
+    squad ? "Choose your squad" : "Choose your pen",
+    "Choose an arena",
+  ];
   function move(i) {
     pick((i + 10) % 10);
     setDaily(false);
@@ -55,9 +61,7 @@ export default function ModeSelect({ d, launch, home, initial }) {
         </button>
         <div>
           <b>VS Computer</b>
-          <small>
-            {["Choose a mode", "Difficulty", "Loadout", "Arena"][step]}
-          </small>
+          <small>{steps[step]}</small>
         </div>
         {!step && (
           <button
@@ -211,7 +215,6 @@ export default function ModeSelect({ d, launch, home, initial }) {
                     onClick={() => {
                       if (!squad) {
                         equip([id]);
-                        next(3);
                       } else
                         equip(
                           kit.includes(id)
@@ -243,14 +246,23 @@ export default function ModeSelect({ d, launch, home, initial }) {
                   Choose arena · {kit.length}/3
                 </button>
               )}
+              {!squad && (
+                <button className="cta" onClick={() => next(3)}>
+                  Choose arena · {models[kit[0]].name}
+                </button>
+              )}
             </>
           )}
           {step === 3 &&
             venues.map((v, i) => (
-              <button key={v.name} onClick={() => begin(i)}>
+              <button
+                key={v.name}
+                aria-label={`Start ${modes[mode][0]} at ${v.name}`}
+                onClick={() => begin(i)}
+              >
                 {v.name}
                 <small>
-                  {v.surface} · {v.drag}× friction
+                  Start match · {v.surface} · {v.drag}× friction
                 </small>
               </button>
             ))}

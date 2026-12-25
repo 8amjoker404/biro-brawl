@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import Arena from "../Arena/Arena";
 import { connect, send } from "../../lib/session";
-export default function Online({ d, api, home }) {
+export default function Online({ d, api, home, sceneReady }) {
   const [info, set] = useState({}),
     [status, report] = useState("Connecting…"),
     [queue, select] = useState(null);
@@ -75,6 +75,7 @@ export default function Online({ d, api, home }) {
       <Arena
         key={info.id}
         api={api}
+        sceneReady={sceneReady}
         d={d}
         online={info}
         error={status}

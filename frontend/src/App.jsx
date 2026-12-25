@@ -658,8 +658,12 @@ function GameApp() {
             ? "elite"
             : film
               ? "film"
-              : competition || page === "Online" || page === "Friends"
-                ? "contest"
+              : competition
+                ? competition.initial.mode === 0
+                  ? "desk"
+                  : "contest"
+                : page === "Online" || page === "Friends"
+                  ? "contest"
                 : claiming
                   ? "reward"
                   : result
@@ -767,6 +771,7 @@ function GameApp() {
             d={d}
             preview={competition.options.preview}
             initial={competition.initial}
+            sceneReady={sceneReady}
             quit={home}
             complete={record}
             again={() => begin(competition.options)}
@@ -775,11 +780,12 @@ function GameApp() {
         ) : (
           <ModeSelect initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
-      {page === "Online" && <Online api={api} home={home} d={d} />}
+      {page === "Online" && <Online api={api} home={home} d={d} sceneReady={sceneReady} />}
       {page === "Friends" && (
         <Friends
           d={d}
           api={api}
+          sceneReady={sceneReady}
           onBack={closeFriends}
           onSameScreen={() => go("Local duel")}
           onModeChange={setFriendRule}
