@@ -1,8 +1,9 @@
 import { roster } from "../data/roster.js";
 import { planShot } from "./rivals.js";
 import Matter from "matter-js";
-import { round, shoot, impulse, fall, edgeInfo, unsupported } from "./physics.js";
+import { round, shoot, impulse, fall, edgeInfo, unsupported, bankAtRim } from "./physics.js";
 import { tune, models } from "../data/pens.js";
+import { firstBloodParts, firstBloodNails, firstBloodPartAt, toughness } from "./firstBlood.js";
 
 export const today = () => new Date().toISOString().slice(0, 10);
 export const modes = [
@@ -17,7 +18,7 @@ export const modes = [
   ],
   [
     "Ink Break",
-    "Crack a cap, barrel or tail twice to break it. Ring-outs also win.",
+    "Target one of four pen sections. Tougher parts need more hits to crack.",
   ],
   [
     "Survival Rally",
@@ -90,6 +91,8 @@ function setup(s) {
     s.pieces[1].x = 300 + [-54, 0, 54][score[0]];
     s.pieces[1].y = 254;
   }
+  if (m === 3 || s.firstBlood)
+    s.pieces.forEach((p) => { p.damage = [0, 0, 0, 0]; });
   s.turn = m === 7 ? 0 : king ? 1 : (n + s.first) % 2;
   s.moves = 0;
   return s;
@@ -102,11 +105,13 @@ export function start({
   level = 1,
   foe,
   first = 0,
+  firstBlood = false,
   seed = Math.floor(Math.random() * 1e8),
 } = {}) {
   const mystery = mode === 9;
   return setup({
     mode,
+    firstBlood,
     kit: mystery ? [seed % models.length] : kit,
     mods: mystery ? {} : mods,
     venue: mystery ? Math.floor(seed / 32) % 6 : venue,
@@ -124,6 +129,7 @@ export function start({
       hits: 0,
       outs: 0,
       spin: 0,
+      stylePoints: 0,
     })),
   });
 }
@@ -140,6 +146,7 @@ export function frame(pieces) {
     p.mod,
     p.out,
     p.damage,
+    p.crackedPart || null,
   ]);
 }
 export function legal(s, { index, angle, power, offset }) {
@@ -164,6 +171,16 @@ function simulate(s, shot, preview) {
   const pieces = structuredClone(s.pieces);
   const world = round(shot.index, 0, 0, [], s.venue, {}, pieces);
   const { engine, pens } = world;
+  if (s.firstBlood) {
+    Matter.Composite.add(engine.world, firstBloodNails.map(({ x, y }) =>
+      Matter.Bodies.circle(300 + x, 300 + y, 10, {
+        isStatic: true,
+        restitution: 0.92,
+        friction: 0.04,
+        frictionStatic: 0.08,
+      }),
+    ));
+  }
   pens.forEach((p, i) => {
     if (pieces[i].out) Matter.Composite.remove(engine.world, p);
     p.slot = i;
@@ -177,6 +194,7 @@ function simulate(s, shot, preview) {
     for (const pair of pairs) {
       const a = pair.bodyA.parent,
         b = pair.bodyB.parent;
+      if (!Number.isInteger(a.slot) || !Number.isInteger(b.slot)) continue;
       const speed = Math.hypot(
         a.velocity.x - b.velocity.x,
         a.velocity.y - b.velocity.y,
@@ -190,8 +208,9 @@ function simulate(s, shot, preview) {
           (pt.x - target.position.x) * Math.cos(target.angle) +
           (pt.y - target.position.y) * Math.sin(target.angle) +
           target.spec.balance;
-        const zone =
-          along < -target.spec.length / 6
+        const zone = (s.mode === 3 || s.firstBlood)
+          ? firstBloodParts[firstBloodPartAt(along, target.spec.length)].id
+          : along < -target.spec.length / 6
             ? "tail"
             : along > target.spec.length / 6
               ? "tip"
@@ -205,6 +224,7 @@ function simulate(s, shot, preview) {
           attacker: striker.slot,
           target: target.slot,
           speed,
+          points: Math.max(10, Math.round(speed * 10)),
           zone,
           style: across > 0.72 ? "glancing" : "direct",
         });
@@ -214,17 +234,22 @@ function simulate(s, shot, preview) {
         [b, a],
       ]) {
         if (q.slot === shot.index) hit.add(p.slot);
-        if ((s.mode === 3 || s.mode === 8) && !pieces[p.slot].cracked && speed > 1) {
+        const crackMode = s.mode === 3 || s.firstBlood;
+        if (crackMode && q.slot === shot.index && !pieces[p.slot].cracked && speed > 1) {
           const along =
             (pt.x - p.position.x) * Math.cos(p.angle) +
             (pt.y - p.position.y) * Math.sin(p.angle) +
             p.spec.balance;
-          const zone =
-            along < -p.spec.length / 6 ? 0 : along > p.spec.length / 6 ? 2 : 1;
-          if (!contacts.some((c) => c.index === p.slot)) {
+          const zone = firstBloodPartAt(along, p.spec.length);
+          if (!contacts.some((c) => c.index === p.slot && c.zone === zone)) {
             contacts.push({ index: p.slot, zone });
-            if (++pieces[p.slot].damage[zone] >= 2)
+            const threshold = toughness(pieces[p.slot].id, pieces[p.slot].mod)[zone];
+            if (++pieces[p.slot].damage[zone] >= threshold) {
               pieces[p.slot].cracked = true;
+              pieces[p.slot].crackedPart = crackMode
+                ? firstBloodParts[zone].id
+                : ["tail", "body", "tip"][zone];
+            }
           }
         }
       }
@@ -240,6 +265,7 @@ function simulate(s, shot, preview) {
     pens.forEach((p, i) => {
       const v = pieces[i];
       if (v.out) return;
+      if (s.firstBlood) bankAtRim(p);
       if (unsupported(p) || p.air) {
         p.collisionFilter.mask = 0;
         if (preview) v.out = true;
@@ -291,6 +317,9 @@ export function playTurn(s, shot) {
   stats.shots++;
   stats.hits += sim.hits;
   stats.spin = Math.max(stats.spin, sim.spin);
+  stats.stylePoints += sim.hitEvents
+    .filter((event) => event.attacker === s.turn)
+    .reduce((total, event) => total + event.points, 0);
   const alive = [];
   next.pieces.forEach((p, i) => {
     if (!p.out) alive.push(i);
@@ -526,7 +555,7 @@ export function choose(
         ([2, 5].includes(s.mode) && s.moves >= 8)
       )
         score += (friend ? -1 : 1) * (centre(p) - centre(s.pieces[i])) * 1.5;
-      if (s.mode === 3)
+      if (s.mode === 3 || s.firstBlood)
         score += (friend ? -1 : 1) * p.damage.reduce((v, n) => v + n * 55, 0);
     });
     // Test an immediate counter from the closest surviving adversary.

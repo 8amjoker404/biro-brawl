@@ -57,6 +57,7 @@ function createPlayRouter(
       rating: p.rating,
       state: match.state,
       shot: match.last,
+      reactions: match.reactions || [null, null],
       reason: match.reason,
       seconds: Math.max(0, Math.ceil((match.until - now) / 1000)),
       inviteCode: match.inviteCode,
@@ -175,9 +176,11 @@ function createPlayRouter(
         players: room.players,
         kind: room.label,
         inviteCode: code,
+        reactions: [null, null],
         until: now + 90000,
         state: start({
           mode,
+          firstBlood: room.rule === "firstblood",
           kit: mode === 2 ? [host.pen, guest.pen, host.pen] : [host.pen],
           foe: guest.pen,
           venue: room.venue,
@@ -222,6 +225,7 @@ function createPlayRouter(
           id: randomUUID(),
           players: [q, p],
           kind,
+          reactions: [null, null],
           until: now + 90000,
           state: start({
             kit: [ranked ? 0 : q.pen],
@@ -238,6 +242,14 @@ function createPlayRouter(
       return { rating: p.rating, queued: waiting.get(p.kind) === p };
     }
     const seat = m.players.indexOf(p);
+    if (action === "react") {
+      const emoji = String(input.emoji || "");
+      if (input.match !== m.id || !m.inviteCode || !["🔥", "😮", "😂", "👏"].includes(emoji))
+        throw Error("Reaction rejected");
+      m.reactions ||= [null, null];
+      m.reactions[seat] = { emoji, at: now };
+      return matchInfo(m, p, now);
+    }
     if (action === "shoot") {
       if (
         input.match !== m.id ||
@@ -259,7 +271,7 @@ function createPlayRouter(
   const router = express.Router();
   const safeMessages = new Set([
     "Expected JSON", "Invalid login", "Unknown login", "Unknown queue",
-    "Shot rejected", "Unknown friend mode", "Finish your current match first",
+    "Shot rejected", "Reaction rejected", "Unknown friend mode", "Finish your current match first",
     "This invite link has expired or does not exist", "This room is already full",
   ]);
 

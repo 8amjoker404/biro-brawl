@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
 import Arena from "../Arena/Arena";
 import { connect, send } from "../../lib/session";
+import CrackTable from "../../components/CrackTable";
 import "./Friends.css";
 
 const rules = [
   { id: "straight", title: "Straight fight", text: "One pen each. Win two rounds and it’s yours.", image: "/art/1.webp" },
   { id: "extreme", title: "Extreme rules", text: "Faster, heavier, and built for wild shots.", image: "/art/2.webp" },
   { id: "squad", title: "Squad battle", text: "Three pens each. Your next pen steps in after a loss.", image: "/art/3.webp" },
-  { id: "firstblood", title: "First blood", text: "Break one pen section twice or knock it off the desk. 90 seconds per turn.", image: "/art/4.webp" },
+  { id: "firstblood", title: "First blood", text: "Find the weak section, work the cage rim, and bank off the nails.", image: "/art/4.webp" },
 ];
 
-export default function Friends({ d, api, onBack, onSameScreen }) {
+export default function Friends({ d, api, onBack, onSameScreen, onModeChange }) {
   const initial = new URLSearchParams(window.location.search);
   const joinCode = initial.get("join")?.toUpperCase() || "";
   const [step, setStep] = useState(joinCode ? "joining" : "choose");
@@ -22,7 +23,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
   const [copied, setCopied] = useState(false);
   const [pendingAction, setPendingAction] = useState(false);
   const pending = useRef(false);
-  const invitationCode = invitation?.code;
+  const invitationCode = invitation?.code || info?.inviteCode;
 
   useEffect(() => {
     if (!joinCode) return;
@@ -65,10 +66,10 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
         if (!active) return;
         if (status.id) {
           setInfo(status);
-          setStep("match");
-          return;
+          if (step === "waiting") setStep("match");
+        } else if (step === "waiting" && status.invitation) {
+          setInvitation(status.invitation);
         }
-        if (status.invitation) setInvitation(status.invitation);
         setMessage("");
       } catch {
         if (active) setMessage("Connection lost · trying again…");
@@ -78,6 +79,25 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
     timer = setTimeout(poll, 500);
     return () => { active = false; clearTimeout(timer); };
   }, [step, invitationCode]);
+
+  const activeMatchId = info?.id;
+  useEffect(() => {
+    if (step !== "match" || !activeMatchId) return;
+    let active = true;
+    let timer;
+    const pollMatch = async () => {
+      try {
+        const status = await send({ action: "status" });
+        if (!active) return;
+        if (status.id === activeMatchId) setInfo(status);
+      } catch {
+        if (active) setMessage("Connection lost · reconnecting…");
+      }
+      if (active) timer = setTimeout(pollMatch, 700);
+    };
+    timer = setTimeout(pollMatch, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [step, activeMatchId]);
 
   async function createInvite() {
     if (pending.current) return;
@@ -164,6 +184,7 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
       online={info}
       error={message}
       quit={leave}
+      sendReaction={(emoji) => act("react", { emoji, match: info.id })}
       submit={(shot) => act("shoot", { shot, match: info.id, serial: info.state.serial })}
     />
   );
@@ -188,11 +209,14 @@ export default function Friends({ d, api, onBack, onSameScreen }) {
         <div className="friendRuleStep">
           <div className="friendRuleGrid">
             {rules.map((item) => (
-              <button key={item.id} className={`friendRule${rule === item.id ? " selected" : ""}`} onClick={() => setRule(item.id)}>
-                <img src={item.image} alt="" />
-                <span><b>{item.title}</b><small>{item.text}</small></span>
-                {rule === item.id && <Check className="friendCheck" size={20} />}
-              </button>
+              <div className="friendRuleOption" key={item.id}>
+                <button className={`friendRule${rule === item.id ? " selected" : ""}`} onClick={() => { setRule(item.id); onModeChange?.(item.id); }}>
+                  <img src={item.image} alt="" />
+                  <span><b>{item.title}</b><small>{item.text}</small></span>
+                  {rule === item.id && <Check className="friendCheck" size={20} />}
+                </button>
+                {rule === item.id && item.id === "firstblood" && <CrackTable penId={d.pen} mod={d.mods?.[d.pen]} />}
+              </div>
             ))}
           </div>
           <button className="friendPrimary" disabled={pendingAction} onClick={createInvite}>Create invite link</button>

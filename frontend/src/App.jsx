@@ -214,6 +214,7 @@ function GameApp() {
     [top, view] = useState(false),
     [selected, pick] = useState(Math.min(d.rank, 9)),
     [film, screen] = useState(null);
+  const [friendRule, setFriendRule] = useState(() => new URLSearchParams(window.location.search).get("r") || "straight");
   const go = (next) => {
     if (next !== "Settings") armReset(false);
     setPage(next);
@@ -572,19 +573,28 @@ function GameApp() {
     setResetBusy(false);
     go("New story");
   }
-  function signOut() {
+  async function signOut() {
     const token = localStorage.getItem("biroAuthToken");
     pendingAccountSave.current = null;
-    const clearLocalSession = () => {
-      localStorage.removeItem("biro1");
-      localStorage.removeItem("biroAuthToken");
-      localStorage.removeItem("biroAuthUser");
-      localStorage.removeItem("biroAdminToken");
-      localStorage.removeItem("biroAdmin");
-      window.location.assign("/");
-    };
-    if (!token) return clearLocalSession();
-    void logoutAccount(token).catch(() => {}).finally(clearLocalSession);
+    localStorage.setItem("biro1", JSON.stringify(d));
+    const user = JSON.parse(localStorage.getItem("biroAuthUser") || "null");
+    const ownedHere = user?.id != null && String(d.ownerId) === String(user.id);
+    let savedToCloud = false;
+    if (token && ownedHere) {
+      try {
+        await saveAccount(token, d);
+        savedToCloud = true;
+      } catch {
+        // Keep the local save if the cloud copy could not be confirmed.
+      }
+    }
+    if (token) await logoutAccount(token).catch(() => {});
+    if (savedToCloud) localStorage.removeItem("biro1");
+    localStorage.removeItem("biroAuthToken");
+    localStorage.removeItem("biroAuthUser");
+    localStorage.removeItem("biroAdminToken");
+    localStorage.removeItem("biroAdmin");
+    window.location.assign("/");
   }
   const settings = (
     <>
@@ -615,6 +625,7 @@ function GameApp() {
               ? homeCourts[selected]
               : d.venue)
         }
+        firstBlood={page === "Friends" && friendRule === "firstblood"}
         api={api}
         player={result && (!win || paid) ? game.reward : d.pen}
         opponent={
@@ -647,7 +658,7 @@ function GameApp() {
             ? "elite"
             : film
               ? "film"
-              : competition || page === "Online"
+              : competition || page === "Online" || page === "Friends"
                 ? "contest"
                 : claiming
                   ? "reward"
@@ -771,6 +782,7 @@ function GameApp() {
           api={api}
           onBack={closeFriends}
           onSameScreen={() => go("Local duel")}
+          onModeChange={setFriendRule}
         />
       )}
       {page === "Venues" && (

@@ -17,6 +17,7 @@ import { penSound } from "../../lib/audio";
 import { edgeInfo } from "../../game/physics";
 import FlickHand from "../../components/FlickHand";
 import RoundBar from "../../components/RoundBar";
+import { firstBloodParts, toughness } from "../../game/firstBlood";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const names = ["You", "Theo", "Nia", "Max", "Milo", "Kai"];
 function mix(frames, t) {
@@ -42,6 +43,7 @@ export default function Arena({
   complete,
   again,
   menu,
+  sendReaction,
 }) {
   const [s, set] = useState(() => initial || online.state),
     [intro, opening] = useState(true),
@@ -60,6 +62,8 @@ export default function Arena({
   const elapsed = useRef(0);
   const seat = online?.seat ?? 0,
     m = s.mode,
+    firstBlood = Boolean(s.firstBlood),
+    crackMode = m === 3 || firstBlood,
     active = owns(s, selection)
       ? selection
       : s.pieces.findIndex((_, i) => owns(s, i));
@@ -71,22 +75,25 @@ export default function Arena({
     : null;
   const edge = spec && s.pieces[active] ? edgeInfo({ ...s.pieces[active], spec }) : null;
   useEffect(() => {
-    if (online?.inviteCode && m === 8) api.current?.rotateCamera(rotating);
-  }, [online?.inviteCode, m, rotating, api]);
+    if (online?.inviteCode && firstBlood) api.current?.rotateCamera(rotating);
+  }, [online?.inviteCode, firstBlood, rotating, api]);
   useEffect(() => () => api.current?.rotateCamera(false), [api]);
   const sound = (event) => {
     if (d.sound) penSound(event);
   };
+  const isOnline = Boolean(online),
+    onlineName0 = online?.names?.[0],
+    onlineName1 = online?.names?.[1];
   const name = useCallback((i) =>
-    online
-      ? online.names[m === 2 ? i % 2 : i]
+    isOnline
+      ? (m === 2 ? (i % 2 ? onlineName1 : onlineName0) : i === 0 ? onlineName0 : onlineName1)
       : i === 0
         ? d.name
         : m === 5
           ? names[i]
           : [4, 6].includes(m)
             ? rivals[Math.min(9, s.score[0])]
-            : names[1], [online, m, d.name, s.score]);
+            : names[1], [isOnline, onlineName0, onlineName1, m, d.name, s.score]);
   function begin(out, replay = false) {
     drag.current = null;
     draw(null);
@@ -143,6 +150,7 @@ export default function Arena({
               id: movie.state.serial,
               title,
               detail: `${event.zone.toUpperCase()} · ${name(event.attacker)} hit ${name(event.target)}`,
+              points: event.points || 0,
               knockout,
             });
           }
@@ -330,6 +338,7 @@ export default function Arena({
   return (
     <section
       className="arena"
+      data-first-blood={String(firstBlood)}
       data-edge-available={String(Boolean(yours && edge?.available))}
       data-edge-support={edge?.support ?? ""}
       data-edge-danger={edge?.danger ?? ""}
@@ -361,15 +370,6 @@ export default function Arena({
                 {mine ? "You" : m === 2 ? "Rival" : name(i)}
                 {i === active ? " ▼" : ""}
               </small>
-              {(m === 8 || m === 3) && (
-                <span className="damageZones" aria-label="Pen damage: tip, body, tail">
-                  {p.damage.map((n, j) => (
-                    <i className={n ? "damaged" : ""} key={j} title={`${["Tail", "Body", "Tip"][j]} damage ${n}/2`}>
-                      {["TAIL", "BODY", "TIP"][j]} <b>{n}/2</b>
-                    </i>
-                  ))}
-                </span>
-              )}
             </div>
           );
         })}
@@ -377,8 +377,41 @@ export default function Arena({
         <div key={hitCallout.id} className={`hitCallout${hitCallout.knockout ? " knockout" : ""}`}>
           <b>{hitCallout.title}</b>
           <span>{hitCallout.detail}</span>
+          {hitCallout.points > 0 && <strong>+{hitCallout.points} STYLE</strong>}
         </div>
       )}
+      {crackMode && !intro && (
+        <div className="firstBloodHealth" aria-label={`${firstBlood ? "First Blood" : "Ink Break"} pen health`}>
+          {[seat, 1 - seat].map((index, side) => {
+            const p = s.pieces[index];
+            const limits = toughness(p?.id ?? 0, p?.mod);
+            return (
+              <div className="firstBloodHealthSide" key={index}>
+                <span>{side === 0 ? "YOU" : "RIVAL"}</span>
+                <div className="firstBloodHealthParts">
+                  {firstBloodParts.map((part, i) => (
+                    <i
+                      key={part.id}
+                      className={`${(p?.damage?.[i] || 0) > 0 ? "damaged " : ""}${p?.crackedPart === part.id ? "cracked" : ""}`}
+                      title={`${part.label}: ${Math.max(0, limits[i] - (p?.damage?.[i] || 0))}/${limits[i]} hits remaining`}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {crackMode && s.pieces.some((p) => p.crackedPart) && (
+        <span className="leak"><i>INK LEAK · {s.pieces.find((p) => p.crackedPart)?.crackedPart}</i></span>
+      )}
+      {firstBlood && online?.reactions?.map((reaction, index) => reaction && (
+        <span
+          className={`firstBloodReactionPop ${index === seat ? "left" : "right"}`}
+          key={`${index}-${reaction.at}`}
+          aria-label={`${name(index)} reacted`}
+        >{reaction.emoji}</span>
+      ))}
       {cue && !movie && (
         <>
           <FlickHand cue={cue} guide={false} />
@@ -422,7 +455,7 @@ export default function Arena({
         >
           <Pause size={17} />
         </button>
-        {online?.inviteCode && m === 8 && (
+        {online?.inviteCode && firstBlood && (
           <button
             className="arenaViewToggle"
             aria-pressed={rotating}
@@ -461,8 +494,8 @@ export default function Arena({
                 ? "Defences " + s.score[0] + "/5 · " + (6 - s.moves) + " moves"
                 : m === 4
                   ? "Rival " + (1 + s.score[0]) + "/10"
-                  : m === 3
-                    ? "Break one section twice"
+                    : crackMode
+                      ? "Target one of four sections · crack it at its toughness"
                     : m === 2 || m === 5
                       ? (s.moves < 9 ? 9 - s.moves : 4 - ((s.moves - 9) % 4)) +
                         " flicks until outermost pen is out"
@@ -530,6 +563,13 @@ export default function Arena({
           <small>Drag your pen back and release</small>
         </div>
       )}
+      {online?.inviteCode && firstBlood && !over && !intro && (
+        <div className="firstBloodReaction" aria-label="Send a reaction">
+          {["🔥", "😮", "😂", "👏"].map((emoji) => (
+            <button key={emoji} className="reactionButton" aria-label={`React ${emoji}`} onClick={() => sendReaction?.(emoji)}>{emoji}</button>
+          ))}
+        </div>
+      )}
       {intro && !over && (
         <div className="duelIntro">
           <div className="duelCaption">
@@ -568,6 +608,8 @@ export default function Arena({
                   {stats.shots} flicks · {stats.hits} direct hits · {stats.outs}{" "}
                   eliminations
                 </p>
+                <p className="arenaResultScore">Series score · {s.score[seat]}–{s.score[1 - seat]}</p>
+                <p className="arenaStyleScore">Style points · {stats.stylePoints || 0}</p>
                 <small>
                   Peak spin {((stats.spin * 60) / Math.PI / 2).toFixed(2)} rev/s
                 </small>

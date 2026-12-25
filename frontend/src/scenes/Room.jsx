@@ -9,6 +9,7 @@ import { environment } from "./environment";
 import { venues } from "../data/venues";
 import { menuCamera } from "./menuCamera";
 import { colors } from "../data/catalog";
+import { firstBloodNails } from "../game/firstBlood.js";
 
 import { useEffect, useRef, useImperativeHandle } from "react";
 import * as T from "three";
@@ -54,6 +55,30 @@ function build(canvas, onReady) {
   }
   const box = (w, h, d, c, x, y, z, parent = world) =>
     mesh(parent, new T.BoxGeometry(w, h, d), c, x, y, z);
+  const cage = new T.Group();
+  world.add(cage);
+  cage.visible = false;
+  const cageColor = "#29445a";
+  for (const x of [-460, 460])
+    for (const z of [-250, 250])
+      box(12, 140, 12, cageColor, x, 78, z, cage);
+  for (const y of [22, 140]) {
+    box(920, 10, 10, cageColor, 0, y, -250, cage);
+    box(920, 10, 10, cageColor, 0, y, 250, cage);
+    box(10, 10, 500, cageColor, -460, y, 0, cage);
+    box(10, 10, 500, cageColor, 460, y, 0, cage);
+  }
+  for (const { x, y: z } of firstBloodNails) {
+    const nail = mesh(
+      cage,
+      new T.CylinderGeometry(7, 9, 11, 10),
+      new T.MeshStandardMaterial({ color: "#b4c9d6", metalness: 0.72, roughness: 0.3 }),
+      x,
+      9,
+      z,
+    );
+    nail.rotation.x = Math.PI / 2;
+  }
   const iron = "#203737";
   const ambient = new T.HemisphereLight(0xfff4e5, 0xffd2b0, 1.42);
   world.add(ambient);
@@ -175,6 +200,7 @@ function build(canvas, onReady) {
       selected,
       rot,
     } = config;
+    cage.visible = mode === "contest" && Boolean(config.firstBlood);
     const market = mode === "market";
     if (market && selected !== marketSelection) {
       marketSelection = selected;
@@ -317,8 +343,8 @@ function build(canvas, onReady) {
         const pose = items[i];
         p.visible = !!pose && !pose[9];
         if (!p.visible) return;
-        const [x, z, r, drop, pitch, , roll, id, mod, , damage] = pose;
-        p.userData.build(id, { ...mod, damage });
+        const [x, z, r, drop, pitch, , roll, id, mod, , damage, crackedPart] = pose;
+        p.userData.build(id, { ...mod, damage, crackedPart });
         p.userData.place(x, z, -r, roll, 1, 0, 0, pitch, drop);
       });
       previousMode = mode;
@@ -708,6 +734,7 @@ export default function Room({
   selected,
   rot,
   venue = 0,
+  firstBlood = false,
   onReady,
 }) {
   const canvas = useRef(),
@@ -811,6 +838,7 @@ export default function Room({
         selected,
         rot,
         venue,
+        firstBlood,
       }),
     [
       api,
@@ -824,6 +852,7 @@ export default function Room({
       selected,
       rot,
       venue,
+      firstBlood,
     ],
   );
   return <canvas className="room" ref={canvas} />;

@@ -192,6 +192,37 @@ export function outside({ x, y }) {
   );
 }
 
+export function bankAtRim(p, restitution = 0.84) {
+  let x = p.position.x,
+    y = p.position.y,
+    vx = p.velocity.x,
+    vy = p.velocity.y,
+    banked = false;
+  if (x < deskBounds.left) {
+    x = deskBounds.left;
+    vx = Math.abs(vx) * restitution;
+    banked = true;
+  } else if (x > deskBounds.right) {
+    x = deskBounds.right;
+    vx = -Math.abs(vx) * restitution;
+    banked = true;
+  }
+  if (y < deskBounds.top) {
+    y = deskBounds.top;
+    vy = Math.abs(vy) * restitution;
+    banked = true;
+  } else if (y > deskBounds.bottom) {
+    y = deskBounds.bottom;
+    vy = -Math.abs(vy) * restitution;
+    banked = true;
+  }
+  if (!banked) return false;
+  Body.setPosition(p, { x, y });
+  Body.setVelocity(p, { x: vx, y: vy });
+  Body.setAngularVelocity(p, p.angularVelocity * 0.88);
+  return true;
+}
+
 export function fall(p) {
   const edge = p.air ? null : edgeInfo(p);
   p.air = (p.air || 0) + 1;

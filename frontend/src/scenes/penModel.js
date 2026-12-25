@@ -148,8 +148,12 @@ export function penModel(parent) {
     drawFittings(p, part, put, coat);
     mod.damage?.forEach((damage, i) => {
       if (!damage) return;
-      const x = (i - 1) * L * 0.64,
-        ink = coat("#111444", 0.16);
+      const x = mod.damage.length === 4
+        ? [-0.42, -0.14, 0.14, 0.42][i] * L
+        : (i - 1) * L * 0.64;
+      const partIds = mod.damage.length === 4 ? ["tail", "grip", "barrel", "tip"] : ["tail", "body", "tip"];
+      const cracked = mod.crackedPart && partIds[i] === mod.crackedPart;
+      const ink = coat("#111444", cracked ? 0.34 : 0.16);
       for (let k = 0; k < 4; k++) {
         const mark = part(x + k - 2, x + k - 1, r * 1.08, ink);
         mark.rotation.x = k * 0.32;
@@ -161,7 +165,7 @@ export function penModel(parent) {
         -r * 0.77,
         r * 0.5,
       );
-      blob.scale.set(damage * 10, 1.6, damage * 7);
+      blob.scale.set(damage * (cracked ? 18 : 10), cracked ? 2.4 : 1.6, damage * (cracked ? 14 : 7));
     });
     const support = supports(group, p.balance);
     shadow.scale.set(p.length * 1.14, p.width * 3.2, 1);
