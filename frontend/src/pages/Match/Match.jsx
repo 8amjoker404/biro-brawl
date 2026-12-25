@@ -732,7 +732,7 @@ export default function Match({
       </strong>
       {edge?.available && edge.danger > 0.08 && !state.moving && (
         <small className="edgeHint">
-          EDGE MOVE · Drag the pen back, aim toward desk centre, then release
+          EDGE MOVE · {edge.supportPercent}% supported · Drag toward desk centre, then release
         </small>
       )}
     </section>

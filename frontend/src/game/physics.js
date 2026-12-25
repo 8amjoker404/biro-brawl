@@ -120,7 +120,7 @@ export function impulse(p, angle, power, offset) {
   const gripTransfer = 0.96 + (p.spec.grip / 100) * 0.08;
   const speed =
     ((1 - slip) *
-      (18.87578 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
+      (18.6870222 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,
@@ -145,6 +145,42 @@ const deskBounds = {
 const insideDesk = ({ x, y }) =>
   x >= deskBounds.left && x <= deskBounds.right &&
   y >= deskBounds.top && y <= deskBounds.bottom;
+const polygonArea = (points) => {
+  if (points.length < 3) return 0;
+  return Math.abs(points.reduce((sum, point, index) => {
+    const next = points[(index + 1) % points.length];
+    return sum + point.x * next.y - next.x * point.y;
+  }, 0)) / 2;
+};
+function clipAt(points, axis, bound, greater) {
+  if (!points.length) return [];
+  const output = [];
+  const inside = (point) => greater ? point[axis] >= bound : point[axis] <= bound;
+  let previous = points[points.length - 1];
+  for (const current of points) {
+    const currentInside = inside(current),
+      previousInside = inside(previous);
+    if (currentInside !== previousInside) {
+      const t = (bound - previous[axis]) / (current[axis] - previous[axis]);
+      output.push({
+        x: previous.x + (current.x - previous.x) * t,
+        y: previous.y + (current.y - previous.y) * t,
+      });
+    }
+    if (currentInside) output.push(current);
+    previous = current;
+  }
+  return output;
+}
+function supportRatio(vertices, spec) {
+  const fullArea = polygonArea(vertices) || spec.length * spec.width;
+  let supported = vertices;
+  supported = clipAt(supported, "x", deskBounds.left, true);
+  supported = clipAt(supported, "x", deskBounds.right, false);
+  supported = clipAt(supported, "y", deskBounds.top, true);
+  supported = clipAt(supported, "y", deskBounds.bottom, false);
+  return Math.max(0, Math.min(1, polygonArea(supported) / fullArea));
+}
 export function edgeInfo(p) {
   if (p.air) return { available: false, support: 0, danger: 1, inward: { x: 0, y: 0 } };
   const vertices = p.vertices || (() => {
@@ -159,7 +195,7 @@ export function edgeInfo(p) {
       y: p.y + (along * halfL - (p.comOffset ?? p.spec.comOffset ?? p.spec.balance)) * s + across * halfW * c,
     })));
   })();
-  const support = vertices.filter(insideDesk).length / vertices.length;
+  const support = supportRatio(vertices, p.spec);
   const center = p.position || p;
   // For a Matter body, position is already the world-space COM. For state
   // poses, x/y use that same COM convention and the offset above only locates
@@ -178,17 +214,19 @@ export function edgeInfo(p) {
     inwardLength = Math.hypot(inwardX, inwardY) || 1;
   const danger = Math.max(0, Math.min(1, (p.spec.width * 2.8 - edge.d) / (p.spec.width * 2.8)));
   return {
-    available: support > 0.04 && support < 0.98,
+    available: support > 0.01 && support < 0.99,
     support,
+    supportPercent: Math.round(support * 100),
     comInside,
     com: { x: center.x, y: center.y },
     danger,
     inward: { x: inwardX / inwardLength, y: inwardY / inwardLength },
+    nearestInward: { x: edge.x, y: edge.y },
     edge: edge.d,
   };
 }
-// Allow a modest overhang while the pen is mostly supported. Once half or
-// more of its footprint is beyond the desk, it tips even if its COM is barely in.
+// Allow a modest overhang while most of the pen's area remains supported.
+// At 50% support or less, the edge can no longer hold the pen reliably.
 export const unsupported = (p) => {
   const edge = edgeInfo(p);
   return !edge.comInside || edge.support <= 0.5;
@@ -231,14 +269,23 @@ export function bankAtRim(p, restitution = 0.84) {
 }
 
 export function fall(p) {
-  const edge = p.air ? null : edgeInfo(p);
+  let edge = p.air ? null : edgeInfo(p);
   p.air = (p.air || 0) + 1;
   p.impact = 0;
   if (p.air === 1) {
-    const side = Math.abs(p.position.x - 300) > desk.width / 2,
-      axis = side ? "x" : "y";
-    const sign = Math.sign(p.position[axis] - 300);
-    const along = sign * (side ? Math.cos(p.angle) : Math.sin(p.angle));
+    const nearestInward = edge?.nearestInward ?? { x: 0, y: 1 };
+    const outward = { x: -nearestInward.x, y: -nearestInward.y };
+    if (edge?.comInside && edge.support <= 0.5) {
+      const push = edge.edge + 1;
+      Body.setPosition(p, {
+        x: p.position.x + outward.x * push,
+        y: p.position.y + outward.y * push,
+      });
+      edge = edgeInfo(p);
+    }
+    const side = Math.abs(outward.x) >= Math.abs(outward.y),
+      along = (side ? outward.x : outward.y) *
+        (side ? Math.cos(p.angle) : Math.sin(p.angle));
     // The existing table-plane solver cannot resolve vertical collisions, so
     // keep its falling pose driven by the COM overhang and retained motion.
     // Do not inject an extra shove: the pen carries its actual slide and spin.

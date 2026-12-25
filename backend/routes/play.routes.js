@@ -9,6 +9,7 @@ import {
   legal,
   playTurn,
   skipTurn,
+  friendModes,
 } from "../../frontend/src/game/competition.js";
 
 function createPlayRouter(
@@ -25,12 +26,9 @@ function createPlayRouter(
   const players = new Map(),
     waiting = new Map(),
     invites = new Map();
-  const inviteRules = {
-    straight: { mode: 0, label: "Straight Fight" },
-    extreme: { mode: 1, label: "Extreme Rules" },
-    squad: { mode: 2, label: "Squad Battle" },
-    firstblood: { mode: 8, label: "First Blood" },
-  };
+  const inviteRules = new Map(
+    friendModes.map((rule) => [rule.id, rule]),
+  );
   const codeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   function makeCode() {
     let code;
@@ -38,6 +36,11 @@ function createPlayRouter(
       code = Array.from({ length: 6 }, () => codeChars[randomInt(codeChars.length)]).join("");
     } while (invites.has(code));
     return code;
+  }
+  function validKit(value, fallback) {
+    const ids = Array.isArray(value) ? value : [fallback];
+    const kit = [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 0 && id < models.length))].slice(0, 3);
+    return kit.length ? kit : [fallback];
   }
   function player(token, rating) {
     let p = players.get(token);
@@ -132,7 +135,7 @@ function createPlayRouter(
       return register(token, action === "claimAttendance", input.day);
     const p = player(token, account.rating);
     if (action === "createInvite") {
-      const rule = inviteRules[input.rule];
+      const rule = inviteRules.get(input.rule);
       if (!rule) throw Error("Unknown friend mode");
       if (p.match && !p.match.final) throw Error("Finish your current match first");
       if (p.match?.final) p.match = null;
@@ -143,7 +146,8 @@ function createPlayRouter(
       const pen = Number.isInteger(input.pen) && input.pen >= 0 && input.pen < models.length ? input.pen : 0;
       const venue = Number.isInteger(input.venue) && input.venue >= 0 && input.venue < 20 ? input.venue : 0;
       const mods = input.mods && typeof input.mods === "object" && !Array.isArray(input.mods) ? input.mods : {};
-      invites.set(code, { code, rule: input.rule, mode: rule.mode, label: rule.label, createdAt: now, venue, mods, players: [p] });
+      const kit = rule.mode === 2 ? validKit(input.kit, pen) : [pen];
+      invites.set(code, { code, rule: input.rule, mode: rule.mode, firstBlood: Boolean(rule.firstBlood), label: rule.label, createdAt: now, venue, mods, kit, players: [p] });
       p.name = name;
       p.pen = pen;
       p.inviteCode = code;
@@ -164,12 +168,13 @@ function createPlayRouter(
       if (waiting.get(p.kind) === p) waiting.delete(p.kind);
       const name = String(input.name || "Player 2").trim().slice(0, 16) || "Player 2";
       const pen = Number.isInteger(input.pen) && input.pen >= 0 && input.pen < models.length ? input.pen : 0;
+      const guestKit = room.mode === 2 ? validKit(input.kit, pen) : [pen];
       p.name = name;
       p.pen = pen;
       p.inviteCode = code;
       room.players.push(p);
       const [host, guest] = room.players;
-      const mods = { ...room.mods, ...(input.mods && typeof input.mods === "object" && !Array.isArray(input.mods) ? input.mods : {}) };
+      const rivalMods = input.mods && typeof input.mods === "object" && !Array.isArray(input.mods) ? input.mods : {};
       const mode = room.mode;
       const match = {
         id: randomUUID(),
@@ -180,11 +185,13 @@ function createPlayRouter(
         until: now + 90000,
         state: start({
           mode,
-          firstBlood: room.rule === "firstblood",
-          kit: mode === 2 ? [host.pen, guest.pen, host.pen] : [host.pen],
+          firstBlood: room.firstBlood,
+          kit: mode === 2 ? room.kit : [host.pen],
+          rivalKit: mode === 2 ? guestKit : [],
           foe: guest.pen,
           venue: room.venue,
-          mods,
+          mods: room.mods,
+          rivalMods,
           first: randomInt(2),
         }),
       };

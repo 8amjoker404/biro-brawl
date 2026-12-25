@@ -36,6 +36,15 @@ export const modes = [
   ["Sudden Death", "One round. One knockout."],
   ["Mystery Battle", "Random pens, arena and friction. First to two wins."],
 ];
+export const friendModes = [
+  { id: "straight", mode: 0, label: "Straight Fight", text: modes[0][1], image: "/art/2.webp" },
+  { id: "extreme", mode: 1, label: "Extreme Rules", text: modes[1][1], image: "/art/3.webp" },
+  { id: "squad", mode: 2, label: "Squad Battle", text: modes[2][1], image: "/art/4.webp" },
+  { id: "inkbreak", mode: 3, label: "Ink Break", text: modes[3][1], image: "/art/5.webp" },
+  { id: "firstblood", mode: 8, label: "First Blood", text: "Find the weak section, work the cage rim, and bank off the nails.", image: "/art/4.webp", firstBlood: true },
+  { id: "suddendeath", mode: 8, label: "Sudden Death", text: modes[8][1], image: "/art/10.webp" },
+  { id: "mystery", mode: 9, label: "Mystery Battle", text: modes[9][1], image: "/art/11.webp" },
+];
 export const levels = ["Rookie", "Skilled", "Expert", "Master", "Adaptive"];
 export const styles = ["Aggressive", "Defensive", "Tactical", "Unpredictable"];
 const centre = (p) => Math.hypot(p.x - 300, p.y - 300);
@@ -54,7 +63,7 @@ const unit = (id, x, y, angle, mod = {}) => ({
   damage: [0, 0, 0],
 });
 function setup(s) {
-  const { mode: m, kit, score, mods } = s;
+  const { mode: m, kit, rivalKit, rivalMods, score, mods } = s;
   const n = score[0] + score[1],
     king = m === 6;
   const challenger = [4, 6].includes(m) ? roster[score[0]] : null;
@@ -65,6 +74,7 @@ function setup(s) {
   const mk = (id, i, x, y) =>
     unit(id, x, y, i % 2 ? 0.15 : -0.24, {
       ...(i % 2 ? challenger?.kit || {} : mods[id]),
+      ...(i % 2 ? rivalMods?.[id] || {} : {}),
       ...(m === 1 ? { weight: -1, wrap: true } : {}),
     });
   s.pieces = [
@@ -74,9 +84,12 @@ function setup(s) {
   if (m === 2 || m === 5) {
     s.pieces = Array.from({ length: 6 }, (_, i) => {
       const x = 300 + [0, -265, 265][i >> 1];
+      const squadPen = i % 2
+        ? rivalKit?.[i >> 1] ?? (a + i * 5) % models.length
+        : kit[i >> 1] ?? a;
       return mk(
-        m === 2 && i % 2 === 0
-          ? kit[i >> 1]
+        m === 2
+          ? squadPen
           : i
             ? (a + i * 5) % models.length
             : a,
@@ -104,6 +117,8 @@ export function start({
   mods = {},
   level = 1,
   foe,
+  rivalKit = [],
+  rivalMods = {},
   first = 0,
   firstBlood = false,
   seed = Math.floor(Math.random() * 1e8),
@@ -117,6 +132,8 @@ export function start({
     venue: mystery ? Math.floor(seed / 32) % 6 : venue,
     level,
     foe: mystery ? (seed + 13) % models.length : foe,
+    rivalKit: mystery ? [] : rivalKit,
+    rivalMods: mystery ? {} : rivalMods,
     first,
     seed,
     drag:

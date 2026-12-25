@@ -3,20 +3,25 @@ import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
 import Arena from "../Arena/Arena";
 import { connect, send } from "../../lib/session";
 import CrackTable from "../../components/CrackTable";
+import SquadPicker from "../../components/SquadPicker";
+import { friendModes, start } from "../../game/competition";
 import "./Friends.css";
 
-const rules = [
-  { id: "straight", title: "Straight fight", text: "One pen each. Win two rounds and it’s yours.", image: "/art/1.webp" },
-  { id: "extreme", title: "Extreme rules", text: "Faster, heavier, and built for wild shots.", image: "/art/2.webp" },
-  { id: "squad", title: "Squad battle", text: "Three pens each. Your next pen steps in after a loss.", image: "/art/3.webp" },
-  { id: "firstblood", title: "First blood", text: "Find the weak section, work the cage rim, and bank off the nails.", image: "/art/4.webp" },
-];
+const lineup = (data) => [...new Set([data.pen, ...(data.owned || []), 0, 1, 2])].slice(0, 3);
+const selectedMods = (data, ids) => Object.fromEntries(
+  ids.map((id) => [id, data.mods?.[id] || {}]),
+);
 
-export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onModeChange }) {
+export default function Friends({ d, api, sceneReady, onBack, onModeChange }) {
   const initial = new URLSearchParams(window.location.search);
   const joinCode = initial.get("join")?.toUpperCase() || "";
-  const [step, setStep] = useState(joinCode ? "joining" : "choose");
-  const [rule, setRule] = useState(initial.get("r") || "straight");
+  const initialRule = initial.get("r") || "straight";
+  const [step, setStep] = useState(joinCode ? initialRule === "squad" ? "squadJoin" : "joining" : "choose");
+  const [rule, setRule] = useState(initialRule);
+  const [kit, setKit] = useState(() => lineup(d));
+  const [localGame, setLocalGame] = useState(null);
+  const [localRun, setLocalRun] = useState(0);
+  const penPool = [...new Set([d.pen, ...(d.owned || []), 0, 1, 2])];
   const [invitation, setInvitation] = useState(null);
   const [info, setInfo] = useState(null);
   const [message, setMessage] = useState("");
@@ -26,7 +31,7 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
   const invitationCode = invitation?.code || info?.inviteCode;
 
   useEffect(() => {
-    if (!joinCode) return;
+    if (!joinCode || step !== "joining") return;
     let active = true;
     (async () => {
       try {
@@ -36,7 +41,8 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
           code: joinCode,
           name: d.name,
           pen: d.pen,
-          mods: d.mods[d.pen] || {},
+          kit,
+          mods: selectedMods(d, rule === "squad" ? kit : [d.pen]),
         });
         if (!active) return;
         if (match.id) {
@@ -54,7 +60,7 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
       }
     })();
     return () => { active = false; };
-  }, [joinCode, d.name, d.pen, d.mods]);
+  }, [joinCode, d.name, d.pen, d.mods, kit, rule, step]);
 
   useEffect(() => {
     if (step !== "waiting" || !invitationCode) return;
@@ -111,8 +117,9 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
         rule,
         name: d.name,
         pen: d.pen,
+        kit,
         venue: d.venue,
-        mods: d.mods[d.pen] || {},
+        mods: selectedMods(d, rule === "squad" ? kit : [d.pen]),
       });
       setInvitation(result.invitation);
       setStep("waiting");
@@ -132,6 +139,22 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
         return url.toString();
       })()
     : "";
+
+  function startLocal() {
+    const selected = friendModes.find((item) => item.id === rule) || friendModes[0];
+    const opponentPen = d.pen === 4 ? 0 : 4;
+    setLocalGame({
+      mode: selected.mode,
+      firstBlood: Boolean(selected.firstBlood),
+      kit: selected.mode === 2 ? kit : [d.pen],
+      rivalKit: selected.mode === 2 ? [opponentPen, 6, 5] : [],
+      foe: opponentPen,
+      venue: d.venue,
+      mods: d.mods || {},
+      rivalMods: d.mods || {},
+    });
+    setLocalRun((run) => run + 1);
+  }
 
   async function copyLink() {
     try {
@@ -176,6 +199,21 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
     }
   }
 
+  if (localGame) return (
+    <Arena
+      key={localRun}
+      api={api}
+      sceneReady={sceneReady}
+      d={d}
+      initial={start(localGame)}
+      local
+      quit={() => { setLocalGame(null); setStep("localRules"); }}
+      complete={() => {}}
+      again={() => setLocalRun((run) => run + 1)}
+      menu={() => { setLocalGame(null); setStep("localRules"); }}
+    />
+  );
+
   if (step === "match" && info?.id) return (
     <Arena
       key={info.id}
@@ -194,11 +232,11 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
     <section className="friendFlow">
       <header className="friendHeader">
         <button data-back aria-label="Back to game" onClick={leave}><ArrowLeft /></button>
-        <div><b>Play a friend</b><small>{step === "choose" ? "Choose how to play" : step === "rules" ? "Pick a mode" : step === "waiting" ? invitation?.label : "Opening invite"}</small></div>
+        <div><b>Play a friend</b><small>{step === "choose" ? "Choose how to play" : step === "rules" ? "Pick a mode" : step === "waiting" ? invitation?.label : step === "squadJoin" ? "Choose your squad" : "Opening invite"}</small></div>
       </header>
       {step === "choose" && (
         <div className="friendChoices">
-          <button className="friendChoice same" onClick={onSameScreen}>
+          <button className="friendChoice same" onClick={() => setStep("localRules")}>
             <Users size={38} /><span><b>Same screen</b><small>Take turns on this device</small></span><b aria-hidden="true">›</b>
           </button>
           <button className="friendChoice link" onClick={() => setStep("rules")}>
@@ -206,21 +244,34 @@ export default function Friends({ d, api, sceneReady, onBack, onSameScreen, onMo
           </button>
         </div>
       )}
-      {step === "rules" && (
+      {(step === "rules" || step === "localRules") && (
         <div className="friendRuleStep">
           <div className="friendRuleGrid">
-            {rules.map((item) => (
+            {friendModes.map((item) => (
               <div className="friendRuleOption" key={item.id}>
                 <button className={`friendRule${rule === item.id ? " selected" : ""}`} onClick={() => { setRule(item.id); onModeChange?.(item.id); }}>
                   <img src={item.image} alt="" />
-                  <span><b>{item.title}</b><small>{item.text}</small></span>
+                  <span><b>{item.label}</b><small>{item.text}</small></span>
                   {rule === item.id && <Check className="friendCheck" size={20} />}
                 </button>
                 {rule === item.id && item.id === "firstblood" && <CrackTable penId={d.pen} mod={d.mods?.[d.pen]} />}
+                {rule === item.id && item.id === "squad" && <SquadPicker pool={penPool} kit={kit} owned={d.owned} mods={d.mods} onChange={(id) => setKit((current) => current.includes(id) ? current.filter((pen) => pen !== id) : current.length < 3 ? [...current, id] : current)} />}
               </div>
             ))}
           </div>
-          <button className="friendPrimary" disabled={pendingAction} onClick={createInvite}>Create invite link</button>
+          {step === "localRules" ? (
+            <button className="friendPrimary" disabled={rule === "squad" && kit.length !== 3} onClick={startLocal}>Start same-screen match</button>
+          ) : (
+            <button className="friendPrimary" disabled={pendingAction || (rule === "squad" && kit.length !== 3)} onClick={createInvite}>Create invite link</button>
+          )}
+        </div>
+      )}
+      {step === "squadJoin" && (
+        <div className="friendRuleStep">
+          <h2>Choose your squad</h2>
+          <p>Pick three pens for your side before joining.</p>
+          <SquadPicker pool={penPool} kit={kit} owned={d.owned} mods={d.mods} onChange={(id) => setKit((current) => current.includes(id) ? current.filter((pen) => pen !== id) : current.length < 3 ? [...current, id] : current)} />
+          <button className="friendPrimary" disabled={kit.length !== 3} onClick={() => setStep("joining")}>Join Squad Battle</button>
         </div>
       )}
       {step === "waiting" && invitation && (

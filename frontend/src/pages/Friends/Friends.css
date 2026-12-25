@@ -79,6 +79,8 @@
   width: min(890px, calc(100% - 48px));
   transform: translate(-50%, -42%);
 }
+.friendRuleStep { max-height: calc(100dvh - 108px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 12px; }
+.friendSquadLoadout { color: #d0c0af; font: 700 11px/1.35 "Barlow Condensed", sans-serif; letter-spacing: .04em; text-align: center; }
 .friendRuleGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -46,6 +46,7 @@ export default function Arena({
   initial,
   preview,
   online,
+  local = false,
   submit,
   error,
   quit,
@@ -73,7 +74,7 @@ export default function Arena({
   const [rotating, setRotating] = useState(() => localStorage.getItem("biroFirstBloodRotate") === "on");
   const drag = useRef(null);
   const elapsed = useRef(0);
-  const seat = online?.seat ?? 0,
+  const seat = local ? s.turn : online?.seat ?? 0,
     m = s.mode,
     firstBlood = Boolean(s.firstBlood),
     crackMode = m === 3 || firstBlood,
@@ -81,7 +82,7 @@ export default function Arena({
       ? selection
       : s.pieces.findIndex((_, i) => owns(s, i));
   const over = s.winner !== null;
-  const yours = !over && s.turn === seat && !movie && !paused && !intro;
+  const yours = !over && (local || s.turn === seat) && !movie && !paused && !intro;
   const style = (s.turn + s.level + s.score[0]) % 4;
   const spec = s.pieces[active]
     ? tune(s.pieces[active].id, s.pieces[active].mod)
@@ -111,13 +112,15 @@ export default function Arena({
   const name = useCallback((i) =>
     isOnline
       ? (m === 2 ? (i % 2 ? onlineName1 : onlineName0) : i === 0 ? onlineName0 : onlineName1)
+      : local
+        ? i === 0 ? d.name : "Player 2"
       : i === 0
         ? d.name
         : m === 5
           ? names[i]
           : [4, 6].includes(m)
             ? rivals[Math.min(9, s.score[0])]
-            : names[1], [isOnline, onlineName0, onlineName1, m, d.name, s.score]);
+          : names[1], [isOnline, local, onlineName0, onlineName1, m, d.name, s.score]);
   function begin(out, replay = false) {
     drag.current = null;
     draw(null);
@@ -279,7 +282,7 @@ export default function Arena({
     begin(playTurn(s, shot));
   });
   useEffect(() => {
-    if (online || intro || movie || over || paused || s.turn === 0) return;
+    if (online || local || intro || movie || over || paused || s.turn === 0) return;
     let timer;
     const id = setTimeout(() => {
       const compact =
@@ -295,7 +298,7 @@ export default function Arena({
       clearTimeout(id);
       clearTimeout(timer);
     };
-  }, [online, s, style, intro, movie, over, paused]);
+  }, [online, local, s, style, intro, movie, over, paused]);
   async function flick(shot) {
     if (!yours) return;
     sound("flick", 0.3 + 0.7 * shot.power);
@@ -415,7 +418,9 @@ export default function Arena({
             ? "Release to cancel"
             : "Return to the pen to cancel"
           : yours
-            ? "Your flick · Pull back and release"
+            ? local
+              ? name(s.turn) + "’s flick · Pull back and release"
+              : "Your flick · Pull back and release"
             : name(s.turn) + " is lining up…");
   const target = m === 7 ? ["Tip", "Centre", "Tail"][s.score[0]] : null;
   return (
@@ -595,7 +600,9 @@ export default function Arena({
                   : cue
                     ? Math.round(cue.power * 100) + "%"
                     : yours
-                      ? online ? "Your flick · " + online.seconds + "s" : "Your flick"
+                      ? local
+                        ? name(s.turn) + "’s flick"
+                        : online ? "Your flick · " + online.seconds + "s" : "Your flick"
                       : name(s.turn) +
                         " · " +
                         (online ? "Aiming · " + online.seconds + "s" : styles[style]))}
@@ -618,7 +625,9 @@ export default function Arena({
         </div>
       ))}
       {yours && edge?.available && edge.danger > 0.08 && (
-        <small className="arenaEdgeHint">EDGE MOVE · Drag back, aim toward desk centre, release</small>
+        <small className="arenaEdgeHint">
+          EDGE MOVE · {edge.supportPercent}% supported · Drag toward desk centre, release
+        </small>
       )}
       {m === 0 && !intro && !over && (
         <div className="controls">
@@ -735,7 +744,7 @@ export default function Arena({
           variant={m === 0 ? (over ? "afterMatch" : "paused") : `arenaOverlay ${over ? "afterMatch" : "paused"}`}
           contentClass={m === 0 ? "" : "setup"}
           ariaLabel={over ? "Match results" : "Match paused"}
-          title={over ? (s.winner === seat ? "Victory" : "Defeat") : "Paused"}
+          title={over ? local ? name(s.winner) + " wins" : s.winner === seat ? "Victory" : "Defeat" : "Paused"}
         >
             {over ? (
               <>

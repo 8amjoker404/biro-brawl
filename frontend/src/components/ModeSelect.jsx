@@ -12,6 +12,7 @@ import { venues } from "../data/venues";
 import { today } from "../game/competition";
 import { face } from "../data/catalog";
 import MarketPenRail from "./MarketPenRail";
+import SquadPicker from "./SquadPicker";
 const difficultyCards = [
   { role: "Backbencher", face: 0, read: "A gentle warm-up · 3 reads" },
   { role: "Monitor", face: 1, read: "Steady and measured · 6 reads" },
@@ -278,27 +279,15 @@ export default function ModeSelect({ d, launch, home, initial }) {
                   <small className="modePenHint">Choose an owned pen. Its equipped mods carry into the duel.</small>
                 </div>
               ) : (
-                <div className="loadout">
-                  {pool.map((id) => (
-                    <button
-                      key={id}
-                      aria-pressed={kit.includes(id)}
-                      onClick={() =>
-                        equip(
-                          kit.includes(id)
-                            ? kit.filter((n) => n !== id)
-                            : kit.length < 3
-                              ? [...kit, id]
-                              : kit,
-                        )
-                      }
-                    >
-                      <i style={{ background: d.mods[id]?.color || models[id].color }} />
-                      {models[id].name}
-                      <small>{!d.owned.includes(id) ? "Loan" : models[id].mass + " g"}</small>
-                    </button>
-                  ))}
-                </div>
+                <SquadPicker
+                  pool={pool}
+                  kit={kit}
+                  owned={d.owned}
+                  mods={d.mods}
+                  onChange={(id) => equip(kit.includes(id)
+                    ? kit.filter((n) => n !== id)
+                    : kit.length < 3 ? [...kit, id] : kit)}
+                />
               )}
               {squad && (
                 <button

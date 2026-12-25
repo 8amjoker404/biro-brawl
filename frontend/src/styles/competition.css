@@ -234,6 +234,14 @@
   border-radius: 8px;
   transform: rotate(-10deg);
 }
+.squadPicker { display: grid; gap: 6px; color: #fff2df; }
+.squadPicker > small { color: #ffb477; font: 800 11px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.squadPicker > div { display: grid; gap: 6px; max-height: 28vh; overflow: auto; padding: 2px; }
+.squadPicker button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 40px; padding: 7px 10px; border: 1px solid #fff2; border-radius: 7px; background: #211b18; color: #fff2df; font: 700 13px Barlow, sans-serif; text-align: left; }
+.squadPicker button[aria-pressed="true"] { border-color: #ff9a48; background: #56301f; }
+.squadPicker button:disabled { opacity: .45; }
+.squadPicker button i { flex: 0 0 28px; width: 28px; height: 5px; border-radius: 5px; }
+.squadPicker button small { margin-left: auto; color: #cbbba9; font-size: 11px; }
 .difficultySetup {
   width: min(1120px, calc(100vw - 40px));
   max-height: calc(100dvh - 120px);

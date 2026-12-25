@@ -787,7 +787,6 @@ function GameApp() {
           api={api}
           sceneReady={sceneReady}
           onBack={closeFriends}
-          onSameScreen={() => go("Local duel")}
           onModeChange={setFriendRule}
         />
       )}
