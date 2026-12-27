@@ -55,10 +55,13 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
   useEffect(() => {
     if (!thinking) return;
     const advance = fixedClock(performance.now());
+    // At 60 Hz, pause briefly before showing the pull and holding the aim.
+    const pauseTicks = 12, pullTicks = 34, holdTicks = 19;
     let id, shot, wait = 0;
     function tick(now) {
       advance(now, () => { wait++; });
-      if (wait > 28) {
+      const aimTicks = wait - pauseTicks;
+      if (aimTicks > 0) {
         if (!shot) {
           const compact = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
           shot = choose(state, state.turn, undefined, Math.random, {
@@ -66,13 +69,13 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
             counterChecks: !compact,
           });
         }
-        if (wait > 81) {
+        if (aimTicks > pullTicks + holdTicks) {
           show(null);
           fire(shot);
           return;
         }
         show(guideLine(state, api.current, {
-          ...shot, power: shot.power * Math.min(1, (wait - 28) / 34),
+          ...shot, power: shot.power * Math.min(1, aimTicks / pullTicks),
         }));
       }
       id = requestAnimationFrame(tick);
