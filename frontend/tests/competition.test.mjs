@@ -26,18 +26,11 @@ for (const [mode, [title]] of modes.entries())
     console.log(title, s.serial, s.score);
   });
 
-test("Classic Duel needs two knockouts and keeps both pens across rounds", () => {
+test("Classic Duel ends early on knockouts and keeps both pens across rounds", () => {
   for (const kit of [[0], [4]]) {
     let state = start({ mode: 0, kit });
     const ids = state.pieces.map(p => p.id);
     assert.notEqual(ids[0], ids[1]);
-    for (let i = 0; i < 20; i++) {
-      const index = state.turn;
-      const out = playTurn(state, { index, offset: 0, power: 0.1, angle: i % 4 < 2 ? 0 : Math.PI });
-      assert.deepEqual(out.state.score, [0, 0]);
-      assert.equal(out.roundWinner, null);
-      state = out.state;
-    }
     for (let round = 1; round <= 2; round++) {
       const index = state.turn;
       assert.equal(index, 0);
@@ -54,4 +47,25 @@ test("Classic Duel needs two knockouts and keeps both pens across rounds", () =>
     }
     assert.equal(state.winner, 1);
   }
+});
+
+test("Classic Duel counts 18 shared flicks per round and breaks ties by centre distance", () => {
+  let s = start();
+  const ids = s.pieces.map(p => p.id);
+  for (const winner of [0, 1, 1]) {
+    assert.equal(s.moveLimit, 18);
+    assert.equal(s.moves, 0);
+    s.pieces[winner].y = winner ? 245 : 355;
+    for (let i = 0; i < 18; i++) {
+      const out = playTurn(s, { index: s.turn, offset: 0, power: 0.1, angle: i % 4 < 2 ? 0 : Math.PI });
+      assert.equal(out.roundWinner, i === 17 ? winner : null);
+      assert.equal(out.centreTiebreak, i === 17);
+      assert.ok(!out.events.some(e => e.type === "out"));
+      s = out.state;
+    }
+    assert.deepEqual(s.pieces.map(p => p.id), ids);
+  }
+  assert.equal(s.winner, 1);
+  assert.deepEqual(s.score, [1, 2]);
+  assert.deepEqual(s.centreWins, [1, 2]);
 });

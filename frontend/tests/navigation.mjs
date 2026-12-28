@@ -66,14 +66,30 @@ try {
       await p.locator(".difficultyCard").first().click();
       await p.locator(".difficultyContinue").click();
     }
+    if (m === 0) {
+      await p.locator(".penStatsTrigger").click();
+      const stats = p.getByRole("dialog", { name: /stats$/ });
+      await stats.getByText(/Mastery/).waitFor();
+      await p.keyboard.press("Escape");
+      await stats.waitFor({ state: "hidden" });
+      await p.locator(".penStatsTrigger").waitFor();
+    }
     if (m !== 9) {
       if (m === 2) {
-        await p.locator(".squadPicker button").nth(1).click();
-        await p.locator(".squadPicker button").nth(2).click();
+        for (const pen of ["Mint Strike", "Purple Haze"]) {
+          await p.getByLabel(pen, { exact: true }).click();
+          await p.locator(".setupSquad button").click();
+        }
       }
-      await p.locator(".setup .cta").click();
-      await p.getByLabel("Start " + title + " at Classroom").click();
+      await click("Choose arena");
+      await p.getByLabel("Classroom", { exact: true }).click();
+      await click("Review match");
     }
+    assert.equal(await p.locator(".match").count(), 0);
+    const review = p.locator(".reviewing");
+    assert.equal(await review.locator(".setupChoices").count(), Number(m !== 9));
+    assert.equal(await review.getByText(/difficulty$/).count(), Number(m !== 7));
+    await review.locator(".cta").click();
     await checkMatch(p);
     await snap("mode-" + m);
     if (m === 2) {

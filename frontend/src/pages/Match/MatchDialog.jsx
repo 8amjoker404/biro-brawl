@@ -1,4 +1,5 @@
-import { RotateCcw, Volume2 } from "lucide-react";
+import "./Results.css";
+import { RotateCcw, Volume2, Trophy, Swords } from "lucide-react";
 import DuelDialog from "../../components/DuelDialog";
 import MatchStats from "../../components/MatchStats";
 import { models } from "../../data/pens";
@@ -39,36 +40,57 @@ export default function MatchDialog({
   );
 
   const result = stats[seat];
+  const won = winner === seat;
+  const neutral = local || online?.watching;
+  const Icon = neutral || won ? Trophy : Swords;
+  const versus = state.mode !== 7 && state.mode !== 5;
+  const showScore = info.rounds && !online?.reason;
+  const rows = versus ? [[player, result], [rival, stats[1-seat]]] : [[player, result]];
   const ids = result.pens ? Object.keys(result.pens) : [state.pieces[seat].id];
   const waiting = online?.rematch?.[seat];
   return (
     <DuelDialog
       variant="afterMatch"
       ariaLabel="Match results"
-      title={local || online?.watching ? name(winner) + " wins" : winner === seat ? "Victory" : "Defeat"}
+      articleClass={"resultsPanel " + (neutral || won ? "won" : "lost")}
+      title={<><Icon size={32} />{neutral ? name(winner) + " wins" : won ? "Victory" : "Defeat"}</>}
     >
       {!online?.watching && winner === seat && ids.map(id => {
         const streak = d.penStats?.[id]?.streak;
         return streak >= 2 && <strong key={id} className="winRun">★ {models[id].name} · {streak} wins in a row ★</strong>;
       })}
-      <p>{title} · {online?.reason || (info.rounds ? `${player.name} ${info.score.join(" – ")} ${rival.name}` : summary)}</p>
-      {online && !online.watching && <p>{summary} · Rating {online.rating}</p>}
-      {info.showMarkers && <p>{name(winner)} wins</p>}
-      <p>{player.name} · {result.shots} flicks · {result.hits} hits · {result.outs} eliminations</p>
-      {state.mode === 0 && (
-        <p>{rival.name} · {stats[1-seat].shots} flicks · {stats[1-seat].hits} hits · {stats[1-seat].outs} eliminations</p>
+      <div className="resultsMode">{title} · {venues[venue].name}</div>
+      {showScore ? (
+        <div className="resultsScore">
+          <span>{player.name}</span><strong>{info.score.join(" – ")}</strong><span>{rival.name}</span>
+        </div>
+      ) : <p>{online?.reason || summary}</p>}
+      {online && !online.watching && <p>Rating {online.rating}</p>}
+      {info.showMarkers && !neutral && <p>{name(winner)} wins</p>}
+      <div className="resultsGrid">
+        <div><span>Player</span><span>Flicks</span><span>Hits</span><span>Knockouts</span></div>
+        {rows.map(([person, data], i) => (
+          <div key={i}><span><img src={person.photo} alt=""/>{person.name}</span>
+            <b>{data.shots}</b><b>{data.hits}</b><b>{data.outs}</b>
+          </div>
+        ))}
+      </div>
+      {state.centreWins?.some(Boolean) && (
+        <p>Centre tiebreaks · {player.name} {state.centreWins[seat]} – {state.centreWins[1-seat]} {rival.name}</p>
       )}
-      <small>Style points · {result.stylePoints} · Peak spin {((result.spin * 30) / Math.PI).toFixed(2)} rev/s</small>
       <MatchStats stats={result} />
+      <p className="resultsStyle">{result.stylePoints} style points · Peak spin {((result.spin * 30) / Math.PI).toFixed(2)} rev/s</p>
       {children}
+      <div className="resultsActions">
       {online?.rematch && <button className="cta" disabled={waiting}
         onClick={() => request("rematch", { match: online.id })}>
         {waiting ? "Waiting for opponent…" : online.rematch[1-seat] ? "Accept rematch" : "Request rematch"}
       </button>}
-      {replay && <button onClick={replay}><RotateCcw /> Replay final shot</button>}
       {again && <button className="cta" onClick={again}>Rematch</button>}
+      {replay && <button onClick={replay}><RotateCcw size={17} /> Replay final shot</button>}
       {menu && <button data-back onClick={menu}>{menuLabel || "Choose mode"}</button>}
       {menu !== quit && <button data-back={!menu || undefined} onClick={quit}>{online?.watching ? "Back to competition" : "Main menu"}</button>}
+      </div>
     </DuelDialog>
   );
 }

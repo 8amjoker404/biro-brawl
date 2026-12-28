@@ -7,7 +7,7 @@ import { firstBloodParts, firstBloodNails, firstBloodPartAt, toughness } from ".
 
 export const today = () => new Date().toISOString().slice(0, 10);
 export const modes = [
-  ["Classic Duel", "Win two rounds. Knock the other pen off the desk."],
+  ["Classic Duel", "First to two rounds. Knock out your rival or finish closest to the centre after 18 flicks."],
   [
     "Extreme Rules",
     "First to three. Weighted tips, taped grips and a faster surface.",
@@ -125,7 +125,7 @@ export function start({
   firstBlood = false,
   storyRank,
   openingLevel,
-  moveLimit = mode === 0 ? null : mode === 6 ? 6 : mode === 2 || mode === 5 ? 42 : 18,
+  moveLimit = mode === 6 ? 6 : mode === 2 || mode === 5 ? 42 : 18,
   seed = Math.floor(Math.random() * 1e8),
 } = {}) {
   const mystery = mode === 9;
@@ -318,7 +318,7 @@ function simulate(s, shot, preview, continuation) {
       const v = pieces[i];
       if (v.out) return;
       if (s.firstBlood) bankAtRim(p);
-      if (unsupported(p) || p.air) {
+      if (p.air || (!s.firstBlood && unsupported(p))) {
         p.collisionFilter.mask = 0;
         if (preview) v.out = true;
         else {
@@ -443,7 +443,7 @@ function settleBoard(s, next) {
     next.pieces[alive.pop()].out = true;
   }
   const sides = new Set(alive.map((i) => team(m, i)));
-  let win = null;
+  let win = null, centreTiebreak = false;
   if (!alive.length) {
     setup(next);
     if (s.openingLevel == null) next.turn = 1 - (s.turn % 2);
@@ -453,6 +453,11 @@ function settleBoard(s, next) {
       (a, b) => centre(next.pieces[a]) - centre(next.pieces[b]),
     );
     win = team(m, sorted[0]);
+    if (m === 0) {
+      centreTiebreak = true;
+      next.centreWins = [...(s.centreWins || [0, 0])];
+      next.centreWins[win]++;
+    }
     if (m === 2) {
       const count = alive.filter((i) => i % 2 === 0).length;
       if (count * 2 !== alive.length) win = count * 2 > alive.length ? 0 : 1;
@@ -471,7 +476,7 @@ function settleBoard(s, next) {
       next.winner = win;
     else setup(next);
   }
-  return { roundWinner: win, doubleKnockout: !alive.length };
+  return { roundWinner: win, centreTiebreak, doubleKnockout: !alive.length };
 }
 
 // Rebuild a suspended game using the same resolver as a live turn.

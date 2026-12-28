@@ -1,8 +1,8 @@
-import { mastery, accuracy } from "../../game/mastery";
+import PenStats from "../../components/PenStats";
 import Hardware from "../../components/Hardware";
 import { finishesById } from "../../data/register";
 import Radar from "../../components/Radar";
-import { ArrowLeft, ChevronLeft, ChevronRight, Rotate3D } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import { models, tune } from "../../data/pens";
 import "./Collection.css";
@@ -28,8 +28,6 @@ export default function Collection({
   modify,
   setModify,
 }) {
-  const record = d.penStats?.[id] || {};
-  const { level, progress } = mastery(record);
   const pos = ids.indexOf(id),
     owned = d.owned.includes(id),
     mod = d.mods[id] || {},
@@ -88,12 +86,7 @@ export default function Collection({
             rotate((x) => x + delta * 0.025);
           }
         }}
-      >
-        <small>
-          <Rotate3D size={17} />
-          Drag to rotate
-        </small>
-      </div>
+      />
       <div className="penPanel">
         <div className="switchPen">
           <button
@@ -131,13 +124,7 @@ export default function Collection({
             <ChevronRight />
           </button>
         </div>
-        {!modify && owned && <details className="penRecord">
-          <summary>Mastery {level} · {record.streak || 0} win streak</summary>
-          <progress value={progress} max="100" /> {progress}/100 XP
-          <p>{record.wins || 0} wins / {record.matches || 0} matches · Best streak {record.bestStreak || 0}</p>
-          <p>{record.shots || 0} flicks · {accuracy(record)}% accuracy · {record.outs || 0} outs</p>
-          <p>{record.hits || 0} hits · Peak speed {(record.strongest || 0).toFixed(1)}</p>
-        </details>}
+        {!modify && <PenStats d={d} pen={p} />}
         <Radar stock={tune(id)} current={p} />
         {modify && owned ? (
           <>

@@ -10,6 +10,7 @@ import { venues } from "../data/venues";
 import { menuCamera } from "./menuCamera";
 import { models } from "../data/pens";
 import { colors } from "../data/catalog";
+import { desk } from "../game/physics";
 import { firstBloodNails } from "../game/firstBlood.js";
 
 import { useEffect, useRef, useImperativeHandle } from "react";
@@ -145,7 +146,7 @@ function build(canvas, onReady) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
     if (
-      !["home", "drawer", "workshop", "victory", "market"].includes(
+      !["home", "drawer", "workshop", "victory", "market", "penPreview"].includes(
         view.mode,
       ) ||
       document.hidden ||
@@ -160,7 +161,7 @@ function build(canvas, onReady) {
   }
   function resume() {
     if (
-      ["home", "drawer", "workshop", "victory", "market"].includes(view?.mode)
+      ["home", "drawer", "workshop", "victory", "market", "penPreview"].includes(view?.mode)
     ) {
       lastMenuFrame = 0;
       paint();
@@ -353,6 +354,24 @@ function build(canvas, onReady) {
       return;
     }
     if (!menu && !market) tray(0, selected, collection, mods, 0);
+
+    if (mode === "penPreview") {
+      lastMenuFrame = performance.now();
+      const time = reduced.matches ? 0 : lastMenuFrame / 1000;
+      const distance = Math.max(188, models[selected].length / (0.708 * a * 0.72));
+      cam.position.set(0, 7 + distance * 0.8, distance * 0.6);
+      cam.lookAt(0, 7, 0);
+      cam.setViewOffset(w, h, 0, h * 0.11, w, h);
+      pens[1].visible = false;
+      const pen = pens[0].userData;
+      pen.build(selected, mods[selected]);
+      const angle = Math.min(0.73, 0.32 / a) + 0.13 * Math.sin(time * 0.82);
+      pen.place(0, 0, angle, rot + time * 1.4);
+      previousMode = mode;
+      draw();
+      if (!document.hidden && !reduced.matches) frame = requestAnimationFrame(animate);
+      return;
+    }
 
     if (kit) {
       const distance = 520 / Math.max(1, a);
@@ -625,7 +644,7 @@ function build(canvas, onReady) {
         const t = Math.min(1, age / 30),
           fade = t * t * (3 - 2 * t);
         const direction =
-          Math.abs(x) > 480
+          Math.abs(x) / desk.width > Math.abs(z) / desk.depth
             ? new T.Vector3(Math.sign(x), 0, 0)
             : new T.Vector3(0, 0, Math.sign(z));
         const aim = new T.Vector3(x, 9 - drop, z);
@@ -752,6 +771,7 @@ export default function Room({
       scene = build(canvas.current, () => onReadyRef.current?.());
     } catch (error) {
       console.warn("3D room unavailable; using the lightweight desk fallback", error);
+      canvas.current.dataset.lightweight = "true";
       const context = canvas.current.getContext("2d");
       let config = {}, items = [], scale = 1, yaw = 0;
       const fallback = {

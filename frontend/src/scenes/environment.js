@@ -83,7 +83,7 @@ export function environment(world, id, wood) {
     thickness,
     desk.depth,
     4,
-    4.5,
+    desk.rimRadius,
   );
   if (wooden) woodUV(slab, desk.width, thickness, desk.depth, true);
   const top = mesh(slab, surface, 0, deskY - thickness / 2, 0);

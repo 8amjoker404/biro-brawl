@@ -1,0 +1,248 @@
+main:has(.matchSetup) {
+  min-height: 0;
+}
+main:has(.matchSetup):after {
+  background: none;
+}
+.matchSetup {
+  --pad: clamp(14px, 3.5vmin, 40px);
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(
+    #100a08db,
+    transparent 25%,
+    transparent 47%,
+    #100a08cf 72%,
+    #100a08 100%
+  );
+  font:
+    600 16px Barlow,
+    sans-serif;
+  text-shadow: 0 2px 5px #140a08;
+  user-select: none;
+}
+.matchSetup.reviewing {
+  background: linear-gradient(#100a08ce, #100a0840 25%, #100a08ee 78%);
+}
+.setupTop,
+.setupHint,
+.setupSquad,
+.setupDots,
+.matchSetup button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.matchSetup button,
+.setupHint,
+.setupDots {
+  justify-content: center;
+}
+.setupTop {
+  padding: var(--pad);
+  gap: 14px;
+}
+.setupTop button,
+.setupArrow {
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  background: #130f0ddb;
+}
+.setupTop > span {
+  margin-left: auto;
+  color: #ffe6d3;
+}
+.setupTop span,
+.setupChoices span {
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  font: 800 14px "Barlow Condensed";
+  color: #ffac68;
+}
+.setupTop h2,
+.setupBottom h3 {
+  margin: 3px 0 0;
+  font:
+    400 clamp(21px, 4.5vmin, 36px)/1.15 Anton,
+    sans-serif;
+  text-transform: uppercase;
+  outline: none;
+}
+.setupStage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  touch-action: none;
+  cursor: grab;
+}
+.setupStage:active {
+  cursor: grabbing;
+}
+.setupArrow {
+  position: absolute;
+  top: 39%;
+  margin-top: -23px;
+}
+.setupArrow.prev {
+  left: var(--pad);
+}
+.setupArrow.next {
+  right: var(--pad);
+}
+.setupBottom {
+  align-self: center;
+  width: min(420px, 92%);
+  text-align: center;
+  padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  display: grid;
+  gap: clamp(5px, 1.2vh, 14px);
+  color: #f5decc;
+}
+.setupBottom h3 {
+  font-size: clamp(34px, min(10vw, 7.5vh), 72px);
+  color: white;
+  margin: 0 0 4px;
+}
+.setupHint {
+  font-size: 14px;
+  color: #ffcc99;
+}
+.setupHint span {
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.setupBottom .cta {
+  min-height: clamp(48px, 9vh, 60px);
+  margin-top: 6px;
+  width: 100%;
+  font-size: 23px;
+}
+.setupBottom button:disabled {
+  opacity: 0.55;
+}
+.setupDots {
+  gap: 0;
+}
+.setupDots button {
+  padding: 0;
+  width: 32px;
+  height: 30px;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.setupDots button:after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 1px #fff6;
+}
+.setupDots button[aria-pressed="true"]:after {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.setupSquad {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.setupSquad button {
+  font-size: 17px;
+  padding: 8px;
+  white-space: nowrap;
+}
+.setupChoices button {
+  width: 100%;
+  background: none;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid #fff3;
+  padding: 14px 3px;
+  font-size: 20px;
+  text-align: right;
+}
+.setupChoices span {
+  margin-right: auto;
+}
+.setupChoices svg {
+  flex-shrink: 0;
+}
+.setupFallback {
+  display: none;
+}
+main:has(.room[data-lightweight]) .matchSetup {
+  background: linear-gradient(#140c0a, var(--surface) 39%, #100a08 90%);
+}
+main:has(.room[data-lightweight]) .setupFallback {
+  display: block;
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  width: min(65%, 76vh);
+  translate: -50% -50%;
+  rotate: calc(-15deg + var(--spin));
+  filter: drop-shadow(0 9px 5px #0008);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setupName {
+    animation: hubin 0.24s ease-out;
+  }
+  .setupFallback {
+    animation: penSway 4s infinite alternate ease-in-out;
+  }
+  @keyframes penSway {
+    from {
+      transform: rotate(-10deg);
+    }
+    to {
+      transform: rotate(10deg);
+    }
+  }
+}
+@media (max-width: 480px) {
+  .setupTop {
+    gap: 9px;
+  }
+  .setupTop span {
+    font-size: 12px;
+  }
+  .setupArrow.prev {
+    left: 7px;
+  }
+  .setupArrow.next {
+    right: 7px;
+  }
+}
+@media (max-height: 490px) {
+  .matchSetup {
+    --pad: 10px;
+  }
+  .setupTop h2 {
+    font-size: 19px;
+  }
+  .setupBottom {
+    gap: 2px;
+  }
+  .setupBottom h3 {
+    font-size: 28px;
+  }
+  .setupBottom .cta {
+    min-height: 42px;
+    margin-top: 2px;
+  }
+  .setupHint,
+  .setupDots {
+    display: none;
+  }
+  .setupChoices button {
+    padding: 8px 3px;
+  }
+}

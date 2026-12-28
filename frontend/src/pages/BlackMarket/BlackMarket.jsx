@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  Activity,
   ChevronLeft,
   ChevronRight,
-  X,
 } from "lucide-react";
 import { models, tune } from "../../data/pens";
-import Radar from "../../components/Radar";
+import PenStats from "../../components/PenStats";
 import MarketPenRail from "../../components/MarketPenRail";
 import "./BlackMarket.css";
 
@@ -55,7 +53,6 @@ export default function BlackMarket({
 }) {
   const [tab, setTab] = useState("Buy");
   const [skinIndex, setSkinIndex] = useState(0);
-  const [statsOpen, setStatsOpen] = useState(false);
   const sellable = d.owned.filter((penId) => penId !== d.pen);
   const selectedForSale = sellable.includes(id) ? id : sellable[0];
   const currentPen = models[id] || models[d.pen];
@@ -135,15 +132,6 @@ export default function BlackMarket({
       ? { ...currentMods, color: activeSkin.color, wrap: true }
       : currentMods;
   const currentStats = tune(id, statsMod);
-
-  useEffect(() => {
-    if (!statsOpen) return;
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setStatsOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [statsOpen]);
 
   useEffect(() => {
     setPreview(
@@ -246,16 +234,7 @@ export default function BlackMarket({
           rotate((value) => value + dx * 0.018);
         }}
       />
-      <button
-        className="market-stats-card"
-        onClick={() => setStatsOpen(true)}
-        aria-label={`View ${currentPen.name} stats`}
-      >
-        <span className="market-stats-title">
-          <Activity size={14} /> Performance <ChevronRight size={14} />
-        </span>
-        <Radar stock={tune(id)} current={currentStats} compact />
-      </button>
+      <PenStats pen={currentStats} d={d} market />
 
       <div className="market-panel">
         <div className="market-tabs" role="tablist" aria-label="Market">
@@ -349,43 +328,6 @@ export default function BlackMarket({
           )}
         </div>
       </div>
-      {statsOpen && (
-        <div
-          className="market-stats-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setStatsOpen(false);
-          }}
-        >
-          <section
-            className="market-stats-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="market-stats-heading"
-          >
-            <header className="market-stats-menu-heading">
-              <div>
-                <h3 id="market-stats-heading">{currentPen.name}</h3>
-                <small>
-                  {currentPen.type || currentPen.material} · Pen specs
-                </small>
-              </div>
-              <button
-                aria-label="Close stats"
-                onClick={() => setStatsOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </header>
-            <Radar stock={tune(id)} current={currentStats} />
-            <button
-              className="cta market-stats-done"
-              onClick={() => setStatsOpen(false)}
-            >
-              Done
-            </button>
-          </section>
-        </div>
-      )}
     </section>
   );
 }

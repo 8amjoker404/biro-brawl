@@ -80,19 +80,6 @@ export function round(
       if (p.air) continue;
       const edge = edgeInfo(p);
       p.edge = edge;
-      if (edge.support > 0 && edge.support < 0.98 && edge.edge < 0) {
-        const axisOut =
-          Math.cos(p.angle) * -edge.inward.x +
-          Math.sin(p.angle) * -edge.inward.y;
-        const side = Math.sign(axisOut) || 1;
-        const overhang = Math.min(1, -edge.edge / Math.max(1, p.spec.width));
-        const gravityTorque =
-          side * overhang * (1 - p.spec.grip / 190) * 0.003;
-        Body.setAngularVelocity(
-          p,
-          p.angularVelocity + gravityTorque * (delta / (1000 / 60)),
-        );
-      }
       const cross =
         p.velocity.y * Math.cos(p.angle) - p.velocity.x * Math.sin(p.angle);
       const rollable = [0, 1, 5, 6, 7].includes(p.spec.style) && !p.spec.wrap;
@@ -100,7 +87,7 @@ export function round(
       const rolling = rollable ? cross * (1 - p.spec.grip / 100) : 0;
       p.roll = (p.roll || 0) + (rolling * delta * 0.06) / p.spec.width;
       // Increase friction only near rest on fully supported barrels.
-      // Leave edge torque and close saves under the original desk physics.
+      // Keep normal sliding friction during close saves.
       const settling = edge.support >= 0.98
         ? Math.max(0, 1 - Math.max(p.speed / 0.55, p.angularSpeed / 0.006))
         : 0;
@@ -149,16 +136,16 @@ export function shoot(s, shot) {
   s.moving = true;
 }
 
-export const desk = { width: 960, depth: 540 };
+export const desk = { width: 960, depth: 540, rimRadius: 4.5 };
+// The level surface ends where the rounded lip starts.
+const flatWidth = desk.width / 2 - desk.rimRadius;
+const flatDepth = desk.depth / 2 - desk.rimRadius;
 const deskBounds = {
-  left: 300 - desk.width / 2,
-  right: 300 + desk.width / 2,
-  top: 300 - desk.depth / 2,
-  bottom: 300 + desk.depth / 2,
+  left: 300 - flatWidth,
+  right: 300 + flatWidth,
+  top: 300 - flatDepth,
+  bottom: 300 + flatDepth,
 };
-const insideDesk = ({ x, y }) =>
-  x >= deskBounds.left && x <= deskBounds.right &&
-  y >= deskBounds.top && y <= deskBounds.bottom;
 const polygonArea = (points) => {
   if (points.length < 3) return 0;
   return Math.abs(points.reduce((sum, point, index) => {
@@ -215,7 +202,6 @@ export function edgeInfo(p) {
   // For a Matter body, position is already the world-space COM. For state
   // poses, x/y use that same COM convention and the offset above only locates
   // the pen's ends for edge recovery hints.
-  const comInside = insideDesk(center);
   const distances = [
     { d: center.x - deskBounds.left, x: 1, y: 0 },
     { d: deskBounds.right - center.x, x: -1, y: 0 },
@@ -223,29 +209,34 @@ export function edgeInfo(p) {
     { d: deskBounds.bottom - center.y, x: 0, y: -1 },
   ].sort((a, b) => a.d - b.d);
   const edge = distances[0];
+  // At a corner gravity acts around the nearest supported point on both axes.
+  const dx = Math.max(deskBounds.left, Math.min(center.x, deskBounds.right)) - center.x;
+  const dy = Math.max(deskBounds.top, Math.min(center.y, deskBounds.bottom)) - center.y;
+  const overhang = Math.hypot(dx, dy);
+  const comInside = !unsupported(p);
   const nearEdges = distances.filter((item) => item.d <= p.spec.width * 1.7);
   const inwardX = nearEdges.reduce((sum, item) => sum + item.x, 0),
     inwardY = nearEdges.reduce((sum, item) => sum + item.y, 0),
     inwardLength = Math.hypot(inwardX, inwardY) || 1;
   const danger = Math.max(0, Math.min(1, (p.spec.width * 2.8 - edge.d) / (p.spec.width * 2.8)));
   return {
-    available: support > 0.01 && support < 0.99,
+    available: comInside && support < 0.99,
     support,
     supportPercent: Math.round(support * 100),
     comInside,
     com: { x: center.x, y: center.y },
     danger,
     inward: { x: inwardX / inwardLength, y: inwardY / inwardLength },
-    nearestInward: { x: edge.x, y: edge.y },
+    nearestInward: overhang ? { x: dx / overhang, y: dy / overhang } : { x: edge.x, y: edge.y },
     edge: edge.d,
   };
 }
-// Allow a modest overhang while most of the pen's area remains supported.
-// At 50% support or less, the edge can no longer hold the pen reliably.
-export const unsupported = (p) => {
-  const edge = edgeInfo(p);
-  return !edge.comInside || edge.support <= 0.5;
-};
+// The balance point already includes the mass and location of installed parts.
+// The area hanging over the desk is only a visual cue.
+export function unsupported(p) {
+  const { x, y } = p.position || p;
+  return Math.abs(x - 300) >= flatWidth || Math.abs(y - 300) >= flatDepth;
+}
 export function outside({ x, y }) {
   return (
     Math.abs(x - 300) > desk.width / 2 || Math.abs(y - 300) > desk.depth / 2
@@ -258,21 +249,21 @@ export function bankAtRim(p, restitution = 0.84) {
     vx = p.velocity.x,
     vy = p.velocity.y,
     banked = false;
-  if (x < deskBounds.left) {
-    x = deskBounds.left;
+  if (x < 300 - desk.width / 2) {
+    x = 300 - desk.width / 2;
     vx = Math.abs(vx) * restitution;
     banked = true;
-  } else if (x > deskBounds.right) {
-    x = deskBounds.right;
+  } else if (x > 300 + desk.width / 2) {
+    x = 300 + desk.width / 2;
     vx = -Math.abs(vx) * restitution;
     banked = true;
   }
-  if (y < deskBounds.top) {
-    y = deskBounds.top;
+  if (y < 300 - desk.depth / 2) {
+    y = 300 - desk.depth / 2;
     vy = Math.abs(vy) * restitution;
     banked = true;
-  } else if (y > deskBounds.bottom) {
-    y = deskBounds.bottom;
+  } else if (y > 300 + desk.depth / 2) {
+    y = 300 + desk.depth / 2;
     vy = -Math.abs(vy) * restitution;
     banked = true;
   }
@@ -283,60 +274,65 @@ export function bankAtRim(p, restitution = 0.84) {
   return true;
 }
 
+function tipAtLip(p, gravity) {
+  const { x, y } = p.fallAxis;
+  const along = x * Math.cos(p.angle) + y * Math.sin(p.angle);
+  const across = y * Math.cos(p.angle) - x * Math.sin(p.angle);
+  const radius = p.spec.width / 2;
+  const distance = Math.max(0, (p.position.x - 300) * x + (p.position.y - 300) * y
+    - flatWidth * Math.abs(x) - flatDepth * Math.abs(y));
+  const innerEnd = p.spec.length / 2 + Math.sign(along) * p.spec.balance;
+  const reach = innerEnd * Math.abs(along) * Math.cos(p.pitch);
+  if (distance >= reach + radius || reach < 0) {
+    p.onLip = false;
+    return;
+  }
+
+  // A small minimum lever lets a pen balanced exactly on the lip tip over.
+  const lever = Math.max(0.25, distance);
+  const inertia = p.inertia / p.mass + lever * lever;
+  p.pitchRate -= gravity * lever * along / inertia;
+  const rollSlope = Math.min(1, lever / (radius + desk.rimRadius));
+  p.roll += across * gravity * rollSlope / radius;
+  const pitch = p.pitch + p.pitchRate;
+  if (p.air > 1) {
+    const slide = gravity * Math.min(1, Math.abs(Math.sin(pitch)) + across * across * rollSlope);
+    Body.setVelocity(p, {
+      x: p.velocity.x + x * slide,
+      y: p.velocity.y + y * slide,
+    });
+  }
+  // Limit descent while part of the pen is still resting on the desk.
+  const tiltDrop = distance * Math.abs(Math.tan(pitch)) / Math.max(Math.abs(along), 0.01);
+  const rollDrop = (radius + desk.rimRadius) * (1 - Math.sqrt(1 - rollSlope ** 2));
+  p.vertical = Math.min(p.vertical, Math.max(0, tiltDrop + across * across * rollDrop - p.drop));
+}
+
 export function fall(p) {
-  let edge = p.air ? null : edgeInfo(p);
-  p.air = (p.air || 0) + 1;
+  const gravity = 0.44;
   p.impact = 0;
-  if (p.air === 1) {
-    const nearestInward = edge?.nearestInward ?? { x: 0, y: 1 };
-    const outward = { x: -nearestInward.x, y: -nearestInward.y };
-    if (edge?.comInside && edge.support <= 0.5) {
-      const push = edge.edge + 1;
-      Body.setPosition(p, {
-        x: p.position.x + outward.x * push,
-        y: p.position.y + outward.y * push,
-      });
-      edge = edgeInfo(p);
-    }
-    const side = Math.abs(outward.x) >= Math.abs(outward.y),
-      along = (side ? outward.x : outward.y) *
-        (side ? Math.cos(p.angle) : Math.sin(p.angle));
-    // The existing table-plane solver cannot resolve vertical collisions, so
-    // keep its falling pose driven by the COM overhang and retained motion.
-    // Do not inject an extra shove: the pen carries its actual slide and spin.
-    const overhang = Math.max(0, -(edge?.edge ?? 0));
-    p.fallOverhang = overhang;
-    const tipResponse = Math.max(
-      0.35,
-      Math.min(
-        1.8,
-        (p.spec.mass * p.spec.length ** 2) /
-          (12 * Math.max(1, p.spec.inertia)),
-      ),
-    );
-    p.tipResponse = tipResponse;
-    p.pitchRate =
-      -along *
-      (0.012 + Math.min(0.045, (overhang / p.spec.length) * 0.06)) *
-      tipResponse;
+  if (!p.air) {
+    const edge = edgeInfo(p);
+    const { x, y } = edge.nearestInward;
+    p.fallAxis = { x: -x, y: -y };
+    p.pitchRate = 0;
     p.pitch = 0;
     p.vertical = 0;
     p.drop = 0;
     p.frictionAir = 0.002;
+    p.onLip = !edge.comInside && edge.support > 0;
   }
+  p.air = (p.air || 0) + 1;
   if (p.landed) return;
+  p.vertical += gravity;
   if (p.bounced) {
     p.pitch *= 0.78;
   } else {
-    const acceleration = Math.min(
-      0.055,
-      (0.006 + ((p.fallOverhang || 0) / p.spec.length) * 0.08) *
-        (p.tipResponse || 1),
-    );
-    p.pitchRate += Math.sign(p.pitchRate || 1) * acceleration;
+    // A reaction force at the lip tips the unsupported end down. Once the
+    // barrel clears the desk, gravity no longer adds angular momentum.
+    if (p.onLip) tipAtLip(p, gravity);
     p.pitch += p.pitchRate;
   }
-  p.vertical += 0.44;
   p.drop += p.vertical;
   const floor = 394 + p.spec.width / 2;
   const reach = (Math.abs(Math.sin(p.pitch)) * p.spec.length) / 2;

@@ -1531,3 +1531,87 @@ aside.paused article {
 @media (max-width: 600px) {
   .matchPrompt.turnClock { top: 12%; }
 }
+
+/* Keep the shared flick count clear of both player cards and the online clock. */
+.match[data-classic=true] .score > span {
+  max-width: calc(50% - clamp(46px, 9vw, 74px));
+}
+.duelCount, .roundSplash {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff6e8;
+}
+.duelCount {
+  top: 4%;
+  width: clamp(80px, 16vw, 124px);
+  background: #170f0ef2;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 6px 0 8px;
+  box-shadow: 0 4px 14px #180b0638;
+  font: 800 13px/1 "Barlow Condensed";
+  letter-spacing: .06em;
+  --accent: #ffab60;
+}
+.duelCount > span { color: var(--accent); }
+.duelCount div { font: 24px/1.2 Anton; margin-top: 2px; }
+.duelCount div span { font: 800 14px "Barlow Condensed"; }
+.duelCount i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent);
+}
+.duelCount[data-urgent=true] { --accent: #ff7052; color: #ff987d; }
+.roundSplash {
+  top: 50%;
+  translate: -50% -50%;
+  width: min(94vw, 440px);
+  background: linear-gradient(90deg, transparent, #1c100ced 22% 78%, transparent);
+  padding: 12px 0;
+  text-shadow: 0 2px 4px #26140b;
+  animation: roundReveal 1.6s ease-out both;
+}
+@media (orientation: portrait) {
+  .roundSplash { top: max(118px, 22%); translate: -50% 0; }
+}
+.roundSplash[data-hidden=true] { visibility: hidden; }
+.roundSplash strong {
+  display: block;
+  font: italic clamp(32px, 7vmin, 64px)/1.15 Anton;
+  letter-spacing: .025em;
+}
+.roundSplash span {
+  color: #ffbd79;
+  font: 800 clamp(13px, 2vmin, 17px) "Barlow Condensed";
+}
+.match[data-classic=true] .matchPrompt { top: max(14%, 88px); }
+@keyframes roundReveal {
+  0% { opacity: 0; transform: translateY(8px) scale(.88); }
+  15%, 75% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-9px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .duelCount i { transition: transform .2s ease; }
+  .duelCount div { animation: countTick .22s ease-out; }
+  @keyframes countTick { from { transform: scale(1.14); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roundSplash { animation: roundFade 1.6s both; }
+  @keyframes roundFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+}
+@media (max-width: 480px), (max-height: 540px) {
+  .duelCount { padding: 4px 0 6px; font-size: 12px; }
+  .duelCount div { font-size: 18px; }
+  .duelCount div span { font-size: 12px; }
+  .match[data-classic=true] .matchPrompt { top: max(11%, 68px); }
+}
+@media (max-height: 540px) { .duelCount { top: 2%; } }
+@media (max-width: 360px) {
+  .match[data-classic=true] .score img { display: none; }
+}

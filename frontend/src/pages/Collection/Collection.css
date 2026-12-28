@@ -63,11 +63,6 @@
   cursor: grab;
   touch-action: none;
 }
-.inspect small {
-  background: #16131ad6;
-  padding: 8px 16px;
-  border-radius: 30px;
-}
 .paintsRow button {
   padding: 0;
   flex: 1;

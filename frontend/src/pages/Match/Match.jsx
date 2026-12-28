@@ -98,6 +98,7 @@ export default function Match({
   }
   function roundMessage(out) {
     if (out.doubleKnockout) return "Double knockout · Replay";
+    if (out.centreTiebreak) return name(out.roundWinner) + " wins · Closest to centre";
     return name(out.roundWinner) + " wins the round";
   }
   function done(out) {
@@ -193,6 +194,9 @@ export default function Match({
   const edge = canPlay && piece && edgeInfo({ ...piece, spec: tune(piece.id, piece.mod) });
   const remote = online?.reactions?.[1 - seat];
   const timeout = online?.shot?.timeout && online.shot.serial === state.serial;
+  const classic = state.mode === 0 && state.moveLimit != null && !preview;
+  const roundNumber = state.score[0] + state.score[1] + 1;
+  const remaining = state.moveLimit - state.moves - Number(Boolean(movie));
   const tutorial = !online && !local && !d.flickLesson && canPlay;
   const prompt = error || message || watching || (movie?.replay ? "Instant replay" : movie ? ""
     : pending ? "Sending flick…"
@@ -208,6 +212,7 @@ export default function Match({
     <section
       className={ready ? "match" : "match introducing"}
       aria-label={info.title}
+      data-classic={classic}
       data-first-blood={state.firstBlood}
       data-edge-available={Boolean(edge?.available)}
       data-edge-support={edge?.support}
@@ -248,6 +253,19 @@ export default function Match({
             score={message ? [movie.state.score[seat], movie.state.score[1 - seat]] : info.score}
             rounds={info.rounds}
           />
+          {classic && (
+            <div className="duelCount" data-urgent={remaining <= 3} role="status">
+              <span>Round {roundNumber}</span>
+              <div key={remaining}>{remaining} <span>{remaining === 1 ? "flick" : "flicks"}</span></div>
+              <i style={{ transform: `scaleX(${remaining / state.moveLimit})` }} />
+            </div>
+          )}
+          {classic && state.moves === 0 && !movie && (
+            <div key={state.serial} className="roundSplash" aria-hidden="true" data-hidden={paused || canPlay && !!cue}>
+              <strong>Round {roundNumber}</strong>
+              <span>Closest to centre wins after {state.moveLimit} flicks</span>
+            </div>
+          )}
           {!movie && !paused && <RuleExtras state={state} info={info} markers={markers} onPick={select} canPick={canPlay} />}
           {hit && (
             <div key={hit.id} className={`matchHitCallout${hit.knockout ? " knockout" : ""}`}>
@@ -275,7 +293,7 @@ export default function Match({
             <strong className="matchPrompt" data-clock-low={Boolean(online && online.seconds <= 10)}>
               {prompt}{online && !watching && !error && ` · ${online.seconds}s`}
               {timeout && !movie && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
-              {d.flickHints && !movie && info.progress && <small>{info.progress}</small>}
+              {d.flickHints && !classic && !movie && info.progress && <small>{info.progress}</small>}
             </strong>
           )}
           {d.flickHints && edge?.available && edge.danger > 0.08 && (

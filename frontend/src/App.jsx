@@ -40,6 +40,7 @@ import Look from "./pages/Look/Look";
 import Starter from "./pages/Starter/Starter";
 import Ladder from "./pages/Ladder/Ladder";
 import Home from "./pages/Home/Home";
+import HomePreview from "./pages/Home/HomePreview";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
 import { loadAccount, logoutAccount, resetAccountSave, saveAccount } from "./lib/auth";
@@ -95,6 +96,7 @@ function GameApp() {
     failures: 0,
     ready: false,
   });
+  const [setupView, setSetupView] = useState(null);
   const [marketPreview, setMarketPreview] = useState(null);
   const [d, save] = useState(() => {
     const saved = JSON.parse(localStorage.getItem("biro1")) || {};
@@ -652,6 +654,7 @@ function GameApp() {
         }
         color={colors[page === "Starter" ? starter : d.pen]}
         onReady={() => setSceneReady(true)}
+        {...(page === "Computer" && !competition ? setupView : null)}
       /></Suspense>
       {showLoader && (
         <div
@@ -722,7 +725,9 @@ function GameApp() {
         )
       )}
       {!game && !page && (
-        <Home {...{ d, go, story }} />
+        window.location.pathname === "/preview"
+          ? <HomePreview {...{ d, go, story }} />
+          : <Home {...{ d, go, story }} />
       )}
       {page === "Ladder" && (
         <Ladder
@@ -741,7 +746,7 @@ function GameApp() {
             menu={() => launch(null)}
           />
         ) : (
-          <ModeSelect initial={modeIndex} launch={begin} d={d} home={home} />
+          <ModeSelect setSetupView={setSetupView} initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
       {page === "Online" && <Online {...matchProps} home={home} />}
       {page === "Friends" && (

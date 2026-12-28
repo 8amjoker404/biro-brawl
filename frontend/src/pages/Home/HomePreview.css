@@ -1,0 +1,54 @@
+main:has(.arcade){min-height:0}
+.arcade{
+  --gap:clamp(10px,2vmin,20px);
+  position:absolute;inset:0;overflow:auto;
+  display:grid;grid-template-rows:auto minmax(290px,1fr) auto;
+  padding:clamp(14px,4vmin,40px) max(4vw,(100vw - 1140px)/2);
+  gap:calc(var(--gap)*1.4);
+  background:radial-gradient(ellipse at 80% -20%,#33325980,transparent 64%),repeating-linear-gradient(115deg,#ffffff03 0 1px,transparent 1px 13px),#0e0e19;
+}
+.arcade button {display:flex;align-items:center;gap:10px;background:#202031;border:1px solid #ffffff1c;border-radius:15px;text-align:left;color:#fff;transition:filter .17s,transform .17s}
+.arcadeBar,.arcadeDock {display:flex;align-items:center;gap:var(--gap)}
+.arcadeLogo {transform:skew(-9deg);color:#fff;font:400 clamp(26px,5.6vmin,54px)/1 Anton;letter-spacing:-.5px;white-space:nowrap}
+.arcadeLogo em {font-style:normal;color:#ff843b}
+.arcadeBar button {height:45px;padding:0 12px}
+.arcadeBar .arcadeProfile {background:transparent;border:0;box-shadow:none;margin-left:auto;padding:0;font-size:18px}
+.arcadeProfile img {width:42px;height:42px;border-radius:50%;border:2px solid #ffae54}
+.arcadeProfile span {max-width:21vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arcadeProfile b {display:flex;align-items:center;gap:4px;color:#ffbe68;font:700 14px Barlow}
+.arcadeModes {display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1.35fr 1fr;gap:var(--gap)}
+.arcadeModes button {position:relative;overflow:hidden;isolation:isolate;padding:clamp(14px,3.5vmin,37px);align-items:flex-start;justify-content:flex-end;flex-direction:column;gap:6px;box-shadow:inset 0 1px #fff2,0 6px 16px #0002}
+.arcadeModes strong {font:400 clamp(27px,5.4vmin,64px)/1.13 Anton;transform:skew(-6deg);text-shadow:0 4px 16px #110a20aa}
+.arcadeModes span {display:flex;gap:6px;align-items:center;letter-spacing:1.3px;font:800 clamp(12px,1.9vmin,18px) "Barlow Condensed";color:#ffdfae}
+.arcadeModes button>svg:last-child {position:absolute;right:13px;top:13px}
+.arcadeModes .arcadeHero {grid-column:span 2;justify-content:center;background:linear-gradient(90deg,#210d15ef,#3512199c 39%,transparent 85%),url(/art/2.webp) center 54%/cover;border-color:#ff994166}
+.arcadeHero strong {font-size:clamp(36px,8.2vmin,87px)}
+.arcadeHero b {display:flex;align-items:center;gap:12px;background:linear-gradient(#ffad4b,#ff7027);border-radius:9px;padding:10px 19px;margin-top:6px;color:#271419;box-shadow:0 3px #bb4220;font:800 clamp(17px,2.5vmin,25px) "Barlow Condensed"}
+.arcadeModes .arcadeStory {background:linear-gradient(25deg,#391a59,#8444b3);grid-column:3;grid-row:1/3}
+.arcadeStory .figureArt {position:absolute;z-index:-2;top:3%;left:50%;transform:translateX(-50%);width:100%;height:110%}
+.arcadeStory:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 23%,#1c0c3dd9 80%)}
+.arcadeStory div {font-size:17px}
+.arcadeStory progress {width:100%;accent-color:#ffc858;height:10px}
+.arcadeModes .arcadeOnline {background:linear-gradient(15deg,#0b2344 4%,#06549333),url(/art/1.webp) center/cover}
+.arcadeModes .arcadeFriends {background:linear-gradient(30deg,#053436,#117976aa),url(/art/4.webp) center/cover}
+.arcadeOnline span,.arcadeFriends span {color:#b4fff9}
+.arcadeDock button {flex:1;min-width:0;padding:10px 4%;font-size:clamp(17px,2.7vmin,24px)}
+.arcadeDock b {display:block;color:#c9c3da;text-transform:none;font:600 14px Barlow}
+.arcadeDock svg:first-child {color:#ff9146}
+.arcadeDock svg:last-child {margin-left:auto;color:#aba8bf}
+@media(hover:hover){.arcade button:hover {filter:brightness(1.16);transform:translateY(-2px)}}
+@media(max-width:620px) and (orientation:portrait) {
+  .arcade{grid-template-rows:auto minmax(400px,1fr) auto}
+  .arcadeModes {grid-template-columns:1fr 1fr;grid-template-rows:1.5fr 1fr 1fr}
+  .arcadeModes .arcadeStory {grid-column:1/-1;grid-row:2}
+  .arcadeStory .figureArt {left:74%;height:auto;width:51%;top:1%}
+  .arcadeStory progress {width:45%}
+  .arcadeStory:before {background:linear-gradient(90deg,#290e49b0,transparent)}
+  .arcadeDock button {padding:10px;gap:7px}
+  .arcadeDock svg:last-child {display:none}
+  .arcadeModes span {letter-spacing:.5px}
+  .arcadeBar .arcadeProfile {gap:5px}
+  .arcadeProfile img {width:34px;height:34px}
+}
+@media(max-width:365px){.arcadeProfile span {display:none}.arcadeDock button {font-size:15px}.arcadeModes button {padding:10px}}
+@media(max-height:470px){.arcade{grid-template-rows:auto minmax(245px,1fr) auto;gap:8px;padding:8px 3vw}.arcadeModes button {padding:10px}.arcadeBar button{height:36px}.arcadeDock button {padding:5px 12px}}
