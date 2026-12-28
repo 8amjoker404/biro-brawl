@@ -22,12 +22,12 @@ test("half-power centre opening makes contact and both pens stay on the desk", (
   const s = round(0, 0, 0);
   let contact = false;
   Matter.Events.on(s.engine, "collisionStart", () => { contact = true; });
-  shoot(s, impulse(s.pens[0], -Math.PI / 2, 0.5, 0));
+  shoot(s, impulse(s.pens[0], 0, 0.5, 0));
   for (let i = 0; i < 180; i++) Matter.Engine.update(s.engine, 1000 / 120);
-  const travel = 420 - s.pens[0].position.y;
-  assert.ok(travel > 225 && travel < 240);
+  const travel = s.pens[0].position.x - 180;
+  assert.ok(travel > 160 && travel < 175);
   assert.ok(contact);
-  assert.ok(Math.abs(s.pens[1].position.y - 170.13) < 1);
+  assert.ok(Math.abs(s.pens[1].position.x - 440.27) < 1);
   for (const p of s.pens) assert.ok(p.speed < 0.22);
 });
 test("Midnight resists spin while Ice Blue travels farther", () => {
@@ -88,10 +88,10 @@ test("glancing flicks lose speed and opposite edges tip opposite ends", () => {
 test("quarter power repositions and settles within 0.75 seconds on classroom wood", () => {
   const s = round(0, 0, 0),
     p = s.pens[0];
-  shoot(s, impulse(p, -Math.PI / 2, 0.25, 0));
+  shoot(s, impulse(p, 0, 0.25, 0));
   for (let i = 0; i < 90; i++) Matter.Engine.update(s.engine, 1000 / 120);
   assert.ok(p.speed < 0.22);
-  assert.ok(420 - p.position.y > 65 && 420 - p.position.y < 90);
+  assert.ok(p.position.x - 180 > 60 && p.position.x - 180 < 70);
 });
 
 import { fixedClock } from "../src/game/clock.js";

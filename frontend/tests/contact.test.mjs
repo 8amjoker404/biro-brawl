@@ -72,3 +72,53 @@ test("signature builds and stacked accessories rest on the desk through roll", (
       }
     }
 });
+
+test("contact shadow stays synced through roll, pitch, fittings, drawer and floor", () => {
+  const pen = penModel(new T.Group()),
+    bodyBounds = new T.Box3(),
+    shadowBounds = new T.Box3();
+  const shadow = pen.children[1];
+
+  // Lateral shift when rolling a clip/coin sideways.
+  pen.userData.build(0, { cap: 1, coin: -0.5, eraser: -1 });
+  pen.userData.place(0, 0, 0, Math.PI / 2);
+  pen.updateMatrixWorld(true);
+  bodyBounds.setFromObject(pen.children[0], true);
+  const bodyCenterZ = (bodyBounds.min.z + bodyBounds.max.z) / 2;
+  assert.ok(
+    Math.abs(shadow.position.z - bodyCenterZ) < 0.6,
+    `shadow Z center ${shadow.position.z} should track pen Z center ${bodyCenterZ}`,
+  );
+
+  // Axial foreshortening when pitched.
+  pen.userData.build(0, {});
+  pen.userData.place(0, 0, 0, 0, 1, 0, 0, 0, 0);
+  pen.updateMatrixWorld(true);
+  shadowBounds.setFromObject(shadow, true);
+  const flatWidthX = shadowBounds.max.x - shadowBounds.min.x;
+  pen.userData.place(0, 0, 0, 0, 1, 0, 0, 0.8, 0);
+  pen.updateMatrixWorld(true);
+  shadowBounds.setFromObject(shadow, true);
+  const pitchedWidthX = shadowBounds.max.x - shadowBounds.min.x;
+  assert.ok(
+    pitchedWidthX < flatWidthX * 0.8,
+    `pitched shadow width ${pitchedWidthX} should foreshorten vs flat ${flatWidthX}`,
+  );
+
+  // Drawer liner bounds center matches moving tray Z.
+  pen.userData.place(0, 0, 0, 0.3, 1, linerY, 0, 0, 0, 424);
+  assert.equal(shadow.visible, true);
+  assert.equal(shadow.material.uniforms.boundsCenter.value.y, 424);
+  assert.ok(shadow.material.uniforms.bounds.value.y <= 155);
+
+  // Contact shadow appears on the floor once landed.
+  pen.userData.place(0, 0, 0, 0.4, 1, 0, 0, 0, -floorY + models[0].width / 2);
+  assert.equal(shadow.visible, true);
+  assert.equal(shadow.material.uniforms.boundsCenter.value.y, -350);
+
+  // Repeated lifted pose remains hidden (no stale cache visibility flip).
+  pen.userData.place(0, 0, 0, 0, 1, 0, 40, 0, 0);
+  assert.equal(shadow.visible, false);
+  pen.userData.place(0, 0, 0, 0, 1, 0, 40, 0, 0);
+  assert.equal(shadow.visible, false);
+});

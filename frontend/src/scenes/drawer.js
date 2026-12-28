@@ -130,6 +130,9 @@ export function drawer(world, box, wood) {
         active ? 1 + 0.32 * (1 - t) : 1,
         linerY * (1 - t),
         122 * Math.sin(t * Math.PI),
+        0,
+        0,
+        tray.position.z * (1 - t),
       );
     });
     return progress > 0 && !reserved && !reduced;

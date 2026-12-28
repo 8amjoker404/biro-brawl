@@ -20,9 +20,9 @@ export function flickPower(distance, width, height) {
 export function openingPose(side, index, level) {
   const shift = [0, 32, -28][index % 3] + level * 12;
   return {
-    x: 300 + (side ? shift : -shift),
-    y: side ? 180 : 420,
-    angle: side ? 0.12 + index * 0.12 : -0.33 + index * 0.24,
+    x: side ? 420 : 180,
+    y: 300 + (side ? -28 - shift : 28 + shift),
+    angle: side ? -((90 - 28) * Math.PI) / 180 : -((90 + 23) * Math.PI) / 180,
   };
 }
 export const airDrag = (spec, venue) =>

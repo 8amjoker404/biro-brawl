@@ -39,7 +39,7 @@ function build(canvas, onReady) {
     size: 64,
   });
   world.environment = reflections.texture;
-  world.environmentIntensity = 0.32;
+  world.environmentIntensity = 0.72;
   generator.dispose();
   studio.dispose();
   const arenas = new Map();
@@ -91,18 +91,18 @@ function build(canvas, onReady) {
   sun.position.set(1950, 1740, -735);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -570,
-    right: 570,
-    top: 540,
-    bottom: -540,
+    left: -600,
+    right: 600,
+    top: 560,
+    bottom: -560,
     far: 5800,
   });
   const coarse = matchMedia("(pointer:coarse)").matches;
   const shadowSize = coarse ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
-  sun.shadow.radius = 5.5;
-  sun.shadow.bias = -0.000055;
-  sun.shadow.normalBias = 0.36;
+  sun.shadow.radius = coarse ? 2.2 : 2.8;
+  sun.shadow.bias = -0.00018;
+  sun.shadow.normalBias = 0.12;
   world.add(sun);
   // Window shadows should never obstruct a rotating camera.
   const slats = new T.Group();
@@ -266,6 +266,8 @@ function build(canvas, onReady) {
       sun.position.x = 1950 + daylight * 155;
       sun.intensity = 2.24 + daylight * 0.16;
     } else sun.position.x = 1950;
+    pens.forEach((p) => p.userData.setLight?.(sun.position.x, sun.position.z));
+    lineup.forEach((p) => p.userData.setLight?.(sun.position.x, sun.position.z));
     if (
       cam.aspect !== a ||
       canvas.height !== Math.floor(h * renderer.getPixelRatio())
@@ -281,12 +283,13 @@ function build(canvas, onReady) {
       cam.clearViewOffset();
     const preview = mode === "venue";
     if (preview !== (previousMode === "venue")) {
-      const range = preview ? 2020 : 570;
+      const rx = preview ? 2020 : 600;
+      const ry = preview ? 2020 : 560;
       Object.assign(sun.shadow.camera, {
-        left: -range,
-        right: range,
-        top: range,
-        bottom: -range,
+        left: -rx,
+        right: rx,
+        top: ry,
+        bottom: -ry,
       });
       sun.shadow.camera.updateProjectionMatrix();
     }
@@ -602,8 +605,8 @@ function build(canvas, onReady) {
     }
     const poses = preview
       ? [
-          [0, -150, 0.18],
-          [0, 32, -0.21],
+          [0, -150, 0],
+          [0, 32, Math.PI],
         ]
       : menu
         ? replay
@@ -613,12 +616,12 @@ function build(canvas, onReady) {
             ? items
             : mobile
               ? [
-                  [0, -39, 0.39],
-                  [0, -138, -0.29],
+                  [0, -39, 0],
+                  [0, -138, Math.PI],
                 ]
               : [
-                  [110, 81, -0.6],
-                  [97, -53, 0.36],
+                  [110, 81, 0],
+                  [97, -53, Math.PI],
                 ];
     if (!poses) return;
     if (market) {
@@ -739,6 +742,7 @@ function build(canvas, onReady) {
       cinema.dispose();
       wood.dispose();
       world.traverse((o) => {
+        o.userData?.profile?.dispose?.();
         o.geometry?.dispose();
         o.material?.map?.dispose();
         o.material?.normalMap?.dispose();

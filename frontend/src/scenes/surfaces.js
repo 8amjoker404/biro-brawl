@@ -284,7 +284,7 @@ export function woodLibrary(redraw) {
       normalScale: new T.Vector2(0.44, 0.44),
       roughness: drawer ? 1 : id === 1 ? 0.68 : id === 3 ? 0.86 : 0.83,
       color: drawer ? 0xb18e80 : 0xffffff,
-      envMapIntensity: 1.15,
+      envMapIntensity: 0.56,
     });
     if (!drawer) {
       finish.aoMap = edgeOcclusion(0.24);

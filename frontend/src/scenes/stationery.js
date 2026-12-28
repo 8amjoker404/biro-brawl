@@ -10,20 +10,26 @@ export function drawBody(p, { body, r, L }, part, put, coat, paint) {
     rubber: coat("#232737", 0.8),
     nib: coat("#ffd372", 0.21, 0.74),
     clear: new T.MeshPhysicalMaterial({
-      color: "#cbe9ff",
+      color: "#d8eeff",
       transparent: true,
-      opacity: 0.32,
-      roughness: 0.15,
+      opacity: 0.44,
+      roughness: 0.16,
       clearcoat: 1,
+      clearcoatRoughness: 0.07,
+      reflectivity: 0.92,
+      envMapIntensity: 1.85,
       depthWrite: false,
     }),
   };
+  let ink;
   for (const [a, b, u, v, material, sides] of body) {
     const mesh = part(a, b, r * u, m[material], r * v, sides);
     if (material === "nib") mesh.scale.x = 0.23;
     if (material === "clear") {
-      part(a, b, r * 0.39, paint);
-      part(a, a + 3, r * 0.94, m.steel);
+      ink ??= coat(new T.Color(p.color).lerp(new T.Color("#0b0f22"), 0.72), 0.24, 0.18);
+      part(a + 2, b - 2, r * 0.34, ink);
+      part(a, a + 4, r * 0.45, m.steel);
+      part(b - 9, b - 2, r * 0.38, m.rubber);
     }
     if (material === "rubber" && b - a > 25)
       for (let x = a + 3; x < b - 2; x += 3) part(x, x + 0.6, r, m.graphite);

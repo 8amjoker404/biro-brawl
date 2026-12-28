@@ -70,25 +70,45 @@ function setup(s) {
     b = challenger?.pen ?? s.foe ?? (4 + n * 7) % models.length;
   const enemy =
     !challenger && b === a && s.foe == null ? (b + 1) % models.length : b;
-  const mk = (id, i, x, y) =>
-    unit(id, x, y, i % 2 ? 0.15 : -0.24, {
+  const mk = (id, i, x, y, angle = i % 2 ? 0 : Math.PI) =>
+    unit(id, x, y, angle, {
       ...(i % 2 ? challenger?.kit || {} : mods[id]),
       ...(i % 2 ? rivalMods?.[id] || {} : {}),
       ...(m === 1 ? { weight: -1, wrap: true } : {}),
     });
-  s.pieces = [
-    mk(a, 0, 300, king ? 300 : 420),
-    mk(enemy, 1, 300, king ? 105 : 180),
-  ];
+  if (king) {
+    s.pieces = [
+      mk(a, 0, 300, 300),
+      mk(enemy, 1, 300, 105),
+    ];
+  } else {
+    s.pieces = [0, 1].map((i) => {
+      const pose = openingPose(i, 0, 0);
+      return mk(i ? enemy : a, i, pose.x, pose.y, pose.angle);
+    });
+  }
   if (s.openingLevel != null) {
     s.pieces.forEach((p, i) => Object.assign(p, openingPose(i, n, s.openingLevel)));
   }
   if (m === 2 || m === 5) {
+    const squadPoses = m === 2
+      ? [
+          [185, 300, 58 * Math.PI / 180],
+          [455, 230, 108 * Math.PI / 180],
+          [225, 150, 68 * Math.PI / 180],
+          [335, 90, 117 * Math.PI / 180],
+          [260, 480, 74 * Math.PI / 180],
+          [400, 420, 123 * Math.PI / 180],
+        ]
+      : [];
     s.pieces = Array.from({ length: 6 }, (_, i) => {
-      const x = 300 + [0, -265, 265][i >> 1];
       const squadPen = i % 2
         ? rivalKit?.[i >> 1] ?? (a + i * 5) % models.length
         : kit[i >> 1] ?? a;
+      const [x, y, angle] = squadPoses[i] ?? [
+        i % 2 ? 420 : 180,
+        180 + (i >> 1) * 120,
+      ];
       return mk(
         m === 2
           ? squadPen
@@ -97,14 +117,17 @@ function setup(s) {
             : a,
         i,
         x,
-        i % 2 ? 158 : 442,
+        y,
+        angle,
       );
     });
   }
   if (m === 7) {
+    s.pieces[0].x = 180;
+    s.pieces[0].y = 300;
     s.pieces[0].angle = 0;
-    s.pieces[1].x = 300 + [-54, 0, 54][score[0]];
-    s.pieces[1].y = 254;
+    s.pieces[1].x = 420 + [-54, 0, 54][score[0]];
+    s.pieces[1].y = 300;
   }
   if (m === 3 || s.firstBlood)
     s.pieces.forEach((p) => { p.damage = [0, 0, 0, 0]; });
