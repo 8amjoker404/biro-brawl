@@ -5,18 +5,12 @@ import "./MarketPenRail.css";
 
 export default function MarketPenRail({ items, selectedIndex, onSelect }) {
   const canvas = useRef(null);
-  const itemsRef = useRef(items);
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-  const itemKey = items
-    .map(({ key, id, mods }) => `${key ?? id}:${JSON.stringify(mods || {})}`)
-    .join("|");
+  const update = useRef(null);
+  const itemKey = JSON.stringify(items.map(({id,mods}) => [id, mods]));
 
   useEffect(() => {
     const element = canvas.current;
-    const renderItems = itemsRef.current;
-    if (!element || !renderItems.length) return;
+    if (!element) return;
 
     let renderer;
     try {
@@ -42,67 +36,50 @@ export default function MarketPenRail({ items, selectedIndex, onSelect }) {
     keyLight.position.set(-180, 240, 450);
     scene.add(keyLight);
 
-    const models = renderItems.map((item, index) => {
-      const model = penModel(scene);
-      model.userData.build(item.id, item.mods || {});
-      model.userData.slot = index;
-      return model;
-    });
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let width = 0;
-    let height = 0;
-
+    // Recycle the offscreen slot when the row moves. Only the new pen
+    // needs a build, and the thumbnail canvas can stay idle between changes.
+    let models = [];
     function resize() {
-      const bounds = element.getBoundingClientRect();
-      if (!bounds.width || !bounds.height) return;
-      width = bounds.width;
-      height = bounds.height;
-      renderer.setSize(width, height, false);
-      camera.left = -width / 2;
-      camera.right = width / 2;
-      camera.top = height / 2;
-      camera.bottom = -height / 2;
+      const {clientWidth:width, clientHeight:height} = element;
+      if (!width || !height || !models.length) return;
+      renderer.setSize(width,height,false);
+      camera.left = -width/2;
+      camera.right = width/2;
+      camera.top = height/2;
+      camera.bottom = -height/2;
       camera.updateProjectionMatrix();
-      const slotWidth = width / models.length;
-      models.forEach((model, index) => {
-        model.scale.setScalar(Math.min(0.34, (slotWidth * 0.82) / 180));
-        model.position.set((index - (models.length - 1) / 2) * slotWidth, 0, 0);
+      const slot = width / models.length;
+      models.forEach((model,i) => {
+        model.scale.setScalar(Math.min(.38, slot*.82/180));
+        model.position.set((i-(models.length-1)/2)*slot,0,0);
+        model.rotation.set(.3,.15,.06,"YXZ");
       });
-      render(performance.now());
+      renderer.render(scene,camera);
     }
-
-    function render(now) {
-      cancelAnimationFrame(frame);
-      if (!width || !height) return;
-      models.forEach((model, index) => {
-        model.rotation.set(
-          reduced.matches ? 0 : now * 0.0009 + index * 0.35,
-          0.22,
-          0,
-          "YXZ",
-        );
+    update.current = key => {
+      const entries = JSON.parse(key);
+      const remaining = new Set(models);
+      const next = entries.map(([id]) => {
+        const found = models.find(m => remaining.has(m) && m.userData.penId === id);
+        remaining.delete(found);
+        return found;
       });
-      renderer.render(scene, camera);
-      if (!reduced.matches && !document.hidden)
-        frame = requestAnimationFrame(render);
-    }
-
-    function resume() {
-      if (!document.hidden && !reduced.matches) render(performance.now());
-    }
-
+      models = entries.map(([id,mods],index) => {
+        const model = next[index] || remaining.values().next().value || penModel(scene);
+        remaining.delete(model);
+        model.visible = true;
+        model.userData.penId = id;
+        model.userData.build(id,mods || {});
+        return model;
+      });
+      for (const unused of remaining) unused.visible = false;
+      resize();
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(element.parentElement);
-    document.addEventListener("visibilitychange", resume);
-    reduced.addEventListener("change", resume);
-    resize();
-
     return () => {
-      cancelAnimationFrame(frame);
       observer.disconnect();
-      document.removeEventListener("visibilitychange", resume);
-      reduced.removeEventListener("change", resume);
+      update.current = null;
       scene.traverse((object) => {
         object.geometry?.dispose();
         if (Array.isArray(object.material))
@@ -111,12 +88,17 @@ export default function MarketPenRail({ items, selectedIndex, onSelect }) {
       });
       renderer.dispose();
     };
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => update.current?.(itemKey));
+    return () => cancelAnimationFrame(frame);
   }, [itemKey]);
 
   return (
     <div className="market-mini-rail" style={{ "--item-count": items.length }}>
       <canvas className="market-mini-canvas" ref={canvas} aria-hidden="true" />
-      <div className="market-mini-selectors">
+      <div className="market-mini-selectors" key={itemKey}>
         {items.map((item, index) => (
           <button
             key={item.key ?? item.id}

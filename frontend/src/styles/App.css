@@ -1615,3 +1615,7 @@ aside.paused article {
 @media (max-width: 360px) {
   .match[data-classic=true] .score img { display: none; }
 }
+.match-prep .loader-title {
+  font-size: clamp(28px, 6vmin, 46px);
+  line-height: 1.12;
+}

@@ -413,7 +413,14 @@ export function environment(world, id, wood) {
   }
   batch(blocks, false);
   batch(lit, true);
+  const { background, fog } = world;
   return {
+    hide() { world.remove(root); },
+    show() {
+      world.add(root);
+      world.background = background;
+      world.fog = fog;
+    },
     dispose() {
       world.remove(root);
       root.traverse((o) => {

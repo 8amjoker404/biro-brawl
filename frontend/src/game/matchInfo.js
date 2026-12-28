@@ -1,3 +1,4 @@
+import { rivals as computers } from "./computerRivals.js";
 import { face, pens, rivals } from "../data/catalog.js";
 import { friendModes, goal, modes, team } from "./competition.js";
 
@@ -20,7 +21,7 @@ function objective(s) {
 
 // Keep player identity, team ownership and the physical pen slot distinct.
 // The HUD stays in player order on a shared screen while the desk changes ends.
-export function matchInfo(s, { d, online, local, game, selection, preview }) {
+export function matchInfo(s, { d, online, local, game, selection, preview, computer }) {
   const seat = online?.seat ?? 0;
   const viewSeat = local ? s.turn : seat;
   const { mode, pieces, score } = s;
@@ -39,7 +40,7 @@ export function matchInfo(s, { d, online, local, game, selection, preview }) {
     if (game) return game.opponent;
     if (trick) return "Target";
     if (challenger != null) return rivals[challenger];
-    return contenders[side];
+    return computers[computer]?.name ?? contenders[side];
   };
   const live = (side) => pieces.flatMap((p, i) => !p.out && team(mode, i) === side ? [i] : []);
   function participant(side) {
@@ -50,7 +51,7 @@ export function matchInfo(s, { d, online, local, game, selection, preview }) {
       slot,
       name: name(side),
       pen: pens[pieces[slot]?.id] || "Eliminated",
-      photo: mine ? d.photo || face(d.avatar) : face(game?.portrait ?? side),
+      photo: mine ? d.photo || face(d.avatar) : face(game?.portrait ?? computers[computer]?.face ?? side),
       rank: mine ? undefined : challenger,
       count: squad ? slots.length + "/3" : undefined,
     };

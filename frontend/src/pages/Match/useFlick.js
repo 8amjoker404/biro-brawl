@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { choose, opponentLevel } from "../../game/competition";
+import { planRival } from "../../game/rivalPlanner";
 import { gripAt, guideLine, pullShot } from "../../game/aim";
 import { fixedClock } from "../../game/clock";
 
@@ -58,17 +58,13 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
     // At 60 Hz, pause briefly before showing the pull and holding the aim.
     const pauseTicks = 12, pullTicks = 34, holdTicks = 19;
     let id, shot, wait = 0;
+    const stop = planRival(state, choice => { shot = choice; });
     function tick(now) {
-      advance(now, () => { wait++; });
+      advance(now, () => {
+        if (shot || wait < pauseTicks) wait++;
+      });
       const aimTicks = wait - pauseTicks;
       if (aimTicks > 0) {
-        if (!shot) {
-          const compact = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
-          shot = choose(state, state.turn, undefined, Math.random, {
-            limit: compact ? [2, 3, 4, 5][opponentLevel(state)] : undefined,
-            counterChecks: !compact,
-          });
-        }
         if (aimTicks > pullTicks + holdTicks) {
           show(null);
           fire(shot);
@@ -81,7 +77,7 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
       id = requestAnimationFrame(tick);
     }
     id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+    return () => { stop(); cancelAnimationFrame(id); };
   }, [thinking, state, api]);
 
   return {

@@ -11,10 +11,10 @@ export function penModel(parent) {
   parent.add(root);
   let previous = "";
   root.userData.build = (id, mod = {}) => {
-    const p = tune(id, mod),
-      key = JSON.stringify([id, mod]);
+    const key = JSON.stringify([id, mod]);
     if (previous === key) return;
     previous = key;
+    const p = tune(id, mod);
     group.children.forEach((o) => {
       o.geometry.dispose();
       o.material.dispose();

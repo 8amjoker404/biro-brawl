@@ -1,3 +1,4 @@
+import { autoGraphics } from "../game/graphics";
 import { director } from "../story/director";
 import { woodLibrary } from "./surfaces";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -23,10 +24,11 @@ function build(canvas, onReady) {
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(39, 1, 1, 5000);
-  let ready = false;
+  const graphics = autoGraphics();
+  let materialsReady = false, ready = false;
   function draw() {
     renderer.render(world, cam);
-    if (!ready) {
+    if (materialsReady && !ready) {
       ready = true;
       onReady?.();
     }
@@ -40,6 +42,7 @@ function build(canvas, onReady) {
   world.environmentIntensity = 0.32;
   generator.dispose();
   studio.dispose();
+  const arenas = new Map();
   let location,
     environmentModel,
     follow,
@@ -119,7 +122,8 @@ function build(canvas, onReady) {
     return pen;
   });
   const wood = woodLibrary(() => {
-    if (ready) draw();
+    materialsReady = true;
+    if (view) draw();
   });
   const tray = drawer(world, box, wood);
   let marketAngle = 0,
@@ -141,8 +145,10 @@ function build(canvas, onReady) {
     switchView;
   let lastMenuFrame = 0,
     marketCameraTransition = null,
-    marketSelection = null,
-    marketSelectionStarted = 0;
+    displayKey = null,
+    slideStart = 0,
+    slideDirection = 1,
+    venueMotion;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function animate(now) {
     if (
@@ -153,7 +159,7 @@ function build(canvas, onReady) {
       reduced.matches
     )
       return;
-    if (now - lastMenuFrame < 1000 / 30) {
+    if (now - slideStart > 260 && now - lastMenuFrame < 1000 / 30) {
       frame = requestAnimationFrame(animate);
       return;
     }
@@ -206,14 +212,33 @@ function build(canvas, onReady) {
     } = config;
     cage.visible = game && Boolean(config.firstBlood);
     const market = mode === "market";
-    if (market && selected !== marketSelection) {
-      marketSelection = selected;
-      marketSelectionStarted = performance.now();
+    const display = market || mode === "penPreview";
+    if (display) {
+      const key = selected + ":" + (mods[selected]?.color || "");
+      if (key !== displayKey || previousMode !== mode) {
+        slideDirection = config.direction || 1;
+        slideStart = previousMode === mode && !reduced.matches ? performance.now() : 0;
+        displayKey = key;
+      }
     }
+    if (mode !== "venue") venueMotion?.cancel();
+    let slideVenue = false;
     if (location !== venue) {
+      slideVenue = mode === "venue" && previousMode === mode && !reduced.matches;
       location = venue;
-      environmentModel?.dispose();
-      environmentModel = environment(world, venue, wood);
+      environmentModel?.hide();
+      environmentModel = arenas.get(venue);
+      if (environmentModel) {
+        arenas.delete(venue);
+        environmentModel.show();
+      } else environmentModel = environment(world, venue, wood);
+      arenas.set(venue,environmentModel);
+      // Keep one previous room for quick backtracking without holding the whole campus.
+      if (arenas.size > 2) {
+        const oldest = arenas.keys().next().value;
+        arenas.get(oldest).dispose();
+        arenas.delete(oldest);
+      }
       follow = menuCamera(venue);
       sun.color.set(venues[venue].light);
       ambient.color.set(venues[venue].sky);
@@ -227,9 +252,13 @@ function build(canvas, onReady) {
       a = w / h;
     if (!w || !h) return;
     const mobile = a < 0.95;
-    const low = config.quality === "Low";
-    const auto = config.quality !== "High";
-    const density = Math.min(devicePixelRatio, low ? 0.85 : auto && (mobile || coarse) ? 1.15 : 1.6);
+    const slide = slideStart && !reduced.matches
+      ? slideDirection * Math.pow(Math.max(0, 1 - (performance.now()-slideStart)/245), 3)
+      : 0;
+    if (game && config.quality === "Auto" && !document.hidden && (moving || entry < 1)) {
+      graphics.sample(performance.now());
+    } else graphics.reset();
+    const { low, density } = graphics.settings(config.quality, mobile || coarse, devicePixelRatio);
     if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density);
     renderer.shadowMap.enabled = !low;
     if (venue === 0) {
@@ -366,7 +395,7 @@ function build(canvas, onReady) {
       const pen = pens[0].userData;
       pen.build(selected, mods[selected]);
       const angle = Math.min(0.73, 0.32 / a) + 0.13 * Math.sin(time * 0.82);
-      pen.place(0, 0, angle, rot + time * 1.4);
+      pen.place(slide * models[selected].length * .72, 0, angle, rot + time * 1.4);
       previousMode = mode;
       draw();
       if (!document.hidden && !reduced.matches) frame = requestAnimationFrame(animate);
@@ -594,6 +623,7 @@ function build(canvas, onReady) {
     if (!poses) return;
     if (market) {
       const now = performance.now();
+      lastMenuFrame = now;
       if (previousMode !== "market") {
         marketAngle = -0.28;
         marketTime = now;
@@ -615,18 +645,9 @@ function build(canvas, onReady) {
         ? { ...mod, damage, crackedPart }
         : market || i === 0 ? mods[id] : undefined,
       );
-      const marketScale = T.MathUtils.lerp(
-        0.78,
-        0.95,
-        T.MathUtils.smoothstep(
-          performance.now() - marketSelectionStarted,
-          0,
-          210,
-        ),
-      );
-      const scale = mode === "victory" ? 1.45 : market ? marketScale : 1;
+      const scale = mode === "victory" ? 1.45 : market ? (mobile ? 1.23 : 1.04) : 1;
       p.userData.place(
-        x,
+        market ? x + slide * 180 : x,
         z,
         market ? marketAngle + rot : -r,
         roll || 0,
@@ -665,6 +686,13 @@ function build(canvas, onReady) {
     }
     previousMode = mode;
     draw();
+    if (slideVenue) {
+      venueMotion?.cancel();
+      venueMotion = canvas.animate([
+        {transform: `translateX(${(config.direction || 1)*9}%) scale(1.18)`, opacity:.65},
+        {transform:"none", opacity:1},
+      ], {duration:280,easing:"cubic-bezier(.18,.74,.23,1)"});
+    }
     if (game) config.onProject?.(project);
   }
   return {
@@ -705,7 +733,9 @@ function build(canvas, onReady) {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resume);
       reduced.removeEventListener("change", resume);
-      environmentModel?.dispose();
+      venueMotion?.cancel();
+      for (const arena of arenas.values()) arena.dispose();
+      arenas.clear();
       cinema.dispose();
       wood.dispose();
       world.traverse((o) => {
@@ -734,7 +764,7 @@ export default function Room({
   collection,
   selected,
   rot,
-  venue = 0, quality, sensitivity,
+  venue = 0, quality, sensitivity, direction,
   onReady,
 }) {
   const canvas = useRef(),
@@ -851,7 +881,7 @@ export default function Room({
   useEffect(
     () => {
       background.current = {
-        quality, sensitivity, mode,
+        quality, sensitivity, mode, direction,
         color,
         player,
         opponent,
@@ -865,7 +895,7 @@ export default function Room({
       if (!inMatch.current) room.current.paint(background.current);
     },
     [
-      api, quality, sensitivity,
+      api, quality, sensitivity, direction,
       mode,
       color,
       player,

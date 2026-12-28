@@ -21,7 +21,8 @@ export default function useTable({
   movie, cursor, onEvent, onRound, onDone,
 }) {
   const [phase, setPhase] = useState(skipIntro ? "play" : "far");
-  const ready = phase === "play";
+  const [painted, setPainted] = useState(false);
+  const ready = painted && phase === "play";
   const markers = useRef([]);
   const { near, far, viewSeat } = info;
   const render = useEffectEvent((poses) => {
@@ -73,7 +74,15 @@ export default function useTable({
   }, [api, sceneReady, state, near, far, viewSeat, top, rotation, movie, cursor, ready, paused]);
 
   useEffect(() => {
-    if (ready || paused || !sceneReady || !api.current) return;
+    if (!sceneReady || !api.current || painted) return;
+    // The first paint builds the selected venue, fitted models and GPU programs.
+    // Let it reach the display before starting either the intro or the turn.
+    const id = requestAnimationFrame(() => setPainted(true));
+    return () => cancelAnimationFrame(id);
+  }, [sceneReady, api, painted]);
+
+  useEffect(() => {
+    if (!painted || ready || paused || !sceneReady || !api.current) return;
     const scene = api.current;
     let id, start;
     function tick(now) {
@@ -89,7 +98,7 @@ export default function useTable({
       cancelAnimationFrame(id);
       scene.introduce(1);
     };
-  }, [ready, paused, api, sceneReady]);
+  }, [painted, ready, paused, api, sceneReady]);
 
   useEffect(() => {
     if (!ready || !movie || paused || !sceneReady) return;
@@ -118,5 +127,5 @@ export default function useTable({
     return () => cancelAnimationFrame(id);
   }, [ready, movie, paused, sceneReady, cursor]);
 
-  return { phase, ready, markers, skip: () => setPhase("play") };
+  return { phase, ready, painted, markers, skip: () => setPhase("play") };
 }

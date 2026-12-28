@@ -51,7 +51,7 @@ try {
   await pause();
   console.log("Practice paused");
   await p.reload();
-  await p.locator(".game-loader").waitFor({ state: "detached" });
+  await p.locator(".game-loader:not(.match-prep)").waitFor({ state: "detached" });
   await p.getByRole("dialog", { name: "Match paused" }).waitFor();
   await click("Resume");
   await p.locator(".matchPrompt").filter({ hasText: /lining up|Your flick/ }).waitFor();
@@ -67,12 +67,12 @@ try {
       await p.locator(".difficultyContinue").click();
     }
     if (m === 0) {
-      await p.locator(".penStatsTrigger").click();
+      await p.locator(".matchSetup .market-stats-card").click();
       const stats = p.getByRole("dialog", { name: /stats$/ });
       await stats.getByText(/Mastery/).waitFor();
       await p.keyboard.press("Escape");
       await stats.waitFor({ state: "hidden" });
-      await p.locator(".penStatsTrigger").waitFor();
+      await p.locator(".matchSetup .market-stats-card").waitFor();
     }
     if (m !== 9) {
       if (m === 2) {

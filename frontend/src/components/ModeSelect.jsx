@@ -9,14 +9,9 @@ import {
 import { levels, modes } from "../game/competition";
 import MatchSetup from "./MatchSetup";
 import { today } from "../game/competition";
+import { computerSetup } from "../game/computerRivals";
+import { models } from "../data/pens";
 import { face } from "../data/catalog";
-const difficultyCards = [
-  { role: "Backbencher", face: 0, read: "A gentle warm-up · 3 reads" },
-  { role: "Monitor", face: 1, read: "Steady and measured · 6 reads" },
-  { role: "Prefect", face: 2, read: "Sharper counterplay · 12 reads" },
-  { role: "Topper", face: 3, read: "Fast, aggressive play · 22 reads" },
-  { role: "Adaptive rival", face: 4, read: "Adjusts to your hit rate" },
-];
 export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
   const [mode, pick] = useState(initial),
     [step, next] = useState(0),
@@ -34,8 +29,20 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
     "review",
   ];
   const stage = steps[step];
+  const opponent = computerSetup(mode, level, kit);
+  const [direction, slide] = useState(1);
+  function chooseLevel(i) {
+    if (daily && i === 0) return;
+    slide(i > level ? 1 : -1);
+    setLevel(i);
+  }
   function move(i) {
-    pick((i + modes.length) % modes.length);
+    const target = (i + modes.length) % modes.length;
+    const forward = (target - mode + modes.length) % modes.length;
+    if (target !== mode) {
+      slide(forward <= modes.length / 2 ? 1 : -1);
+      pick(target);
+    }
     setDaily(false);
     equip([d.pen]);
   }
@@ -50,6 +57,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
           d,
           mode,
           level,
+          opponent,
           step,
           steps,
           next,
@@ -64,6 +72,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
         onStart={() =>
           launch({
             mode,
+            ...opponent.options,
             ...(steps.includes("difficulty") && { level }),
             ...(steps.includes("pen") && { kit, venue: arena, mods: d.mods }),
             ...(daily ? { seed: day, daily: today() } : {}),
@@ -72,10 +81,68 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
       />
     );
   }
+  if (stage === "difficulty") {
+    const { rival, label, preview } = opponent;
+    const first = daily ? 1 : 0;
+    const shift = delta => {
+      const count = levels.length - first;
+      chooseLevel(first + (level - first + delta + count) % count);
+      slide(delta);
+    };
+    return (
+      <section className="difficultySetup" style={{"--accent": rival?.color || "#ff9b51","--slide":direction}}
+        onKeyDown={e => {
+          if (e.key === "ArrowLeft") shift(-1);
+          if (e.key === "ArrowRight") shift(1);
+        }}>
+        <div className="setupTop">
+          <button data-back aria-label="Back" onClick={back}><ArrowLeft/></button>
+          <div><span>{modes[mode][0]}</span><h2>{rival ? "Choose your rival" : "Choose difficulty"}</h2></div>
+          <span>Step {step+1} / {steps.length}</span>
+        </div>
+        <div className="difficultyBody">
+          <div className="rivalSpotlight"
+            onPointerDown={e=>{drag.current=e.clientX; e.currentTarget.setPointerCapture(e.pointerId)}}
+            onPointerUp={e=>{const dx=e.clientX-drag.current; if(Math.abs(dx)>35)shift(-Math.sign(dx))}}>
+            <div key={level} className="rivalReveal" aria-live="polite">
+              <img alt="" draggable={false} src={rival ? face(rival.face) : "/art/"+(mode+2)+".webp"}/>
+              <div>
+                <span>{label}{rival && mode!==9 && " · "+models[preview].name}</span>
+                <h3>{levels[level]}</h3>
+                <div className="toughness" aria-label={`Toughness ${level + 1} of 5`}>
+                  <span>Toughness</span>
+                  <div>{Array.from({ length: 5 }, (_, i) => <i key={i} className={i <= level ? "active" : ""}/>)}</div>
+                </div>
+                <p>{rival?.hint || ["Learn the angles at your pace.","Expect steady, accurate flicks.","Watch for counterattacks.","Give them no easy shots.","Adapts to your accuracy."][level]}</p>
+              </div>
+            </div>
+          </div>
+          <div className="difficultyCards">
+            {levels.map((name,i) => {
+              const option = computerSetup(mode,i,kit);
+              return <button className="difficultyCard" key={name}
+                disabled={i<first} aria-pressed={i===level} onClick={()=>chooseLevel(i)}>
+                {option.rival ? <img alt="" src={face(option.rival.face)}/> : <b>{i===4?"∞":i+1}</b>}
+                {name}
+              </button>
+            })}
+          </div>
+          {daily && <small>Daily challenge · Skilled or higher</small>}
+          <button className="cta difficultyContinue" onClick={()=>next(step+1)}>
+            {steps[step+1]==="review"?"Review match":mode===2?"Pick a squad":"Pick a pen"} <ChevronRight/>
+          </button>
+        </div>
+      </section>
+    );
+  }
   const records = d.records || {};
   return (
     <section
       className="hub"
+      style={{
+        "--slide": direction,
+        "--slide-x": direction > 0 ? "38px" : "-38px",
+      }}
       onKeyDown={(e) => {
         if (!step && e.key === "ArrowRight") move(mode + 1);
         if (!step && e.key === "ArrowLeft") move(mode - 1);
@@ -87,7 +154,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
         </button>
         <div>
           <b>VS Computer</b>
-          <small>{step ? "How tough?" : "Choose a mode"}</small>
+          <small>Choose a mode</small>
         </div>
         {!step && (
           <button
@@ -95,6 +162,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
             onClick={() => {
               move(day % 10);
               setDaily(true);
+              setLevel(l => Math.max(1, l));
             }}
           >
             <CalendarDays size={18} />
@@ -102,7 +170,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
           </button>
         )}
       </div>
-      {!step ? (
+      {!step && (
         <div className="picker">
           <div
             className="belt"
@@ -172,6 +240,7 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
               launch({
                 mode,
                 preview: true,
+                ...computerSetup(mode, 0, [d.pen]).options,
                 kit: [...new Set([d.pen, 0, 1, 2])].slice(0, 3),
                 venue: d.venue,
                 level: 0,
@@ -190,59 +259,6 @@ export default function ModeSelect({ d, launch, home, initial, setSetupView }) {
           <button className="cta" onClick={() => next(step + 1)}>
             <Play size={18} fill="currentColor" />
             Play {modes[mode][0]}
-          </button>
-        </div>
-      ) : (
-        <div className="setup difficultySetup">
-          <h2>How tough?</h2>
-          <div className="difficultyHeading">
-            <small>
-              STEP {step + 1} OF {steps.length} · {modes[mode][0]}
-            </small>
-            <p>Pick the rival you want to face.</p>
-          </div>
-          <div className="difficultyCards">
-            {levels.map((l, i) => {
-              const card = difficultyCards[i];
-              return (
-                <button
-                  key={l}
-                  className="difficultyCard"
-                  aria-pressed={level === i}
-                  disabled={daily && i === 0}
-                  onClick={() => setLevel(i)}
-                >
-                  <img src={face(card.face)} alt="" />
-                  <span className="difficultyShade" />
-                  <span className="difficultyCopy">
-                    <small>{card.role}</small>
-                    <b>{l}</b>
-                    <span>{card.read}</span>
-                  </span>
-                  <span className="difficultyPips" aria-hidden="true">
-                    {levels.map((_, pip) => (
-                      <i key={pip} className={pip <= i ? "lit" : ""} />
-                    ))}
-                  </span>
-                  {level === i && (
-                    <span className="difficultyCheck" aria-hidden="true">
-                      ✓
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {daily && (
-            <small className="difficultyDailyNote">
-              Daily challenge starts at Skilled.
-            </small>
-          )}
-          <button
-            className="cta difficultyContinue"
-            onClick={() => next(step + 1)}
-          >
-            {steps[step + 1] === "review" ? "Review match" : mode === 2 ? "Pick a squad" : "Pick a pen"}
           </button>
         </div>
       )}

@@ -18,6 +18,7 @@ export default function MatchSetup({
   d,
   mode,
   level,
+  opponent,
   step,
   steps,
   next,
@@ -36,6 +37,7 @@ export default function MatchSetup({
     review = steps[step] === "review";
   const pool = squad ? [...new Set([...d.owned, 0, 1, 2])] : d.owned;
   const [cursor, setCursor] = useState(kit[0] ?? pool[0]);
+  const [direction, slide] = useState(1);
   const [rotation, rotate] = useState(0);
   const drag = useRef(null);
   const id = picking ? cursor : kit[0];
@@ -66,7 +68,8 @@ export default function MatchSetup({
       mode: picking ? "penPreview" : "venue",
       selected: id,
       player: id,
-      opponent: id === 4 ? 5 : 4,
+      opponent: opponent.preview,
+      direction,
       venue: arena,
       rot: rotation,
       mods:
@@ -74,22 +77,24 @@ export default function MatchSetup({
           ? { ...d.mods, [id]: { ...d.mods[id], weight: -1, wrap: true } }
           : d.mods,
     });
-  }, [setSetupView, picking, mystery, mode, id, arena, rotation, d.mods]);
+  }, [setSetupView, picking, mystery, mode, id, arena, rotation, d.mods, direction, opponent.preview]);
   useEffect(() => () => setSetupView(null), [setSetupView]);
 
-  function select(i) {
+  function select(i, delta = i - index) {
+    if (i === index) return;
+    slide(Math.sign(delta));
     if (!picking) return setArena(i);
     setCursor(pool[i]);
     if (!squad) equip([pool[i]]);
   }
   function move(delta) {
-    select((index + delta + count) % count);
+    select((index + delta + count) % count, delta);
   }
   const included = kit.includes(id);
   return (
     <section
       className={"matchSetup" + (review ? " reviewing" : "")}
-      style={{ "--surface": venue.base, "--spin": rotation + "rad" }}
+      style={{ "--slide": direction, "--surface": venue.base, "--spin": rotation + "rad" }}
       onKeyDown={(e) => {
         if (review) return;
         if (e.key === "ArrowLeft") move(-1);
@@ -113,25 +118,25 @@ export default function MatchSetup({
           Step {step + 1} / {steps.length}
         </span>
       </div>
-      {picking && <PenStats d={d} pen={pen} />}
+      {picking && <PenStats d={d} pen={pen} market />}
       {!review && (
         <>
           <div
             className="setupStage"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = { x: e.clientX, rotation };
+              drag.current = { x: e.clientX, y: e.clientY, rotation };
             }}
             onPointerMove={(e) => {
               if (picking && drag.current)
                 rotate(
-                  drag.current.rotation + (e.clientX - drag.current.x) * 0.028,
+                  drag.current.rotation + (count === 1 ? e.clientX - drag.current.x : e.clientY - drag.current.y) * 0.028,
                 );
             }}
             onPointerUp={(e) => {
               if (!drag.current) return;
               const dx = e.clientX - drag.current.x;
-              if (!picking && Math.abs(dx) > 36) move(-Math.sign(dx));
+              if (count > 1 && Math.abs(dx) > Math.max(36, Math.abs(e.clientY - drag.current.y))) move(-Math.sign(dx));
               drag.current = null;
             }}
             onPointerCancel={() => (drag.current = null)}
@@ -162,6 +167,7 @@ export default function MatchSetup({
           <>
             <h3>{modes[mode][0]}</h3>
             {steps.includes("difficulty") && <span>{levels[level]} difficulty</span>}
+            {opponent.rival && <span>{opponent.label}{!mystery && " · " + (opponent.options.rivalKit ?? [opponent.preview]).map(i => models[i].name).join(" · ")}</span>}
             {mystery ? (
               <p>Your pen and arena will be revealed at kickoff.</p>
             ) : (

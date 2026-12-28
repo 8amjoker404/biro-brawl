@@ -17,6 +17,8 @@ import RuleExtras from "./RuleExtras";
 import useFlick from "./useFlick";
 import useRivalLines from "./useRivalLines";
 import useTable from "./useTable";
+import { preparePlanner } from "../../game/rivalPlanner";
+import { loadImage, trackAssets } from "../../lib/gameAssets";
 
 export default function Match({
   api, sceneReady, d, edit, options, game, local = false,
@@ -41,7 +43,7 @@ export default function Match({
 
   const state = movie?.origin || current;
   const preview = options?.preview;
-  const info = matchInfo(state, { d, online, local, game, selection, preview });
+  const info = matchInfo(state, { d, online, local, game, selection, preview, computer: options?.computer });
   const { player, rival, seat, active, name, nameOfPen } = info;
   const over = current.winner != null && !movie;
   const watching = online?.watching;
@@ -116,8 +118,17 @@ export default function Match({
       finish?.(out.state.score, out.state);
     }
   }
-  const { phase, ready, markers, skip } = useTable({
-    api, sceneReady, state, info, top, rotation, paused, movie, cursor,
+  const networked = Boolean(online);
+  const [assets, setAssets] = useState({ loaded: 0, total: 0, ready: false });
+  useEffect(() => {
+    const jobs = [];
+    if (!networked && !local && initial.state.mode !== 7 && !preview) jobs.push(preparePlanner());
+    if (d.photo && !networked) jobs.push(loadImage(d.photo));
+    return trackAssets(jobs, setAssets);
+  }, [initial, local, networked, preview, d.photo]);
+
+  const { phase, ready, painted, markers, skip } = useTable({
+    api, sceneReady: sceneReady && assets.ready, state, info, top, rotation, paused, movie, cursor,
     skipIntro: Boolean(watching || online?.previous || options?.rematch || game?.rematch || checkpoint || game?.mode === "Ladder" || current.winner != null),
     onEvent: playEvent,
     onRound: (out) => {
@@ -218,7 +229,16 @@ export default function Match({
       data-edge-support={edge?.support}
       data-edge-danger={edge?.danger}
     >
-      {!ready && (
+      {!painted ? (
+        <div className="game-loader match-prep" role="status">
+          <div className="loader-content">
+            <div className="loader-kicker"><span className="loader-live-dot" />{info.title}</div>
+            <div className="loader-title">{venues[state.venue].name}</div>
+            <div className="loader-track"><span style={{ width: (100 * assets.loaded / (assets.total + 1)) + "%" }} /></div>
+            <p className="loader-status">{assets.ready ? "Preparing desk and pens" : "Loading match data"}</p>
+          </div>
+        </div>
+      ) : !ready && (
         <DuelIntro
           phase={phase}
           farName={rival.name}

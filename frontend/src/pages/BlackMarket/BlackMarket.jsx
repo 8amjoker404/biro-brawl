@@ -50,6 +50,8 @@ export default function BlackMarket({
   rotate,
   back,
   setPreview,
+  direction,
+  slide,
 }) {
   const [tab, setTab] = useState("Buy");
   const [skinIndex, setSkinIndex] = useState(0);
@@ -140,6 +142,7 @@ export default function BlackMarket({
   }, [activeSkin, setPreview, tab]);
 
   function changeTab(next) {
+    slide(["Buy","Sell","Skins"].indexOf(next) > ["Buy","Sell","Skins"].indexOf(tab) ? 1 : -1);
     setTab(next);
     select(next === "Sell" ? (sellable[0] ?? d.pen) : d.pen);
   }
@@ -151,6 +154,7 @@ export default function BlackMarket({
   }
 
   function stepProduct(delta) {
+    slide(delta);
     if (tab === "Skins") {
       setSkinIndex((index) => (index + delta + skins.length) % skins.length);
       return;
@@ -159,6 +163,7 @@ export default function BlackMarket({
   }
 
   function selectRail(index) {
+    slide(index < selectedRailIndex ? -1 : 1);
     if (tab === "Skins") setSkinIndex(visibleSkins[index].index);
     else select(visibleStock[index].pen.id);
   }
@@ -206,7 +211,7 @@ export default function BlackMarket({
   }
 
   return (
-    <section className="black-market">
+    <section className="black-market" style={{"--slide": direction}}>
       <div className="market-heading">
         <button onClick={back} aria-label="Back">
           <ArrowLeft />
@@ -224,14 +229,21 @@ export default function BlackMarket({
         className="market-showroom"
         onPointerDown={(event) => {
           event.currentTarget.dataset.x = String(event.clientX);
+          event.currentTarget.dataset.y = event.currentTarget.dataset.startY = String(event.clientY);
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
           const node = event.currentTarget;
           if (!node.hasPointerCapture(event.pointerId)) return;
-          const dx = event.clientX - Number(node.dataset.x);
-          node.dataset.x = String(event.clientX);
-          rotate((value) => value + dx * 0.018);
+          const dy = event.clientY - Number(node.dataset.y);
+          node.dataset.y = String(event.clientY);
+          if (dy) rotate(value => value + dy * 0.025);
+        }}
+        onPointerUp={event => {
+          const { x, startY } = event.currentTarget.dataset;
+          const dx = event.clientX - Number(x);
+          if (Math.abs(dx) > Math.max(36, Math.abs(event.clientY - Number(startY))))
+            stepProduct(-Math.sign(dx));
         }}
       />
       <PenStats pen={currentStats} d={d} market />
@@ -250,7 +262,7 @@ export default function BlackMarket({
             </button>
           ))}
         </div>
-        <div className="market-product-heading" key={`${tab}-${productName}`}>
+        <div className="market-product-heading">
           <button
             className="market-product-step"
             aria-label={tab === "Skins" ? "Previous finish" : "Previous pen"}
@@ -259,7 +271,7 @@ export default function BlackMarket({
           >
             <ChevronLeft />
           </button>
-          <div className="market-product-title">
+          <div className="market-product-title" key={productName}>
             <h3>{productName}</h3>
             <p>{productDescription}</p>
             <small>{productCounter}</small>

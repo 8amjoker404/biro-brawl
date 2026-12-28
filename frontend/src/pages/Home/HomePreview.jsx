@@ -14,11 +14,6 @@ export default function HomePreview({ d, go, story }) {
       <button aria-label="Settings" onClick={()=>go("Settings")}><Settings size={21}/></button>
     </div>
     <div className="arcadeModes">
-      <button className="arcadeHero" onClick={()=>go("Computer")}>
-        <span><Cpu size={17}/> Solo · 10 modes</span>
-        <strong>VS Computer</strong>
-        <b>Play now <ChevronRight size={21}/></b>
-      </button>
       <button className="arcadeStory" onClick={story}>
         <RivalArt i={Math.min(d.rank,9)} full/>
         <span>{d.started ? "Continue" : "Start here"}</span>
@@ -32,6 +27,11 @@ export default function HomePreview({ d, go, story }) {
       }}>
         <span><Globe2 size={16}/> Ranked & casual</span>
         <strong>Online</strong>
+        <ArrowUpRight/>
+      </button>
+      <button className="arcadeComputer" onClick={()=>go("Computer")}>
+        <span><Cpu size={17}/> Solo · 10 modes</span>
+        <strong>VS Computer</strong>
         <ArrowUpRight/>
       </button>
       <button className="arcadeFriends" onClick={()=>go("Friends")}>

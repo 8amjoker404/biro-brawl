@@ -1,3 +1,4 @@
+import { startupAssets, trackAssets } from "./lib/gameAssets";
 import Soundscape from "./components/Soundscape";
 import Result from "./story/Result";
 import { equipment, standing, migrate, settleStory } from "./story/elite";
@@ -92,11 +93,12 @@ function GameApp() {
   );
   const [assetLoad, setAssetLoad] = useState({
     loaded: 0,
-    total: 5,
+    total: 0,
     failures: 0,
     ready: false,
   });
   const [setupView, setSetupView] = useState(null);
+  const [marketDirection, setMarketDirection] = useState(1);
   const [marketPreview, setMarketPreview] = useState(null);
   const [d, save] = useState(() => {
     const saved = JSON.parse(localStorage.getItem("biro1")) || {};
@@ -279,80 +281,13 @@ function GameApp() {
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
 
-  useEffect(() => {
-    let active = true;
-    let loaded = 0;
-    let failures = 0;
-    const images = [face(0), "/art/elite.png"];
-    const fonts = [
-      "400 34px Anton",
-      "600 15px Barlow",
-      '800 21px "Barlow Condensed"',
-    ];
-    const total = images.length + fonts.length;
-    const settle = (success) => {
-      if (!active) return;
-      loaded += 1;
-      if (!success) failures += 1;
-      setAssetLoad({
-        loaded,
-        total,
-        failures,
-        ready: loaded === total,
-      });
-    };
-    const monitor = (request) => {
-      let timeout;
-      Promise.race([
-        request,
-        new Promise((resolve) => {
-          timeout = setTimeout(() => resolve(false), 8000);
-        }),
-      ])
-        .then(settle, () => settle(false))
-        .finally(() => clearTimeout(timeout));
-    };
-
-    images.forEach((src) => {
-      const request = new Promise((resolve) => {
-        const image = new Image();
-        image.onload = () => resolve(true);
-        image.onerror = () => resolve(false);
-        image.src = src;
-        if (image.complete) resolve(image.naturalWidth > 0);
-      });
-      monitor(request);
-    });
-
-    fonts.forEach((font) => {
-      monitor(
-        document.fonts && typeof document.fonts.load === "function"
-          ? document.fonts.load(font).then(
-              () => true,
-              () => false,
-            )
-          : Promise.resolve(true),
-      );
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(() => trackAssets(startupAssets(), setAssetLoad), []);
 
   useEffect(() => {
-    if (!sceneReady) return;
+    if (!sceneReady || !assetLoad.ready) return;
     const timer = setTimeout(() => setMinimumLoadTimeElapsed(true), 150);
     return () => clearTimeout(timer);
-  }, [sceneReady]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSceneReady(true);
-      setMinimumLoadTimeElapsed(true);
-    }, 6500);
-    return () => clearTimeout(timer);
-  }, []);
+  }, [sceneReady, assetLoad.ready]);
 
   useEffect(() => {
     if (!minimumLoadTimeElapsed) return;
@@ -585,7 +520,7 @@ function GameApp() {
     localStorage.removeItem("biroAdmin");
     window.location.assign("/");
   }
-  const matchProps = { api, sceneReady, d, edit };
+  const matchProps = { api, sceneReady: sceneReady && assetLoad.ready, d, edit };
   return (
     <main
       className={game || film ? "playing" : ""}
@@ -595,6 +530,7 @@ function GameApp() {
     >
       <Soundscape music={d.music} atmosphere={d.atmosphere} />
       <Suspense fallback={null}><Room
+        direction={isMarket ? marketDirection : 1}
         quality={d.quality || "Auto"}
         sensitivity={d.sensitivity || 1}
         venue={
@@ -665,7 +601,7 @@ function GameApp() {
           <div className="loader-content">
             <div className="loader-kicker">
               <span className="loader-live-dot" />
-              Game startup
+              Game startup · {loadProgress}%
             </div>
             <div className="loader-title">
               <span>BIRO</span>
@@ -682,7 +618,9 @@ function GameApp() {
               <span style={{ width: `${loadProgress}%` }} />
             </div>
             <p className="loader-status">
-              {sceneReady && minimumLoadTimeElapsed ? "READY TO PLAY" : "BUILDING THE CLASSROOM"}
+              {!assetLoad.ready ? `Loading game data · ${assetLoad.loaded}/${assetLoad.total}`
+                : !sceneReady ? "Preparing the desk"
+                : assetLoad.failures ? "Ready with fallback assets" : "Ready to play"}
             </p>
           </div>
         </div>
@@ -712,6 +650,8 @@ function GameApp() {
           select={inspect}
           rotate={rotate}
           back={back}
+          direction={marketDirection}
+          slide={setMarketDirection}
           setPreview={setMarketPreview}
         /></Suspense>
       ) : (

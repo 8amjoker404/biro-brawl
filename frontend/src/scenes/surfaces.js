@@ -1,3 +1,4 @@
+import { loadImage, mapURL, mobileMaps } from "../lib/gameAssets.js";
 import * as T from "three";
 export function artwork(w, h, draw) {
   const c = document.createElement("canvas");
@@ -232,7 +233,7 @@ export function woodUV(geometry, w, h, d, top = false) {
 }
 
 export function woodLibrary(redraw) {
-  const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
+  const mobile = mobileMaps;
   const width = mobile ? 1024 : 2048;
   let disposed = false;
   const jobs = [];
@@ -242,12 +243,9 @@ export function woodLibrary(redraw) {
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);
-    const img = new Image();
-    img.src = (mobile ? "/materials/mobile/" : "/materials/") + name + ".jpg";
     jobs.push(
-      img
-        .decode()
-        .then(() => ctx.drawImage(img, 0, 0, size, size))
+      loadImage(mapURL(name))
+        .then(img => ctx.drawImage(img, 0, 0, size, size))
         .catch(() => console.warn("Missing wood map", name)),
     );
     return canvas;
