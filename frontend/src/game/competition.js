@@ -125,10 +125,12 @@ export function start({
   firstBlood = false,
   storyRank,
   openingLevel,
-  moveLimit = mode === 6 ? 6 : mode === 2 || mode === 5 ? 42 : 18,
+  moveLimit = mode === 0 ? null : mode === 6 ? 6 : mode === 2 || mode === 5 ? 42 : 18,
   seed = Math.floor(Math.random() * 1e8),
 } = {}) {
   const mystery = mode === 9;
+  // Pick the Classic opponent once. Explicit loadouts include ranked mirror matches.
+  if (mode === 0 && foe == null) foe = kit[0] === 4 ? 5 : 4;
   return setup({
     mode,
     firstBlood,
@@ -215,6 +217,7 @@ function simulate(s, shot, preview, continuation) {
     p.slot = i;
     p.frictionAir *= s.drag;
   });
+  const closeCalls = new Map();
   const hit = new Set(),
     frames = [],
     contacts = [],
@@ -231,7 +234,7 @@ function simulate(s, shot, preview, continuation) {
       );
       const pt = pair.collision.supports[0];
       if (!pt || speed < 0.25) continue;
-      if (!preview) events.push({ tick, type: "clash", strength: speed / 7 });
+      if (!preview) events.push({ tick, type: "clash", index: a.slot === shot.index ? b.slot : a.slot, strength: speed / 7 });
       if (!Number.isInteger(a.slot) || !Number.isInteger(b.slot)) continue;
       const striker = a.slot === shot.index ? a : b.slot === shot.index ? b : null;
       const target = striker === a ? b : striker === b ? a : null;
@@ -258,6 +261,7 @@ function simulate(s, shot, preview, continuation) {
           attacker: striker.slot,
           target: target.slot,
           speed,
+          contact: { x: pt.x, y: pt.y },
           points: Math.max(10, Math.round(speed * 10)),
           zone,
           style: across > 0.72 ? "glancing" : "direct",
@@ -320,9 +324,11 @@ function simulate(s, shot, preview, continuation) {
         else {
           if (!p.air && !v.cracked) events.push({ tick, type: "out", index: i });
           fall(p);
-          if (p.impact > 1.7) events.push({ tick, type: "floor", strength: p.impact / 18 });
+          if (p.impact > 1.7) events.push({ tick, type: "floor", index: i, strength: p.impact / 18 });
         }
       }
+      if (!preview && !p.air && !s.firstBlood && p.edge?.danger > 0.58 && p.speed > 0.5 &&
+          !closeCalls.has(i)) closeCalls.set(i, tick);
       Object.assign(v, {
         x: p.position.x,
         y: p.position.y,
@@ -341,9 +347,15 @@ function simulate(s, shot, preview, continuation) {
     )
       ? still + 1
       : 0;
-    if (still >= 5) break;
+    if (still >= 3) break;
   }
   for (const v of pieces) if (v.air || v.cracked) v.out = true;
+  for (const [index, at] of closeCalls) {
+    if (!pieces[index].out && at > 1) {
+      events.push({ type: "near", index, tick: at });
+      break;
+    }
+  }
   return {
     pieces,
     frames,
@@ -373,15 +385,28 @@ function resolveTurn(s, shot, continuation) {
   if (s.storyRank != null && s.turn === 0)
     next.lastFlick = { power: shot.power, offset: shot.offset };
   const stats = next.stats[s.turn];
-  stats.shots++;
-  stats.hits += sim.hits;
+  const id = s.pieces[shot.index].id;
+  stats.pens ??= {};
+  const pen = stats.pens[id] ??= { shots: 0, hits: 0, outs: 0 };
+  const speed = Math.max(0, ...sim.hitEvents.map(hit => hit.speed));
+  const points = sim.hitEvents.reduce((sum, hit) => sum + hit.points, 0);
+  for (const record of [stats, pen]) {
+    record.shots++;
+    record.hits += sim.hits;
+    record.connected = (record.connected || 0) + Number(sim.hits > 0);
+    record.strongest = Math.max(record.strongest || 0, speed);
+    if (points > (record.best?.points || 0))
+      record.best = { points, turn: s.serial + 1, power: shot.power };
+  }
   stats.spin = Math.max(stats.spin, sim.spin);
   stats.stylePoints += sim.hitEvents
     .filter((event) => team(m, event.attacker) === s.turn)
     .reduce((total, event) => total + event.points, 0);
-  stats.outs += next.pieces.filter((p, i) =>
+  const outs = next.pieces.filter((p, i) =>
     p.out && !s.pieces[i].out && team(m, i) !== s.turn,
   ).length;
+  stats.outs += outs;
+  pen.outs += outs;
   let outcome = {};
   if (m === 7) {
     const spec = tune(s.pieces[0].id, s.pieces[0].mod);
@@ -490,6 +515,19 @@ export function skipTurn(s) {
   settleBoard(s, next);
   return { state: next };
 }
+export function opponentLevel(s) {
+  if (s.level !== 4) return s.level;
+  const { hits, shots } = s.stats[0];
+  // Start at Skilled. A single opening hit or multi-hit cannot jump to Master.
+  const accuracy = (Math.min(hits, shots) + 1) / (shots + 2);
+  const lead = Math.sign(s.score[0] - s.score[1]);
+  const performance = accuracy + lead * 0.15;
+  if (shots < 2) return 1;
+  if (performance < 0.32) return 0;
+  if (performance < 0.6) return 1;
+  return shots >= 4 && performance >= 0.85 ? 3 : 2;
+}
+
 export function choose(
   s,
   side = s.turn,
@@ -501,18 +539,7 @@ export function choose(
     s.storyRank ?? ([4, 6].includes(s.mode) ? s.score[0] : undefined);
   const personality = roster[rank]?.ai;
   if (personality) style = personality.strategy;
-  const player = s.stats[0];
-  const level =
-    s.level === 4
-      ? Math.min(
-          3,
-          Math.floor(
-            1 +
-              (2 * player.hits) / Math.max(1, player.shots) +
-              (s.score[0] > s.score[1] ? 1 : 0),
-          ),
-        )
-      : s.level;
+  const level = opponentLevel(s);
   let best = -Infinity,
     choice;
   const actors = s.pieces.map((_, i) => i).filter((i) => owns(s, i));

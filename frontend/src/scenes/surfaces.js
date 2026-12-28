@@ -98,6 +98,27 @@ export function desktop(id, venue, grain) {
         g.fillRect(0, 0, rand() * 75, 1.4);
         g.restore();
       }
+    if (wood) {
+      for (let i = 0; i < 12; i++) {
+        const x = rand() * 1536, y = rand() * 1536;
+        g.fillStyle = i % 3 ? "#17205854" : "#61203455";
+        for (let j = 0; j < 9; j++) {
+          const r = j ? rand() * 2 : 3 + rand() * 6;
+          g.beginPath();
+          g.ellipse(x + rand()*24, y + rand()*35, r, r*1.6, -0.2, 0, Math.PI*2);
+          g.fill();
+        }
+        g.save();
+        g.translate(x,y);
+        g.rotate(rand()*Math.PI);
+        const length = 38 + rand()*108;
+        g.fillStyle = "#29130642";
+        g.fillRect(0,0,length,1.8);
+        g.fillStyle = "#ffefbf55";
+        g.fillRect(0,1.8,length,1.2);
+        g.restore();
+      }
+    }
     g.font = "italic bold 42px serif";
     g.fillStyle = "#421b1499";
     if (!id) {
@@ -263,7 +284,7 @@ export function woodLibrary(redraw) {
       normalMap,
       roughnessMap,
       normalScale: new T.Vector2(0.44, 0.44),
-      roughness: drawer ? 1 : id === 1 ? 0.8 : id === 3 ? 0.94 : 1,
+      roughness: drawer ? 1 : id === 1 ? 0.68 : id === 3 ? 0.86 : 0.83,
       color: drawer ? 0xb18e80 : 0xffffff,
       envMapIntensity: 1.15,
     });

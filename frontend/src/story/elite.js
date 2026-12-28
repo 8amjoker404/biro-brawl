@@ -23,7 +23,6 @@ export function settleStory(d, i, scores) {
     score: scores,
   };
   const changes = {
-    streak: won ? (d.streak || 0) + 1 : 0,
     encounters: { ...d.encounters, [i]: encounter },
   };
   if (first)

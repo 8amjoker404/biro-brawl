@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { choose } from "../../game/competition";
+import { choose, opponentLevel } from "../../game/competition";
 import { gripAt, guideLine, pullShot } from "../../game/aim";
 import { fixedClock } from "../../game/clock";
 
@@ -23,7 +23,7 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
     e.currentTarget.setPointerCapture(e.pointerId);
     pointer.current = grip;
     onSelect(grip.index);
-    sound("grip");
+    sound("grip", 1, grip.index);
     draw(guideLine(state, scene, pullShot(scene, grip, e, innerWidth, innerHeight)));
   }
 
@@ -65,7 +65,7 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
         if (!shot) {
           const compact = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
           shot = choose(state, state.turn, undefined, Math.random, {
-            limit: compact ? [2, 3, 4, 5][state.level] : undefined,
+            limit: compact ? [2, 3, 4, 5][opponentLevel(state)] : undefined,
             counterChecks: !compact,
           });
         }

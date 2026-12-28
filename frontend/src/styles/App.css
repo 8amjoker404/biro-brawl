@@ -588,7 +588,7 @@ article.settingsArticle {
   display: grid;
   margin-top: 2px;
 }
-article button.settingsRow {
+article .settingsRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 18px;
   align-items: center;
@@ -879,18 +879,40 @@ article small {
 .controls button {
   pointer-events: auto;
 }
-.viewControls {
-  position: relative;
-  z-index: 2;
+.controls .viewControls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  border: 1px solid #ffca9459;
+  background: #160f0de8;
+  box-shadow: 0 3px 12px #15060240;
+  border-radius: 28px;
   pointer-events: auto;
+  margin-right: max(0px, calc(env(safe-area-inset-right) - 3vw));
 }
-.viewControls .rotateViewButton {
-  border-color: #ffb36e88;
-  background: #251a15ed;
-  white-space: nowrap;
+.controls .viewControls button {
+  height: 46px;
+  width: 46px;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.controls .viewControls button:hover { background: #fff1; }
+.viewControls button[aria-pressed=true], .viewHandle svg:first-child { color: #ffb372; }
+.viewControls[data-open=false] .viewHandle { width: 60px; padding-right: 5px; }
+.viewControls[data-open=true] .viewHandle svg { transform: rotate(180deg); }
+#cameraTools {
+  display: flex;
+  overflow: hidden;
+  width: 0;
+}
+#cameraTools button { flex-shrink: 0; }
+#cameraTools button:focus-visible { outline-offset: -4px; }
+.viewControls[data-open=true] #cameraTools { width: 92px; }
+@media (prefers-reduced-motion: no-preference) {
+  #cameraTools, .controls .viewHandle { transition: width 160ms ease-out; }
+  .viewHandle svg:first-child { transition: transform 160ms ease-out; }
 }
 .controls .pauseButton {
   position: absolute;
@@ -1073,16 +1095,15 @@ button.penMarker {
   .penHealth ~ .edgeHint { bottom: calc(4% + 116px); }
 }
 @media (max-width: 600px) {
-  .controls .rotateViewButton { width: 44px; padding: 0; }
-  .rotateViewButton span { display: none; }
-  .viewControls { gap: 5px; }
   .matchPrompt { padding: 8px 12px; font-size: 14px; }
   .score .roundVictories { font-size: 20px; }
   .score small { font-size: 11px; }
 }
 @media (max-width: 400px) {
-  .controls .pauseButton { position: static; transform: none; }
-  .controls .viewControls button { padding-inline: 7px; }
+  .controls .pauseButton { left: min(50%, calc(100% - 162px)); width: 44px; padding: 0; }
+  .controls { gap: 2px; }
+  .controls .viewControls button { width: 44px; height: 44px; }
+  .viewControls[data-open=true] #cameraTools { width: 88px; }
 }
 @media (max-height: 540px) {
   .score { top: 2%; }
@@ -1498,4 +1519,15 @@ aside.paused article {
     width: 26px;
     height: 26px;
   }
+}
+
+.matchPrompt.turnClock {
+  top: 4%;
+  max-width: 40%;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 10px;
+  border-radius: 18px;
+}
+@media (max-width: 600px) {
+  .matchPrompt.turnClock { top: 12%; }
 }

@@ -6,10 +6,10 @@ export async function checkMatch(page) {
   assert.equal(await page.locator(".score").count(), 1);
   assert.equal(await page.locator(".controls").count(), 1);
   assert.equal(await page.locator(".match input[type=range]").count(), 0);
-  for (const name of [/React/, "Pause", "Desk view", /Rotate table view/]) {
+  for (const name of [/React/, "Pause", "Camera controls"]) {
     assert.equal(await page.getByRole("button", { name }).count(), 1);
   }
-  const bounds = await page.locator(".controls button").evaluateAll((buttons) =>
+  const bounds = await page.locator(".controls button:not(#cameraTools button)").evaluateAll((buttons) =>
     buttons.map((button) => button.getBoundingClientRect().toJSON()),
   );
   for (const [i, r] of bounds.entries()) {
@@ -50,4 +50,10 @@ export async function pull(page, { side = 0, travel = 105, cancel = false } = {}
   if (cancel) await page.mouse.move(x, y);
   await page.mouse.up();
   await page.locator(".grip").waitFor({ state: "detached" });
+}
+
+export async function switchCamera(page) {
+  const handle = page.getByRole("button", { name: "Camera controls" });
+  if (await handle.getAttribute("aria-expanded") !== "true") await handle.click();
+  await page.getByRole("button", { name: /Switch to (desk|top) view/ }).click();
 }

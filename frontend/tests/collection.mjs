@@ -1,3 +1,4 @@
+import { switchCamera } from "./match-helper.mjs";
 import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -46,10 +47,10 @@ try {
   await p.locator(".duelCaption").waitFor();
   await p.screenshot({ path: "/tmp/duelPreview.jpg" });
   await p.locator(".match:not(.introducing) .desk").waitFor();
-  await click("Desk view");
+  await switchCamera(p);
   await p.waitForTimeout(600);
   await p.screenshot({ path: "/tmp/topM.jpg" });
-  await click("Top view");
+  await switchCamera(p);
   await p.waitForTimeout(400);
   await p.mouse.move(195, 548);
   await p.mouse.down();

@@ -1,11 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
+import League from "./League";
+import { league } from "../../game/league";
+import { penResults } from "../../game/mastery";
 import Match from "../Match/Match";
 import { connect, send } from "../../lib/session";
 export default function Online({ d, edit, api, home, sceneReady }) {
   const [info, set] = useState({}),
     [status, report] = useState("Connecting…"),
     [queue, select] = useState(null);
+  const highlight = new URLSearchParams(location.search).get("highlight");
+  const [library, browse] = useState(Boolean(highlight));
   const pending = useRef(false);
   const revision = useRef(0);
   useEffect(() => {
@@ -34,14 +39,12 @@ export default function Online({ d, edit, api, home, sceneReady }) {
       if (alive) timer = setTimeout(poll, 700);
     }
     poll();
-    function leave() {
-      if (localStorage.biroSession) send({ action: "leave" }).catch(() => {});
-    }
-    window.addEventListener("pagehide", leave);
+    function restore() { sessionStorage.biroOpenOnline = "1"; }
+    window.addEventListener("pagehide", restore);
     return () => {
       alive = false;
       clearTimeout(timer);
-      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pagehide", restore);
     };
   }, []);
   async function act(action, extra = {}) {
@@ -67,9 +70,18 @@ export default function Online({ d, edit, api, home, sceneReady }) {
     void act("join", { kind, name: d.name, pen: d.pen });
   }
   async function back() {
-    if (info.id || info.queued || queue) await act("leave");
+    if (info.id || info.queued || queue) {
+      const result = await act("leave");
+      const match = result?.completed;
+      if (match) edit(penResults(d, match.state, match.seat, match.id));
+    }
     home();
   }
+  if (library && (!info.id || highlight)) return <League {...{ d, edit, api, sceneReady }} initial={highlight}
+    back={() => {
+      if (highlight) window.history.replaceState(null, "", "/");
+      browse(false);
+    }} />;
   if (info.id)
     return (
       <Match
@@ -92,7 +104,7 @@ export default function Online({ d, edit, api, home, sceneReady }) {
       <div className="setup">
         <img className="banner" src="/art/1.webp" />
         <h2>{queue || "Online"}</h2>
-        <p>{status || "Rating · " + info.rating}</p>
+        <p>{status || league(info.rating) + " · Rating " + info.rating}</p>
         {queue || info.queued ? (
           <>
             <p>Waiting for another player…</p>
@@ -122,8 +134,9 @@ export default function Online({ d, edit, api, home, sceneReady }) {
             </button>
           ))
         )}
+        {!queue && !info.queued && <button onClick={() => browse(true)}>Leaderboards · History · Live</button>}
         <small>
-          Best of three · 90 seconds per turn. Leaving a live duel forfeits it.
+          Public matches can be spectated. Best of three · 90 seconds per turn. Leaving a live duel forfeits it.
           Your rating is linked to this browser.
         </small>
       </div>

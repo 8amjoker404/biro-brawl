@@ -1,3 +1,5 @@
+import { leagueStore } from "../league.js";
+import { venues } from "../../frontend/src/data/venues.js";
 import { emojis, lines } from "../../frontend/src/game/reactions.js";
 import { models } from "../../frontend/src/data/pens.js";
 import express from "express";
@@ -21,6 +23,26 @@ function createPlayRouter(
   db.exec(
     "CREATE TABLE IF NOT EXISTS ratings(token TEXT PRIMARY KEY, rating INTEGER NOT NULL)",
   );
+  const league = leagueStore(db);
+  function safeMods(mods, kit) {
+    return Object.fromEntries(kit.map(id => {
+      const clean = {};
+      for (const [key, value] of Object.entries(mods?.[id] || {})) {
+        if (["weight","cap","eraser"].includes(key) && [-1,1].includes(value)) clean[key] = value;
+        if (key === "coin" && Number.isFinite(value) && Math.abs(value) <= 1) clean.coin = value;
+        if (["pair","double","bands","sleeve","tape","crown","wrap"].includes(key) && value === true) clean[key] = true;
+        if (key === "wrap" && value === "copper") clean.wrap = value;
+      }
+      return [id,clean];
+    }));
+  }
+  function begin(m) {
+    m.initial = structuredClone(m.state);
+    m.moves = [];
+    m.requests = [false,false];
+    m.players.forEach(q => { q.match = m; });
+    return m;
+  }
   const register = attendance(db, clock);
   const find = db.prepare("SELECT rating FROM ratings WHERE token=?"),
     update = db.prepare("UPDATE ratings SET rating=? WHERE token=?");
@@ -55,6 +77,8 @@ function createPlayRouter(
   function matchInfo(match, p, now) {
     return {
       id: match.id,
+      previous: match.previous,
+      rematch: match.final && match.players.every(q => q.match === match) ? match.requests : null,
       seat: match.players.indexOf(p),
       kind: match.kind,
       names: match.players.map((q) => q.name),
@@ -72,7 +96,7 @@ function createPlayRouter(
     match.final = true;
     match.state.winner = winner;
     match.reason = reason;
-    if (match.kind !== "Ranked") return;
+    if (match.kind !== "Ranked") return league.save(match);
     const [a, b] = match.players;
     const change = Math.round(
       32 *
@@ -83,6 +107,7 @@ function createPlayRouter(
     try {
       update.run(a.rating + change, a.token);
       update.run(b.rating - change, b.token);
+      league.save(match);
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");
@@ -100,6 +125,7 @@ function createPlayRouter(
         else if (now > m.until) {
           if (m.inviteCode) {
             const timedOut = m.state.turn;
+            m.moves.push(null);
             m.state = skipTurn(m.state).state;
             m.last = { timeout: true, player: timedOut, serial: m.state.serial };
             m.until = now + 90000;
@@ -135,20 +161,46 @@ function createPlayRouter(
     if (action === "attendance" || action === "claimAttendance")
       return register(token, action === "claimAttendance", input.day);
     const p = player(token, account.rating);
+    if (action === "board") return { rows:league.board(token, input.friends === true) };
+    if (action === "history") return { rows:league.history(token) };
+    if (["replay","share","highlight"].includes(action)) return league.recording(token,input);
+    if (action === "live" || action === "watch") {
+      const matches = [...new Set([...players.values()].map(q => q.match).filter(m => m && !m.inviteCode))];
+      if (action === "live") return { rows:matches.filter(m => !m.final).map(m => ({
+        id:m.id,kind:m.kind,names:m.players.map(q => q.name),score:m.state.score,
+      })) };
+      const m = matches.find(m => m.id === input.id);
+      if (!m) throw Error("Match unavailable");
+      return { id:m.id,kind:m.kind,names:m.players.map(q => q.name),state:m.state,shot:m.last,reason:m.reason };
+    }
+    if (action === "rematch") {
+      const old = p.match;
+      if (!old?.final || old.id !== input.match || old.players.some(q => q.match !== old))
+        throw Error("Rematch unavailable");
+      old.requests[old.players.indexOf(p)] = true;
+      if (!old.requests.every(Boolean)) return matchInfo(old,p,now);
+      const state = structuredClone(old.initial);
+      state.turn = state.first = 1 - state.first;
+      const next = begin({ id:randomUUID(), previous:old.id, kind:old.kind, players:old.players,
+        state, until:now+90000, inviteCode:old.inviteCode });
+      const room = invites.get(old.inviteCode);
+      if (room) room.match = next;
+      return matchInfo(next,p,now);
+    }
     if (action === "createInvite") {
       const rule = inviteRules.get(input.rule);
       if (!rule) throw Error("Unknown friend mode");
       if (p.match && !p.match.final) throw Error("Finish your current match first");
       if (p.match?.final) p.match = null;
       if (waiting.get(p.kind) === p) waiting.delete(p.kind);
-      if (p.inviteCode) invites.delete(p.inviteCode);
+      if (p.inviteCode && !invites.get(p.inviteCode)?.match) invites.delete(p.inviteCode);
       const code = makeCode();
       const name = String(input.name || "Player 1").trim().slice(0, 16) || "Player 1";
       const pen = Number.isInteger(input.pen) && input.pen >= 0 && input.pen < models.length ? input.pen : 0;
-      const venue = Number.isInteger(input.venue) && input.venue >= 0 && input.venue < 20 ? input.venue : 0;
+      const venue = Number.isInteger(input.venue) && input.venue >= 0 && input.venue < venues.length ? input.venue : 0;
       const mods = input.mods && typeof input.mods === "object" && !Array.isArray(input.mods) ? input.mods : {};
       const kit = rule.mode === 2 ? validKit(input.kit, pen) : [pen];
-      invites.set(code, { code, rule: input.rule, mode: rule.mode, firstBlood: Boolean(rule.firstBlood), label: rule.label, createdAt: now, venue, mods, kit, players: [p] });
+      invites.set(code, { code, rule: input.rule, mode: rule.mode, firstBlood: Boolean(rule.firstBlood), label: rule.label, createdAt: now, venue, mods:safeMods(mods,kit), kit, players: [p] });
       p.name = name;
       p.pen = pen;
       p.inviteCode = code;
@@ -163,6 +215,8 @@ function createPlayRouter(
         return matchInfo(room.match, p, now);
       }
       if (room.players.includes(p)) return { invitation: { code, rule: room.rule, label: room.label, waiting: true, names: room.players.map((q) => q.name) } };
+      if (room.players[0].match || room.players[0].inviteCode !== code)
+        throw Error("This invite link has expired or does not exist");
       if (room.players.length >= 2) throw Error("This room is already full");
       if (p.match && !p.match.final) throw Error("Finish your current match first");
       if (p.match?.final) p.match = null;
@@ -192,11 +246,11 @@ function createPlayRouter(
           foe: guest.pen,
           venue: room.venue,
           mods: room.mods,
-          rivalMods,
+          rivalMods:safeMods(rivalMods,guestKit),
           first: randomInt(2),
         }),
       };
-      room.match = match;
+      room.match = begin(match);
       room.players.forEach((q) => { q.match = match; q.inviteCode = code; });
       return matchInfo(match, p, now);
     }
@@ -209,13 +263,16 @@ function createPlayRouter(
         if (room && !room.match) invites.delete(p.inviteCode);
         p.inviteCode = null;
       }
+      const completed = p.match && matchInfo(p.match,p,now);
       p.match = null;
-      return { rating: p.rating };
+      return { rating: p.rating, completed };
     }
     if (action === "join" && (!p.match || p.match.final)) {
       if (!["Ranked", "Casual"].includes(kind)) throw Error("Unknown queue");
       if (waiting.get(p.kind) === p) waiting.delete(p.kind);
       p.match = null;
+      if (p.inviteCode && !invites.get(p.inviteCode)?.match) invites.delete(p.inviteCode);
+      p.inviteCode = null;
       p.kind = kind;
       p.name = String(input.name || "Guest").slice(0, 16);
       p.pen =
@@ -229,7 +286,7 @@ function createPlayRouter(
       else {
         waiting.delete(kind);
         const ranked = kind === "Ranked";
-        p.match = q.match = {
+        begin({
           id: randomUUID(),
           players: [q, p],
           kind,
@@ -238,13 +295,14 @@ function createPlayRouter(
           state: start({
             kit: [ranked ? 0 : q.pen],
             foe: ranked ? 0 : p.pen,
-            first: Math.floor(Math.random() * 2),
+            first: randomInt(2),
           }),
-        };
+        });
       }
     }
     const m = p.match;
     if (!m) {
+      if (action === "shoot") throw Error("Shot rejected");
       const room = p.inviteCode && invites.get(p.inviteCode);
       if (room) return { rating: p.rating, invitation: { code: room.code, rule: room.rule, label: room.label, waiting: !room.match, names: room.players.map((q) => q.name) } };
       return { rating: p.rating, queued: waiting.get(p.kind) === p };
@@ -268,6 +326,8 @@ function createPlayRouter(
         throw Error("Shot rejected");
       const { index, angle, offset, power } = input.shot;
       const result = playTurn(m.state, { index, angle, offset, power });
+      m.highlight = { initial:m.state, shot:result.shot };
+      m.moves.push(result.shot);
       m.state = result.state;
       m.last = result.shot;
       m.until = Date.now() + 90000;
@@ -277,6 +337,7 @@ function createPlayRouter(
   }
   const router = express.Router();
   const safeMessages = new Set([
+    "No flick to share", "Rematch unavailable", "Replay unavailable", "Match unavailable",
     "Expected JSON", "Invalid login", "Unknown login", "Unknown queue",
     "Shot rejected", "Reaction rejected", "Unknown friend mode", "Finish your current match first",
     "This invite link has expired or does not exist", "This room is already full",
@@ -301,6 +362,7 @@ function createPlayRouter(
     return next();
   }, (req, res) => {
     try {
+      if (Buffer.byteLength(JSON.stringify(req.body ?? null)) > 2048) return res.status(413).json({ error:"Too large" });
       if (!req.is("application/json")) throw Error("Expected JSON");
       return res.json(handle(req.body));
     } catch (error) {

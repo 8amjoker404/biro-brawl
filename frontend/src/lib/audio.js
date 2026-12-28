@@ -35,18 +35,22 @@ const sounds = {
     [158, 2130, 12, 0.64],
   ],
 };
-export function penSound(event, strength = 1) {
+export function penSound(event, strength = 1, pen) {
   if (!window.AudioContext) return;
   audio ??= new AudioContext();
   if (audio.state === "suspended") void audio.resume();
   const rate = audio.sampleRate;
   const buffer = audio.createBuffer(1, Math.ceil(rate * 0.24), rate);
   const samples = buffer.getChannelData(0);
-  const pitch = 0.96 + Math.random() * 0.08;
+  const wood = pen?.type === "wooden pencil";
+  const metal = pen?.style === 6 || pen?.wrap === "copper";
+  const pitch = (0.96 + Math.random() * 0.08) * (metal ? 1.42 : wood ? 0.62 : 1)
+    * (pen ? Math.sqrt(13 / pen.mass) : 1);
+  const resonance = metal ? 2.3 : wood ? 0.62 : 1;
   for (const [delay, hz, decay, level] of sounds[event]) {
     const start = Math.round((delay * rate) / 1000);
     let prev = 0;
-    for (let i = 0; i < rate * decay * 0.005; i++) {
+    for (let i = 0; i < rate * decay * resonance * 0.005 && start + i < samples.length; i++) {
       const t = i / rate,
         phase = t * hz * pitch * 2 * Math.PI;
       const noise = Math.random() * 2 - 1;
@@ -57,7 +61,7 @@ export function penSound(event, strength = 1) {
         0.51 * Math.sin(phase * 2.34) +
         0.26 * Math.sin(phase * 3.77);
       samples[start + i] +=
-        level * (0.24 * tone + 0.32 * snap) * Math.exp((-1000 * t) / decay);
+        level * (0.24 * tone + (wood ? 0.55 : metal ? 0.12 : 0.32) * snap) * Math.exp((-1000 * t) / (decay * resonance));
     }
   }
   const source = audio.createBufferSource(),

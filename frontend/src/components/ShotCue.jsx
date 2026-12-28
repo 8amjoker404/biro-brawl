@@ -36,7 +36,8 @@ export default function ShotCue({ cue, guide, power, aim }) {
               : Math.abs(cue.shot.spin) > 0.018
                 ? "Light spin"
                 : "Straight"}
-            <div style={{ width: power * 100 + "%" }} />
+            {Math.abs(cue.shot.spin) > 0.018 && (cue.shot.spin > 0 ? " ↻" : " ↺")}
+            <div className="powerScale"><i style={{ width: power * 100 + "%" }} /></div>
           </div>
         </>
       )}

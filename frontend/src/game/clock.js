@@ -4,8 +4,8 @@ export function fixedClock(start) {
   let previous = start,
     accumulator = 0;
   const period = 1000 / 60;
-  return (now, simulate) => {
-    accumulator += Math.min(150, Math.max(0, now - previous));
+  return (now, simulate, rate = 1) => {
+    accumulator += Math.min(150, Math.max(0, now - previous)) * rate;
     previous = now;
     while (accumulator + 1e-8 >= period) {
       accumulator = Math.max(0, accumulator - period);

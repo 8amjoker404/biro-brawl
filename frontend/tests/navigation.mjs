@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { modes, friendModes } from "../src/game/competition.js";
-import { checkMatch, pull } from "./match-helper.mjs";
+import { checkMatch, pull, switchCamera } from "./match-helper.mjs";
 const b = await chromium.launch({
   channel: "chrome",
   timeout: 120000,
@@ -20,7 +20,7 @@ try {
   });
   await p.addInitScript(() => {
     if (!localStorage.biro1) localStorage.biro1 = JSON.stringify({
-      started: true, rep: 100, owned: [0, 1, 2],
+      started: true, flickHints: true, rep: 100, owned: [0, 1, 2],
     });
   });
   const snap = (name) => p.screenshot({
@@ -45,7 +45,7 @@ try {
   await click("Practice for reputation");
   await p.getByRole("button", { name: /Theo/ }).click();
   await checkMatch(p);
-  await click("Desk view");
+  await switchCamera(p);
   await pull(p, { cancel: true });
   await pull(p, { travel: 38 });
   await pause();
@@ -83,13 +83,15 @@ try {
     }
     if (m === 7) await p.getByText(/6 attempts left/).waitFor();
     if (m === 3) assert.equal(await p.locator(".healthParts span").count(), 8);
-    await click("Desk view");
+    await switchCamera(p);
     if (m === 0) {
       await pull(p, { cancel: true });
+      await p.getByLabel("Camera controls").click();
       await p.getByLabel("Rotate table view 90 degrees").click();
-      await p.getByText("Top view").waitFor();
+      await p.getByLabel("Switch to desk view").waitFor();
       for (let i = 0; i < 3; i++) await p.getByLabel("Rotate table view 90 degrees").click();
       await p.keyboard.press("Escape");
+      await pause();
       await click("Sound on");
       await click("Aim guide · Long");
       await p.keyboard.press("Escape");
@@ -128,7 +130,7 @@ try {
     await checkMatch(p);
     if (rule.firstBlood) await p.getByLabel("First Blood pen health").waitFor();
     if (rule.id === "straight") {
-      await click("Desk view");
+      await switchCamera(p);
       await pull(p, { travel: 31 });
       await p.locator(".matchPrompt").filter({ hasText: "Player 2" }).waitFor();
     }

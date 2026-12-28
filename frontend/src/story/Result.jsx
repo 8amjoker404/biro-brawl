@@ -1,3 +1,4 @@
+import MatchStats from "../components/MatchStats";
 import RivalArt from "../components/RivalArt";
 import { roster } from "../data/roster";
 import { pens } from "../data/catalog";
@@ -7,12 +8,14 @@ export default function Result({
   game,
   win,
   paid,
-  result,
+  result, recap,
   edit,
   play,
   exit,
 }) {
   const r = roster[game.i];
+  const id = game.pen ?? d.pen;
+  const streak = d.penStats?.[id]?.streak || 0;
   return (
     <section
       className="storyResult"
@@ -30,10 +33,11 @@ export default function Result({
           <b>{result.join(" – ")}</b>
         </div>
         <h2>{win ? "Victory" : "Defeat"}</h2>
+        {win && streak >= 2 && <strong className="winRun">★ {pens[id]} · {streak} wins in a row ★</strong>}
         <div className="totals">
           <div>
-            {d.streak}
-            <small>Win streak</small>
+            {streak}
+            <small>{pens[id]} streak</small>
           </div>
           <div>
             {d.rep}
@@ -43,6 +47,7 @@ export default function Result({
             {d.rank} / 10<small>Defeated</small>
           </div>
         </div>
+        <MatchStats stats={recap} />
         {paid ? (
           <>
             <p>
@@ -64,7 +69,7 @@ export default function Result({
           Back to Backbench Elite
         </button>
         <button
-          onClick={() => play("Ladder", game.i, paid || game.alreadyPaid)}
+          onClick={() => play("Ladder", game.i, paid || game.alreadyPaid, null, true)}
         >
           Rematch
         </button>

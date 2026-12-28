@@ -1,3 +1,4 @@
+import Soundscape from "./components/Soundscape";
 import Result from "./story/Result";
 import { equipment, standing, migrate, settleStory } from "./story/elite";
 import Film from "./story/Film";
@@ -90,7 +91,7 @@ function GameApp() {
   );
   const [assetLoad, setAssetLoad] = useState({
     loaded: 0,
-    total: 14,
+    total: 5,
     failures: 0,
     ready: false,
   });
@@ -184,7 +185,7 @@ function GameApp() {
     };
   }, []);
   const [resumeData] = useState(() => {
-    if (new URLSearchParams(window.location.search).has("join") ||
+    if (new URLSearchParams(window.location.search).has("highlight") || new URLSearchParams(window.location.search).has("join") ||
         sessionStorage.getItem("biroOpenOnline") === "1") return null;
     try {
       const stored = JSON.parse(sessionStorage.getItem(activeMatchKey));
@@ -202,6 +203,7 @@ function GameApp() {
     () => resumeData?.checkpoint ?? null,
   );
   const [page, setPage] = useState(() => {
+    if (new URLSearchParams(window.location.search).has("highlight")) return "Online";
     if (new URLSearchParams(window.location.search).has("join")) return "Friends";
     const openOnline = sessionStorage.getItem("biroOpenOnline") === "1";
     sessionStorage.removeItem("biroOpenOnline");
@@ -279,8 +281,7 @@ function GameApp() {
     let active = true;
     let loaded = 0;
     let failures = 0;
-    const images = Array.from({ length: 11 }, (_, i) => face(i));
-    images.push("/art/elite.png");
+    const images = [face(0), "/art/elite.png"];
     const fonts = [
       "400 34px Anton",
       "600 15px Barlow",
@@ -339,7 +340,7 @@ function GameApp() {
 
   useEffect(() => {
     if (!sceneReady) return;
-    const timer = setTimeout(() => setMinimumLoadTimeElapsed(true), 900);
+    const timer = setTimeout(() => setMinimumLoadTimeElapsed(true), 150);
     return () => clearTimeout(timer);
   }, [sceneReady]);
 
@@ -361,6 +362,7 @@ function GameApp() {
     ((assetLoad.loaded + Number(sceneReady)) / (assetLoad.total + 1)) * 100,
   );
 
+  const [recap, setRecap] = useState();
   const [claiming, claim] = useState(false);
   const [attempt, restart] = useState(0);
   const [competition, launch] = useState(null);
@@ -387,6 +389,7 @@ function GameApp() {
     restart((n) => n + 1);
   }
   function record(s) {
+    if (competition.preview) return;
     if (s.winner !== 0) return;
     const records = {
       ...d.records,
@@ -442,18 +445,20 @@ function GameApp() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  function play(mode, i, alreadyPaid = false, starterProfile = null) {
+  function play(mode, i, alreadyPaid = false, starterProfile = null, rematch = false) {
     if (mode === "Ladder" && !starterProfile && !standing(d, i).ready) return;
     sessionStorage.removeItem(activeMatchKey);
     setResumeCheckpoint(null);
     sealed.current = false;
     rewarded(false);
     const ladder = mode === "Ladder";
-    if (ladder)
+    if (ladder && !rematch)
       screen(
         storyFilm(starterProfile ? "opening" : "intro", starterProfile || d, i),
       );
     setGame({
+      rematch,
+      pen: (starterProfile || d).pen,
       venue: ladder ? homeCourts[i] : d.venue,
       mode,
       i,
@@ -480,7 +485,7 @@ function GameApp() {
     end(null);
     pick(Math.min(d.rank, 9));
   }
-  function finish(scores) {
+  function finish(scores, finalState) {
     if (sealed.current) return;
     sealed.current = true;
     const won = scores[0] === 2;
@@ -502,6 +507,7 @@ function GameApp() {
         });
     }
     end(scores);
+    setRecap(finalState.stats[0]);
   }
   const difficulty = (
     <div className="tabs">
@@ -585,7 +591,10 @@ function GameApp() {
         if (!film && d.sound && e.target.closest("button")) penSound("button");
       }}
     >
+      <Soundscape music={d.music} atmosphere={d.atmosphere} />
       <Suspense fallback={null}><Room
+        quality={d.quality || "Auto"}
+        sensitivity={d.sensitivity || 1}
         venue={
           (film ? homeCourts[film.i] : undefined) ??
           game?.venue ??
@@ -728,7 +737,7 @@ function GameApp() {
             options={competition}
             quit={home}
             finish={(_, state) => record(state)}
-            again={() => begin(competition)}
+            again={() => begin({ ...competition, rematch: true })}
             menu={() => launch(null)}
           />
         ) : (
@@ -782,7 +791,7 @@ function GameApp() {
           {...matchProps}
           {...{ game, local, finish }}
           options={{
-            kit: [d.pen],
+            kit: [game.pen ?? d.pen],
             mods: d.mods,
             foe: game.reward,
             venue: game.venue,
@@ -795,7 +804,7 @@ function GameApp() {
           checkpoint={resumeCheckpoint}
           onCheckpoint={saveMatchCheckpoint}
           resumePaused={game === resumeData?.game}
-          again={() => play(game.mode, game.i, paid || game.alreadyPaid)}
+          again={() => play(game.mode, game.i, paid || game.alreadyPaid, null, true)}
           menu={!local ? () => exit() : undefined}
           menuLabel="Back to Backbench Elite"
           quit={() => exit(true)}
@@ -810,7 +819,7 @@ function GameApp() {
         </Match>
       )}
       {result && game.mode === "Ladder" && !claiming && !film && (
-        <Result {...{ d, game, win, paid, result, edit, play, exit }} />
+        <Result {...{ d, game, win, paid, result, edit, play, exit, recap }} />
       )}
       {page && !hub && !drawer && !claiming && !film &&
         !["Ladder", "Venues", "Starter", "Edit profile", "Story look"].includes(page) && (
@@ -935,7 +944,30 @@ function GameApp() {
                     <span>Full screen</span><small>{fullScreen ? "On" : "Off"}</small><ChevronRight />
                   </button>
                   <button className="settingsRow" onClick={() => edit({ sound: !d.sound })}>
-                    <span>Sound</span><small>{d.sound ? "On" : "Off"}</small><Volume2 />
+                    <span>Sound effects</span><small>{d.sound ? "On" : "Off"}</small><Volume2 />
+                  </button>
+                  {["Music", "Atmosphere"].map(label => {
+                    const key = label.toLowerCase();
+                    return <button key={key} className="settingsRow" onClick={() => edit({ [key]: !d[key] })}>
+                      <span>{label}</span><small>{d[key] ? "On" : "Off"}</small><Volume2 />
+                    </button>;
+                  })}
+                  <label className="settingsRow">Graphics
+                    <select value={d.quality || "Auto"} onChange={e => edit({ quality:e.target.value })}>
+                      {["Auto", "Low", "High"].map(q => <option key={q}>{q}</option>)}
+                    </select>
+                  </label>
+                  <label className="settingsRow">Camera sensitivity
+                    <input type="range" min="0.5" max="1.5" step="0.1" value={d.sensitivity || 1}
+                      onChange={e => edit({ sensitivity:Number(e.target.value) })} />
+                    <small>{Math.round((d.sensitivity || 1)*100)}%</small>
+                  </label>
+                  <button className="settingsRow" aria-pressed={!!d.flickHints}
+                    onClick={() => edit({ flickHints: !d.flickHints })}>
+                    <span>Flick hints</span><small>{d.flickHints ? "On" : "Off"}</small><ChevronRight />
+                  </button>
+                  <button className="settingsRow" onClick={() => edit({ flickLesson:false, flickHints:true })}>
+                    <span>Flick tutorial</span><small>{d.flickHints && !d.flickLesson ? "Next solo flick" : "Show next game"}</small>
                   </button>
                   <button className="settingsRow" onClick={() => edit({ guide: !d.guide })}>
                     <span>Aim guide</span><small>{d.guide ? "Long" : "Short"}</small><ChevronRight />

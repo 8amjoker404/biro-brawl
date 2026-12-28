@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { models } from "../../data/pens";
 import { frame, team } from "../../game/competition";
+import { playbackRate, shotFocus } from "../../game/playback";
 import { fixedClock } from "../../game/clock";
 import { introDuration } from "../../scenes/duelCamera";
 
@@ -34,6 +35,7 @@ export default function useTable({
     }
     api.current.paintMatch(poses, {
       mode: top ? "top" : "desk",
+      focus: movie && shotFocus(movie, cursor.current),
       rotation, near, far, seat: viewSeat,
       venue: state.venue,
       firstBlood: state.firstBlood,
@@ -91,23 +93,23 @@ export default function useTable({
 
   useEffect(() => {
     if (!ready || !movie || paused || !sceneReady) return;
-    const speed = movie.replay ? 0.72 : 1;
-    const advance = fixedClock(performance.now() * speed);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const advance = fixedClock(performance.now());
     const length = movie.frames.length;
     const intermission = !movie.replay && movie.state.winner == null &&
       (movie.roundWinner != null || movie.doubleKnockout);
-    const end = length + (intermission ? 72 : 0);
+    const end = length + (intermission ? 48 : 0);
     let id;
     function tick(now) {
       const playing = cursor.current < length;
-      const alpha = advance(now * speed, () => {
+      const alpha = advance(now, () => {
         const step = cursor.current++;
         for (const event of movie.events) {
           if (event.tick === step) dispatch(event);
         }
         if (cursor.current === length && intermission) round(movie);
         return cursor.current < end;
-      });
+      }, playbackRate(movie, cursor.current, reduced));
       if (playing) render(sample(movie.frames, cursor.current + alpha));
       if (cursor.current >= end) finish(movie);
       else id = requestAnimationFrame(tick);

@@ -6,6 +6,8 @@ test("full flick travel reaches 100% normalized force", () => {
   assert.equal(flickPower(3, 1440, 900), 0);
   assert.equal(flickPower(112, 1440, 900), 1);
   assert.equal(forceResponse(1), 1);
+  const kick = impulse(round(0,0,0).pens[0], -Math.PI / 2, 1, 40);
+  assert.ok(Math.abs(kick.y / -14.375303511429845 - 0.9604) < 1e-10);
 });
 test("grip position changes spin and launch speed", () => {
   const [p] = round(0, 0, 0).pens;
@@ -18,11 +20,14 @@ test("grip position changes spin and launch speed", () => {
 });
 test("half-power centre opening makes contact and both pens stay on the desk", () => {
   const s = round(0, 0, 0);
+  let contact = false;
+  Matter.Events.on(s.engine, "collisionStart", () => { contact = true; });
   shoot(s, impulse(s.pens[0], -Math.PI / 2, 0.5, 0));
   for (let i = 0; i < 180; i++) Matter.Engine.update(s.engine, 1000 / 120);
   const travel = 420 - s.pens[0].position.y;
   assert.ok(travel > 225 && travel < 240);
-  assert.ok(s.pens[1].position.y > 150 && s.pens[1].position.y < 170);
+  assert.ok(contact);
+  assert.ok(Math.abs(s.pens[1].position.y - 170.13) < 1);
   for (const p of s.pens) assert.ok(p.speed < 0.22);
 });
 test("Midnight resists spin while Ice Blue travels farther", () => {

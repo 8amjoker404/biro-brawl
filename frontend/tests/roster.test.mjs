@@ -28,7 +28,7 @@ test("all ten first wins, loss, gate, sale, reload and rematch transitions", () 
     let loss = settleStory(d, r.i, [1, 2]);
     assert.equal(loss.first, false);
     d = { ...d, ...loss.changes };
-    assert.equal(d.streak, 0);
+    assert.equal("streak" in loss.changes, false);
     const win = settleStory(d, r.i, [2, 1]);
     assert.equal(win.first, true);
     assert.equal(win.changes.cash, d.cash + r.coins);

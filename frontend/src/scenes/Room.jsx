@@ -93,7 +93,8 @@ function build(canvas, onReady) {
     bottom: -540,
     far: 5800,
   });
-  const shadowSize = matchMedia("(pointer:coarse)").matches ? 1024 : 2048;
+  const coarse = matchMedia("(pointer:coarse)").matches;
+  const shadowSize = coarse ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.radius = 5.5;
   sun.shadow.bias = -0.000055;
@@ -225,6 +226,16 @@ function build(canvas, onReady) {
       a = w / h;
     if (!w || !h) return;
     const mobile = a < 0.95;
+    const low = config.quality === "Low";
+    const auto = config.quality !== "High";
+    const density = Math.min(devicePixelRatio, low ? 0.85 : auto && (mobile || coarse) ? 1.15 : 1.6);
+    if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density);
+    renderer.shadowMap.enabled = !low;
+    if (venue === 0) {
+      const daylight = low || reduced.matches ? 0 : Math.sin(performance.now() / 8500);
+      sun.position.x = 1950 + daylight * 155;
+      sun.intensity = 2.24 + daylight * 0.16;
+    } else sun.position.x = 1950;
     if (
       cam.aspect !== a ||
       canvas.height !== Math.floor(h * renderer.getPixelRatio())
@@ -458,6 +469,11 @@ function build(canvas, onReady) {
       const { aim, yaw, tilt, distance: d } = tableFraming(
         items, config, a, travelling ? lockedYaw : undefined,
       );
+      if (travelling && !overhead && !reduced.matches && config.focus) {
+        const { index, weight } = config.focus;
+        const [x, z, , drop] = items[index];
+        aim.lerp(new T.Vector3(x, 8 - Math.min(drop, 110), z), weight);
+      }
       if (!overhead && !travelling) lockedYaw = yaw;
       if (mode !== previousMode) {
         switchView =
@@ -493,7 +509,8 @@ function build(canvas, onReady) {
         const now = performance.now(),
           dt = Math.min(0.05, (now - lastCameraFrame) / 1000);
         lastCameraFrame = now;
-        const k = 1 - Math.exp(-10 * dt);
+        const response = dt * (config.sensitivity || 1);
+        const k = 1 - Math.exp(-10 * response);
         target.lerp(aim, k);
         // Orbit instead of cutting through the table as the pens pass each other.
         const delta = cam.position.clone().sub(target),
@@ -501,7 +518,7 @@ function build(canvas, onReady) {
         const diff = Math.atan2(Math.sin(yaw - angle), Math.cos(yaw - angle));
         const theta =
           angle +
-          T.MathUtils.clamp(diff * (1 - Math.exp(-6 * dt)), -4 * dt, 4 * dt);
+          T.MathUtils.clamp(diff * (1 - Math.exp(-6 * response)), -4 * response, 4 * response);
         const range = T.MathUtils.lerp(delta.length(), d, k);
         cam.position
           .set(
@@ -601,7 +618,7 @@ function build(canvas, onReady) {
         drop,
       );
     });
-    if (game && !reduced.matches) {
+    if (game && mode !== "top" && !reduced.matches) {
       const falling = items.find((item) => !item[9] && item[5] > 0);
       if (falling) {
         const [x, z, , drop, , age] = falling;
@@ -698,7 +715,7 @@ export default function Room({
   collection,
   selected,
   rot,
-  venue = 0,
+  venue = 0, quality, sensitivity,
   onReady,
 }) {
   const canvas = useRef(),
@@ -744,9 +761,9 @@ export default function Room({
           const c = canvas.current;
           if (!c || !context) return;
           const w = c.clientWidth, h = c.clientHeight;
-          const dpr = Math.min(devicePixelRatio || 1, 1.5);
-          c.width = w * dpr;
-          c.height = h * dpr;
+          const dpr = Math.min(devicePixelRatio || 1, view.quality === "Low" ? 0.85 : 1.5);
+          if (c.width !== Math.floor(w * dpr)) c.width = w * dpr;
+          if (c.height !== Math.floor(h * dpr)) c.height = h * dpr;
           context.setTransform(dpr, 0, 0, dpr, 0, 0);
           context.fillStyle = "#101522";
           context.fillRect(0, 0, w, h);
@@ -814,7 +831,7 @@ export default function Room({
   useEffect(
     () => {
       background.current = {
-        mode,
+        quality, sensitivity, mode,
         color,
         player,
         opponent,
@@ -828,7 +845,7 @@ export default function Room({
       if (!inMatch.current) room.current.paint(background.current);
     },
     [
-      api,
+      api, quality, sensitivity,
       mode,
       color,
       player,

@@ -6,6 +6,7 @@ import ShotCue from "../../components/ShotCue";
 import { tune } from "../../data/pens";
 import { venues } from "../../data/venues";
 import { guideLine } from "../../game/aim";
+import { penResults } from "../../game/mastery";
 import { legal, playTurn, restoreMatch } from "../../game/competition";
 import { matchInfo } from "../../game/matchInfo";
 import { edgeInfo } from "../../game/physics";
@@ -19,7 +20,7 @@ import useTable from "./useTable";
 
 export default function Match({
   api, sceneReady, d, edit, options, game, local = false,
-  online, request, error,
+  online, request, error, onPlayed,
   checkpoint, onCheckpoint, resumePaused, finish, again, menu, menuLabel, quit, children,
 }) {
   const [initial] = useState(() => online ? { state: online.state } : restoreMatch(options, checkpoint));
@@ -35,6 +36,7 @@ export default function Match({
   const [pending, wait] = useState(false);
   const [reaction, react] = useState(null);
   const [releaseCue, release] = useState(null);
+  const [impact, burst] = useState(null);
   const [hit, announce] = useState(null);
 
   const state = movie?.origin || current;
@@ -42,8 +44,16 @@ export default function Match({
   const info = matchInfo(state, { d, online, local, game, selection, preview });
   const { player, rival, seat, active, name, nameOfPen } = info;
   const over = current.winner != null && !movie;
-  const sound = (event, amount) => {
-    if (d.sound) penSound(event, amount);
+  const watching = online?.watching;
+  const award = useEffectEvent(() => {
+    if (!d.countedMatches?.includes(online.id)) edit(penResults(d, current, seat, online.id));
+  });
+  useEffect(() => {
+    if (online?.id && over && !watching) award();
+  }, [online?.id, over, watching]);
+  const sound = (event, amount, index = movie?.shot.index ?? active) => {
+    const pen = state.pieces[index];
+    if (d.sound) penSound(event, amount, event !== "win" && pen ? tune(pen.id, pen.mod) : undefined);
   };
 
   function playEvent(event) {
@@ -51,8 +61,16 @@ export default function Match({
       release(guideLine(state, api.current, movie.shot));
       sound("flick", 0.3 + 0.7 * movie.shot.power);
     } else if (event.type === "clash" || event.type === "floor") {
-      sound(event.type, event.strength);
+      sound(event.type, event.strength, event.index);
+    } else if (event.type === "near") {
+      announce({ title: "JUST SAFE!", detail: nameOfPen(event.index) + " held the edge", id: "near-" + event.tick });
     } else if (event.type === "hit") {
+      if (!watching && !movie.replay && d.haptics !== false && event.speed >= 2)
+        navigator.vibrate?.(Math.min(38, Math.round(event.speed * 3)));
+      if (event.speed >= 2 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const { x, y } = api.current.project(event.contact.x, event.contact.y);
+        burst({ x, y, tick: event.tick, strength: Math.min(1.4, 0.5 + event.speed / 12) });
+      }
       const title = event.speed > 5.6 ? "SMASH!" : event.style === "glancing" ? "GLANCING HIT" : "DIRECT HIT";
       announce({
         title, id: `hit-${event.tick}-${event.target}`,
@@ -60,6 +78,13 @@ export default function Match({
       });
       if (!movie.replay) rivalQuip(state.turn ? "aiHit" : "playerHit");
     } else if (event.type === "out") {
+      if (event.part) {
+        const target = movie.frames[event.tick]?.[event.index];
+        if (target) {
+          const { x, y } = api.current.project(target[0] + 300, target[1] + 300);
+          burst({ x, y, ink: true, tick: event.tick, strength: 1.35 });
+        }
+      }
       announce({
         title: event.part ? "INK LEAK!" : "KNOCKOUT!",
         detail: event.part
@@ -76,20 +101,23 @@ export default function Match({
     return name(out.roundWinner) + " wins the round";
   }
   function done(out) {
+    burst(null);
     animate(null);
     say("");
     if (out.replay) return;
     if (preview && state.turn === 0) return menu();
     setCurrent(out.state);
+    onPlayed?.(out.state);
     if (out.state.winner != null) {
       remember({ ...out, origin: state });
       sound("win");
+      if (!online && !preview) edit(penResults(d, out.state, seat));
       finish?.(out.state.score, out.state);
     }
   }
   const { phase, ready, markers, skip } = useTable({
     api, sceneReady, state, info, top, rotation, paused, movie, cursor,
-    skipIntro: Boolean(checkpoint || game?.mode === "Ladder" || current.winner != null),
+    skipIntro: Boolean(watching || online?.previous || options?.rematch || game?.rematch || checkpoint || game?.mode === "Ladder" || current.winner != null),
     onEvent: playEvent,
     onRound: (out) => {
       say(roundMessage(out));
@@ -100,7 +128,7 @@ export default function Match({
 
   const synced = !online || (online.state.serial === state.serial && online.state.winner == null);
   const idle = sceneReady && ready && !paused && !over && !movie && !pending && synced;
-  const canPlay = idle && (local || state.turn === seat);
+  const canPlay = !watching && idle && (local || state.turn === seat);
   const thinking = idle && !local && !online && state.turn !== seat;
   const { rivalLine, rivalQuip } = useRivalLines({
     rank: state.storyRank, matchMode: !local && game?.mode, playerReaction: reaction, hitCallout: hit, thinking,
@@ -112,6 +140,7 @@ export default function Match({
     animate(out);
   }
   async function fire(shot) {
+    if (d.flickHints && !online && !local && !d.flickLesson && canPlay) edit({ flickLesson: true });
     if (!online) return begin({ ...playTurn(state, shot), origin: state });
     wait(true);
     try {
@@ -164,8 +193,13 @@ export default function Match({
   const edge = canPlay && piece && edgeInfo({ ...piece, spec: tune(piece.id, piece.mod) });
   const remote = online?.reactions?.[1 - seat];
   const timeout = online?.shot?.timeout && online.shot.serial === state.serial;
-  const prompt = error || message || (movie?.replay ? "Instant replay" : movie ? ""
+  const tutorial = !online && !local && !d.flickLesson && canPlay;
+  const prompt = error || message || watching || (movie?.replay ? "Instant replay" : movie ? ""
     : pending ? "Sending flick…"
+    : !d.flickHints ? ""
+    : tutorial ? !cue ? "Your flick · 1/3 Grab the middle"
+      : cue.power < 0.1 ? "2 / 3 · Pull away from your target"
+      : "3 / 3 · Release to flick or slide back to cancel"
     : canPlay && cue ? cue.power < 0.1 ? "Release to cancel" : "Return to the pen to cancel"
     : canPlay ? (local ? name(state.turn) + "’s flick" : "Your flick") + " · Pull back and release"
     : name(state.turn) + " is lining up…");
@@ -193,6 +227,13 @@ export default function Match({
         />
       )}
       <div className="desk" {...handlers}>
+        {impact && (
+          <span key={impact.tick} className={impact.ink ? "impactBurst spilledInk" : "impactBurst"} aria-hidden="true"
+            style={{ left: impact.x, top: impact.y, "--strength": impact.strength }}
+            onAnimationEnd={() => burst(null)}>
+            {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ rotate: i * 36 + "deg" }} />)}
+          </span>
+        )}
         {releaseCue && (
           <div className="followThrough" onAnimationEnd={() => release(null)}>
             <FlickHand cue={releaseCue} guide={false} />
@@ -224,17 +265,24 @@ export default function Match({
               <b>{rival.name}</b><span>{remote.text || remote.emoji}</span>
             </div>
           )}
-          {prompt && (
-            <strong className="matchPrompt" data-clock-low={Boolean(online && online.seconds <= 10)}>
-              {prompt}{online && !error && ` · ${online.seconds}s`}
-              {timeout && !movie && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
-              {!movie && info.progress && <small>{info.progress}</small>}
+          {online && !watching && !prompt && !movie && (
+            <strong className="matchPrompt turnClock" data-clock-low={online.seconds <= 10}>
+              {online.seconds}s
+              {timeout && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
             </strong>
           )}
-          {edge?.available && edge.danger > 0.08 && (
+          {prompt && (
+            <strong className="matchPrompt" data-clock-low={Boolean(online && online.seconds <= 10)}>
+              {prompt}{online && !watching && !error && ` · ${online.seconds}s`}
+              {timeout && !movie && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
+              {d.flickHints && !movie && info.progress && <small>{info.progress}</small>}
+            </strong>
+          )}
+          {d.flickHints && edge?.available && edge.danger > 0.08 && (
             <small className="edgeHint">EDGE MOVE · {edge.supportPercent}% supported · Drag toward desk centre, then release</small>
           )}
-          {!paused && (
+          {watching && <button data-back className="stopWatching" onClick={quit}>Exit viewer</button>}
+          {!watching && !paused && (
             <MatchControls
               top={top}
               pause={() => { cancel(); pause(true); }}
@@ -250,7 +298,7 @@ export default function Match({
       )}
       {(paused || over) && (
         <MatchDialog
-          {...{ state, info, online, local, d, edit, again, menu, menuLabel, quit }}
+          {...{ state, info, online, local, d, edit, request, again, menu, menuLabel, quit }}
           resume={() => pause(false)}
           replay={last && (() => begin({ ...last, replay: true }))}
         >{children}</MatchDialog>

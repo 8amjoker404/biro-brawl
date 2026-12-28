@@ -2,6 +2,7 @@ export async function send(body) {
   const session = localStorage.getItem("biroSession");
   const request = () =>
     fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/play`, {
+      signal: AbortSignal.timeout(8500),
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...body, token: localStorage.getItem("biroSession") }),

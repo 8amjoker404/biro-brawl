@@ -61,16 +61,19 @@ try {
   await p.screenshot({ path: "../output/playwright/victory.jpg" });
   await p.getByRole("button", { name: /^Equip / }).click();
   await click("Rematch");
-  await click("Skip");
+  await p.locator(".match:not(.introducing) .controls").waitFor();
   await finishRound();
   await click("Skip");
   await p.getByText(/Rival already beaten/).waitFor();
+  assert.equal(await p.locator(".winRun").count(), 0);
   const saved = await p.evaluate(() => JSON.parse(localStorage.biro1));
   assert.deepEqual(saved.owned, [0, 5, 32]);
   assert.equal(saved.cash, 50);
   assert.equal(saved.rep, 200);
   assert.equal(saved.pen, 32);
   assert.equal(saved.rank, 1);
+  assert.equal(saved.penStats[0].streak, 1);
+  assert.equal(saved.penStats[32].streak, 1);
   assert.deepEqual(saved.encounters[0], {
     wins: 2,
     losses: 0,
@@ -100,7 +103,10 @@ try {
   await click("Rematch");
   await finishRound();
   await p.getByText(/Rival already beaten/).waitFor();
-  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.biro1)), practice);
+  const after = await p.evaluate(() => JSON.parse(localStorage.biro1));
+  assert.deepEqual({ ...after, penStats:practice.penStats }, practice);
+  assert.equal(after.penStats[32].streak, practice.penStats[32].streak + 1);
+  await p.locator(".winRun").waitFor();
   assert.deepEqual(errors, []);
   console.log("Practice reward, replay and rematch passed");
 } finally {

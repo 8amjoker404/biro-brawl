@@ -1,3 +1,4 @@
+import { switchCamera } from "./match-helper.mjs";
 import { dismissRegister } from "./attendance-helper.mjs";
 import { chromium } from "playwright";
 const b = await chromium.launch({
@@ -10,6 +11,7 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text().slice(0, 160));
   });
+  await p.addInitScript(() => { localStorage.biro1 = JSON.stringify({ flickHints: true }); });
   await p.goto(process.env.GAME_URL || "http://localhost:5173");
   await dismissRegister(p);
   p.setDefaultTimeout(16000);
@@ -71,7 +73,7 @@ try {
   console.log(await p.locator("strong").innerText());
   await p.mouse.up();
   await p.getByText(/lining up/).waitFor({ timeout: 25000 });
-  await click("Desk view");
+  await switchCamera(p);
   await p.getByLabel("Pause").click();
   await click("Aim guide · Long");
   await click("Resume");

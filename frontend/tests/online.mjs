@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { checkMatch, pull } from "./match-helper.mjs";
+import { checkMatch, pull, switchCamera } from "./match-helper.mjs";
 
 const url = process.env.GAME_URL || "http://localhost:3210";
 const browser = await chromium.launch({
@@ -18,7 +18,7 @@ try {
     p.on("pageerror", (e) => errors.push(e.message));
     await p.addInitScript((name) => {
       if (!localStorage.biro1) {
-        localStorage.biro1 = JSON.stringify({ name, started: true });
+        localStorage.biro1 = JSON.stringify({ name, started: true, flickHints: true });
         sessionStorage.biroOpenOnline = "1";
       }
     }, name);
@@ -35,7 +35,7 @@ try {
     await first.getByRole("button", { name: /React/ }).click();
     await click(first, "Nice flick!");
     await second.locator(".remoteReaction").getByText("Nice flick!").waitFor();
-    await click(first, "Desk view");
+    await switchCamera(first);
     await pull(first, { side: a, travel: 32 });
     await turn(second).waitFor();
     await second.getByLabel("Pause", { exact: true }).click();

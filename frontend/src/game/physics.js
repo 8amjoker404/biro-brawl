@@ -3,6 +3,7 @@ import { venues } from "../data/venues.js";
 import Matter from "matter-js";
 const { Engine, Body, Bodies, Composite } = Matter;
 export const braking = 2.5;
+const launchSpeed = 18.6870222 * 0.98 ** 2;
 // Human input is kept on the familiar 10–100% scale. A smooth response curve
 // makes every step useful: low forces can reposition, while the top end still
 // has enough impulse for decisive collisions and ring-outs.
@@ -98,8 +99,13 @@ export function round(
       const drag = (p.frictionAir * delta) / (1000 / 60);
       const rolling = rollable ? cross * (1 - p.spec.grip / 100) : 0;
       p.roll = (p.roll || 0) + (rolling * delta * 0.06) / p.spec.width;
+      // Increase friction only near rest on fully supported barrels.
+      // Leave edge torque and close saves under the original desk physics.
+      const settling = edge.support >= 0.98
+        ? Math.max(0, 1 - Math.max(p.speed / 0.55, p.angularSpeed / 0.006))
+        : 0;
       const resistance =
-        braking * (1 - (0.12 * Math.abs(rolling)) / Math.max(0.01, p.speed));
+        braking * (1 + settling) * (1 - (0.12 * Math.abs(rolling)) / Math.max(0.01, p.speed));
       if (p.speed > 0) {
         const k = Math.max(0, 1 - (drag * resistance) / p.speed);
         Body.setVelocity(p, { x: p.velocity.x * k, y: p.velocity.y * k });
@@ -108,7 +114,7 @@ export function round(
         Body.setAngularVelocity(
           p,
           Math.sign(p.angularVelocity) *
-            Math.max(0, p.angularSpeed - drag * 0.026),
+            Math.max(0, p.angularSpeed - drag * 0.026 * (1 + settling)),
         );
     }
   });
@@ -128,7 +134,7 @@ export function impulse(p, angle, power, offset) {
   const gripTransfer = 0.96 + (p.spec.grip / 100) * 0.08;
   const speed =
     ((1 - slip) *
-      (18.313281756 * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
+      (launchSpeed * Math.sqrt(13 / p.mass) * forceResponse(power) * balanceControl * gripTransfer)) /
     Math.sqrt(1 + (lever * lever) / radiusSquared);
   return {
     x: Math.cos(angle) * speed,

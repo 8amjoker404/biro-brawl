@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
+import { penResults } from "../../game/mastery";
 import Match from "../Match/Match";
 import { connect, send } from "../../lib/session";
 import CrackTable from "../../components/CrackTable";
@@ -91,12 +92,14 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
     if (step !== "match" || !activeMatchId) return;
     let active = true;
     let timer;
+    function restore() { sessionStorage.biroOpenOnline = "1"; }
+    window.addEventListener("pagehide", restore);
     const pollMatch = async () => {
       try {
         const status = await send({ action: "status" });
         if (!active) return;
-        if (status.id === activeMatchId && !pending.current) {
-          setInfo((old) => old.state.serial > status.state.serial || old.state.winner != null ? old : status);
+        if ((status.id === activeMatchId || status.previous === activeMatchId) && !pending.current) {
+          setInfo((old) => old.id === status.id && old.state.serial > status.state.serial ? old : status);
           setMessage("");
         }
       } catch {
@@ -105,7 +108,11 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
       if (active) timer = setTimeout(pollMatch, 700);
     };
     timer = setTimeout(pollMatch, 300);
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", restore);
+    };
   }, [step, activeMatchId]);
 
   async function createInvite() {
@@ -180,7 +187,10 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
 
   async function leave() {
     if (invitation || info) {
-      try { await send({ action: "leave" }); } catch { /* The server may already have expired the room. */ }
+      try {
+        const { completed } = await send({ action: "leave" });
+        if (completed) edit(penResults(d, completed.state, completed.seat, completed.id));
+      } catch { /* The server may already have expired the room. */ }
     }
     onBack();
   }
@@ -215,7 +225,10 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
       options={localGame}
       local
       quit={chooseRule}
-      again={() => setLocalRun((run) => run + 1)}
+      again={() => {
+        setLocalGame({ ...localGame, rematch: true });
+        setLocalRun((run) => run + 1);
+      }}
       menu={chooseRule}
     />
   );
