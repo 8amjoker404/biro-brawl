@@ -77,8 +77,12 @@ export default function SignIn() {
       }
       const target = document.getElementById("google-signin");
       if (!target) return;
+      let renderedWidth;
       const renderGoogleButton = () => {
         const width = Math.max(180, Math.floor(target.getBoundingClientRect().width));
+        // Loading the iframe changes the height. Replacing it then restarts sign-in.
+        if (renderedWidth === width) return;
+        renderedWidth = width;
         target.replaceChildren();
         google.renderButton(target, {
           theme: "filled_black", size: "large", shape: "rectangular", width,
@@ -149,10 +153,10 @@ export default function SignIn() {
             ) : (
               <div style={googleBlockedStyle}>
                 <b>Google sign-in is unavailable on this address.</b>
-                <span>Add {window.location.origin} to the OAuth client’s authorized JavaScript origins, then add it to VITE_GOOGLE_AUTH_ORIGINS in the frontend build settings.</span>
+                <span>You can still play solo as a guest.</span>
               </div>
             )}
-            <p style={hintStyle}>Sign in with Google to play online and sync your progress. You can play solo as a guest.</p>
+            {googleAvailable && <p style={hintStyle}>Sign in with Google to play online and sync your progress. You can play solo as a guest.</p>}
             <button type="button" onClick={() => { sessionStorage.removeItem("biroOpenOnline"); window.location.assign("/"); }} style={guestStyle}>CONTINUE AS GUEST</button>
           </>
         )}
