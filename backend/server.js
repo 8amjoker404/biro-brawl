@@ -47,7 +47,7 @@ export function mountPlay(app, play, userRouter) {
   }, play);
 }
 
-export function startServer() {
+export function startServer({ connect = createPool, port = process.env.PORT || 3000 } = {}) {
   const app = express();
   const allowedOrigins = new Set(
     (process.env.FRONTEND_ORIGINS || "http://localhost:5173,http://localhost:3000")
@@ -72,16 +72,39 @@ export function startServer() {
 
   app.use(express.json({ limit: "150kb" }));
   const server = createServer(app);
-  let health;
-  app.get("/api/health", async (req,res) => {
-    const status=health ? (await health.read()).status : "error";
-    res.set("Cache-Control","no-store").status(status==="error" ? 503 : 200)
-      .json({status, ...(status==="error" && {fix:"Run npm run db:check in backend and check API logs."})});
+  let health, startupFailed = false;
+  app.get("/", (req, res) => {
+    res.set("Cache-Control", "no-store").json({
+      message: "Biro Brawl backend is running",
+      health: "/api/health",
+    });
   });
-  server.listen(process.env.PORT || 3000, () => console.log("Biro Brawl API listening on",server.address().port));
-  app.use((req,res,next) => health ? next() : res.status(503).json({error:"API starting or database unavailable"}));
+  app.get("/api/health", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!health && !startupFailed) {
+      return res.set("Retry-After", "3").status(503).json({
+        status: "starting", message: "Database setup in progress. Retry in a few seconds.",
+      });
+    }
+    if (startupFailed) {
+      return res.status(503).json({
+        status: "error", code: "STARTUP_FAILED",
+        fix: "Check the API startup log and database settings, then restart the app.",
+      });
+    }
+    const { status } = await health.read();
+    if (status === "error") {
+      return res.status(503).json({
+        status, code: "CHECK_FAILED", fix: "Open Admin > Health for details or run the database check.",
+      });
+    }
+    res.json({ status });
+  });
+  server.listen(port, () => console.log("Biro Brawl API listening on", server.address().port));
+  app.use((req,res,next) => health && !startupFailed ? next() :
+    res.status(503).json({error: startupFailed ? "API startup failed" : "API starting"}));
 
-  createPool()
+  connect()
     .then(async (pool) => {
       await migrateOnline(pool);
       const sql=readFileSync(path.join(here,"migrations/006_health_reports.sql"),"utf8");
@@ -132,9 +155,10 @@ export function startServer() {
 
     })
     .catch((error) => {
+      startupFailed = true;
       console.error("Database startup failed", databaseFailure(error), "Run npm run db:check and restart the API.");
-      process.exitCode = 1;
     });
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) startServer();
