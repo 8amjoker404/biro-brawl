@@ -5,6 +5,7 @@ import { equipment, standing, migrate, settleStory } from "./story/elite";
 import Film from "./story/Film";
 import { storyFilm } from "./story/timeline";
 import ModeSelect from "./components/ModeSelect";
+import League from "./pages/Online/League";
 import Online from "./pages/Online/Online";
 import Friends from "./pages/Friends/Friends";
 import DuelDialog from "./components/DuelDialog";
@@ -102,7 +103,8 @@ function GameApp() {
   const [marketPreview, setMarketPreview] = useState(null);
   const [d, save] = useState(() => {
     const saved = JSON.parse(localStorage.getItem("biro1")) || {};
-    const account = JSON.parse(localStorage.getItem("biroAuthUser")) || {};
+    const storedUser = localStorage.getItem("biroAuthUser");
+    const account = storedUser && storedUser !== "undefined" ? JSON.parse(storedUser) || {} : {};
     const accountName = saved.name && saved.name !== "Guest"
       ? saved.name
       : account.display_name || saved.name || initial.name;
@@ -149,6 +151,7 @@ function GameApp() {
         } else {
           save({ ...initial, ownerId });
         }
+        save(old => ({ ...old, trophies: account.trophies ?? 0 }));
         localSaveAtStart.current = true;
       })
       .catch(() => {})
@@ -310,7 +313,7 @@ function GameApp() {
     pick(Math.min(d.rank, 9));
     go(d.started || d.rank ? "Ladder" : "New story");
   };
-  const hub = ["Computer", "Online", "Friends"].includes(page);
+  const hub = ["Computer", "Online", "Friends", "Leaderboard"].includes(page);
   function home() {
     launch(null);
     go("");
@@ -492,7 +495,7 @@ function GameApp() {
     localStorage.removeItem("biro1");
     sessionStorage.removeItem(activeMatchKey);
     pendingAccountSave.current = null;
-    save({ ...initial });
+    save({ ...initial, trophies: d.trophies });
     armReset(false);
     setResetBusy(false);
     go("New story");
@@ -688,6 +691,7 @@ function GameApp() {
         ) : (
           <ModeSelect setSetupView={setSetupView} initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
+      {page === "Leaderboard" && <League {...matchProps} back={home} />}
       {page === "Online" && <Online {...matchProps} home={home} />}
       {page === "Friends" && (
         <Friends {...matchProps} onBack={closeFriends} />
@@ -979,13 +983,13 @@ function GameApp() {
                 <div className="settingsCopy">
                   <p>Your game progress, inventory, and settings are saved in this browser first. When you sign in with Google, save changes sync to MySQL in the background so slow network activity does not pause play.</p>
                   <p>If you sign in with Google, Biro Brawl stores your verified email, Google account identifier, display name, and profile image in its account database. Login sessions are stored as token hashes.</p>
-                  <p>Online play uses a browser session token for matchmaking and ratings. This local build has no payment processing.</p>
+                  <p>Ranked trophies are linked to your account. Casual and friend matches leave them unchanged. This local build has no payment processing.</p>
                   <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
                 </div>
               )}
               {page === "Terms" && (
                 <div className="settingsCopy">
-                  <p>Play fairly and use only accounts you control. Ranked match results can change your rating.</p>
+                  <p>Play fairly and use only accounts you control. Ranked match results can change your trophy total.</p>
                   <p>Biro Brawl is a local development game. Game progress or account data may be reset while the project is being developed.</p>
                   <p>By playing, you agree to use the game responsibly and respect other players.</p>
                   <button className="cta" onClick={() => go("Settings")}>Back to settings</button>

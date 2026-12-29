@@ -1,10 +1,11 @@
 export async function send(body) {
+  const auth = localStorage.getItem("biroAuthToken");
   const session = localStorage.getItem("biroSession");
   const request = () =>
     fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/play`, {
       signal: AbortSignal.timeout(8500),
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(auth && { Authorization: "Bearer " + auth }) },
       body: JSON.stringify({ ...body, token: localStorage.getItem("biroSession") }),
       keepalive: body.action === "leave",
     });
@@ -24,7 +25,7 @@ export async function send(body) {
 let login;
 export function connect() {
   async function register() {
-    if (!localStorage.biroSession) {
+    if (!localStorage.biroAuthToken && !localStorage.biroSession) {
       const { token } = await send({ action: "register" });
       if (!token) throw Error("Missing account");
       localStorage.biroSession = token;

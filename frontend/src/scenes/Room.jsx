@@ -39,7 +39,7 @@ function build(canvas, onReady) {
     size: 64,
   });
   world.environment = reflections.texture;
-  world.environmentIntensity = 0.72;
+  world.environmentIntensity = 0.52;
   generator.dispose();
   studio.dispose();
   const arenas = new Map();
@@ -100,7 +100,8 @@ function build(canvas, onReady) {
   const coarse = matchMedia("(pointer:coarse)").matches;
   const shadowSize = coarse ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
-  sun.shadow.radius = coarse ? 2.2 : 2.8;
+  sun.shadow.radius = coarse ? 1.6 : 2.2;
+  sun.shadow.intensity = 0.84;
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.12;
   world.add(sun);
@@ -243,8 +244,10 @@ function build(canvas, onReady) {
       sun.color.set(venues[venue].light);
       ambient.color.set(venues[venue].sky);
       ambient.groundColor.set(venue === 5 ? 0x343595 : 0xffd2b0);
-      sun.intensity = [2.24, 1.6, 2, 2.1, 2.4, 1.6][venue];
-      ambient.intensity = venue === 1 ? 1.35 : 1.81;
+      const { key, fill, reflections } = venues[venue];
+      sun.intensity = key;
+      ambient.intensity = fill;
+      world.environmentIntensity = reflections;
       slats.visible = [0, 3, 4].includes(venue);
     }
     const w = canvas.clientWidth,
@@ -264,7 +267,7 @@ function build(canvas, onReady) {
     if (venue === 0) {
       const daylight = low || reduced.matches ? 0 : Math.sin(performance.now() / 8500);
       sun.position.x = 1950 + daylight * 155;
-      sun.intensity = 2.24 + daylight * 0.16;
+      sun.intensity = venues[venue].key + daylight * 0.065;
     } else sun.position.x = 1950;
     pens.forEach((p) => p.userData.setLight?.(sun.position.x, sun.position.z));
     lineup.forEach((p) => p.userData.setLight?.(sun.position.x, sun.position.z));

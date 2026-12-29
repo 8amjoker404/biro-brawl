@@ -8,13 +8,6 @@
 .home .poster img {
   transition: transform 0.46s;
 }
-.home nav .poster:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 28px #1206059c;
-}
-.home nav .poster:hover img {
-  transform: scale(1.07);
-}
 .home nav .story small,
 .hubBar small,
 .modeArt small {
@@ -559,3 +552,57 @@ main:has(.difficultySetup){min-height:0}
   .difficultyCard {font-size:12px}
   .rivalReveal p {font-size:13px}
 }
+
+header .boardLink { margin-left: auto; display: flex; align-items: center; gap: 7px; }
+@media (max-width: 480px) {
+  header .boardLink span { display: none; }
+  header button.boardLink { width: 46px; flex: none; justify-content: center; }
+}
+.home nav button { transition: transform .22s, border-color .22s, box-shadow .22s; }
+.home nav button:focus-visible { outline: 3px solid #ffd888; outline-offset: 3px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home nav button:is(:hover,:focus-visible) {
+    transform: translateY(-5px);
+    border-color: #ffd89dab;
+    box-shadow: 0 16px 28px #10080475, inset 0 1px #fff4;
+  }
+  .home nav .poster:is(:hover,:focus-visible) :is(img,.figureArt) {
+    transform: scale(1.12) translateY(-2%);
+    filter: saturate(1.15) brightness(1.08);
+  }
+  .home nav button > svg:not(.figureArt) { transition: transform .22s; }
+  .home nav button:hover > svg:not(.figureArt) { transform: translate(2px,-2px) scale(1.14); }
+}
+.home nav button:active { transform: scale(.97); border-color: #ffbe76; }
+.home nav .poster:active :is(img,.figureArt) { transform: scale(1.09); }
+@media (prefers-reduced-motion: reduce) {
+  .home nav button, .home nav .poster :is(img,.figureArt) { transition: none; transform: none !important; }
+}
+
+.setup.leaguePanel {
+  width: min(100%, 590px);
+  margin: 3vh auto;
+  padding: clamp(10px, 3vw, 26px);
+  border: 8px ridge #aa7345;
+  border-bottom-width: 14px;
+  border-radius: 5px;
+  color: #fffef1;
+  background: radial-gradient(ellipse at 28% 0%, #41635377, transparent 65%),
+    repeating-linear-gradient(175deg, #fff1 0, transparent 1px 9px), #14372f;
+  box-shadow: inset 0 0 32px #041810bb, 0 16px 32px #12090380;
+}
+.leaguePanel h2 { margin: 0; text-align: center; color: #fff6c6; font: 700 30px "Chalkboard SE", "Comic Sans MS", "Barlow Condensed"; }
+.leaguePanel .leagueTabs { gap: 3px; }
+.leaguePanel .leagueTabs button:not(.cta), .leaguePanel .leagueRow button:not(.cta) {
+  background: #10272066; font: 700 16px "Barlow Condensed"; padding: 10px 4px;
+}
+.leaguePanel .leagueTabs button[aria-pressed=true] { color: #ffe28d; border-color: currentColor; }
+.leaguePanel .leagueRow {
+  border: 0; border-bottom: 1px dashed #e4f7db6b; background: transparent;
+  border-radius: 0; padding: 8px 5px; font: 700 19px "Barlow Condensed";
+}
+.leaguePanel .leagueRow:is([data-me=true], [data-me="1"]) { background: #ffed8c1c; color: #ffe391; }
+.leaguePanel small, .leaguePanel .leagueRow small { color: #cee7d7; }
+.boardLabels { display: flex; gap: 8px; padding: 6px 5px; border-bottom: 2px solid #eee5bf; font: 800 15px "Barlow Condensed"; text-transform: uppercase; letter-spacing: .1em; color: #ffe391; }
+.boardLabels span:first-child, .leagueRow > b:first-child { width: 32px; }
+.boardLabels span:last-child { margin-left: auto; }

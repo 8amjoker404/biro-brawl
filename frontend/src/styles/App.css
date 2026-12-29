@@ -1533,9 +1533,6 @@ aside.paused article {
 }
 
 /* Keep the shared flick count clear of both player cards and the online clock. */
-.match[data-classic=true] .score > span {
-  max-width: calc(50% - clamp(46px, 9vw, 74px));
-}
 .duelCount, .roundSplash {
   position: absolute;
   left: 50%;
@@ -1618,4 +1615,46 @@ aside.paused article {
 .match-prep .loader-title {
   font-size: clamp(28px, 6vmin, 46px);
   line-height: 1.12;
+}
+
+/* Keep the score and the bell on one baseline, even with long player names. */
+.match[data-classic=true] {
+  --bell-width: clamp(88px, 19vw, 136px);
+  --score-top: max(env(safe-area-inset-top), clamp(8px, 3vh, 28px));
+}
+.match[data-classic=true] :is(.score, .duelCount) { top: var(--score-top); }
+.match[data-classic=true] .score > span {
+  max-width: calc((100% - var(--bell-width)) / 2 - 6px);
+  min-height: 66px;
+  background: #161416ed;
+  box-shadow: 0 3px 14px #160d0b35;
+  border: 1px solid #ffffff28;
+  border-bottom: 3px solid transparent;
+}
+.match[data-classic=true] .score > span.hot { border-bottom-color: var(--orange); }
+.score .roundVictories { flex-shrink: 0; }
+.duelCount { width: var(--bell-width); border: 1px solid #ffbc745c; }
+.duelCount small { display: block; margin-top: 3px; font: 700 12px/1 Barlow; text-transform: none; letter-spacing: 0; }
+.duelCount i { transform-origin: left; }
+.match[data-classic=true] .matchPrompt.turnClock { top: calc(var(--score-top) + 80px); }
+.roundReview {
+  position: absolute; z-index: 5; top: 52%; left: 50%; translate: -50% -50%;
+  display: grid; justify-items: center; gap: 7px; padding: 16px;
+  width: min(92vw, 420px); background: #102a25fa; color: ivory;
+  border: 2px solid #ecc38c; border-radius: 12px; box-shadow: 0 12px 48px #10090599;
+  text-align: center; font: 700 18px "Barlow Condensed"; pointer-events: none;
+}
+.roundReview strong, .roundReview b { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roundReview strong { font: 24px Anton; }
+.roundReview svg { width: 100%; height: min(29dvh, 210px); }
+.roundReview div { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); width: 100%; color: #99dbff; }
+.roundReview [data-winner=true], .roundReview small { color: #ffda73; }
+@media(max-width: 480px) {
+  .match[data-classic=true] .score :is(img,.headArt) { display: none; }
+  .match[data-classic=true] .score > span { width: 50%; justify-content: space-between; gap: 3px; }
+}
+@media(max-height: 540px) {
+  .match[data-classic=true] .score > span { min-height: 56px; }
+  .roundReview { gap: 2px; padding: 8px; }
+  .roundReview strong { font-size: 18px; }
 }

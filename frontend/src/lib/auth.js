@@ -23,6 +23,13 @@ export async function loadAdminDashboard(token) {
   return data;
 }
 
+export async function saveBiroPlayer(token, player) {
+  const { data } = await api.post("/api/admin/biro-players", player, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+}
+
 export async function loadAdminUsers(token, query = "") {
   const { data } = await api.get("/api/admin/users", {
     params: { q: query },

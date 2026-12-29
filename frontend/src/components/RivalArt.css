@@ -147,9 +147,6 @@ nav .story .figureArt {
   z-index: -2;
   transition: transform 0.42s;
 }
-nav .story:hover .figureArt {
-  transform: scale(1.05);
-}
 nav .story .nextFace {
   left: 12px;
   right: auto;

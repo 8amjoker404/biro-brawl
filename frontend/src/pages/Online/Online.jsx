@@ -11,6 +11,10 @@ export default function Online({ d, edit, api, home, sceneReady }) {
     [queue, select] = useState(null);
   const highlight = new URLSearchParams(location.search).get("highlight");
   const [library, browse] = useState(Boolean(highlight));
+  useEffect(() => {
+    if (Number.isInteger(info.trophies) && info.trophies !== d.trophies)
+      edit({ trophies: info.trophies });
+  }, [info.trophies, d.trophies, edit]);
   const pending = useRef(false);
   const revision = useRef(0);
   useEffect(() => {
@@ -73,7 +77,7 @@ export default function Online({ d, edit, api, home, sceneReady }) {
     if (info.id || info.queued || queue) {
       const result = await act("leave");
       const match = result?.completed;
-      if (match) edit(penResults(d, match.state, match.seat, match.id));
+      if (match) edit({ ...penResults(d, match.state, match.seat, match.id), trophies: match.trophies });
     }
     home();
   }
@@ -104,7 +108,7 @@ export default function Online({ d, edit, api, home, sceneReady }) {
       <div className="setup">
         <img className="banner" src="/art/1.webp" />
         <h2>{queue || "Online"}</h2>
-        <p>{status || league(info.rating) + " · Rating " + info.rating}</p>
+        <p>{status || league(info.trophies) + " · " + info.trophies + " trophies"}</p>
         {queue || info.queued ? (
           <>
             <p>Waiting for another player…</p>
@@ -128,8 +132,8 @@ export default function Online({ d, edit, api, home, sceneReady }) {
               {kind}
               <small>
                 {kind === "Ranked"
-                  ? "Equal stock pens · Elo rating"
-                  : "Your pen · Unrated"}
+                  ? "Equal stock pens · +10 win / −5 loss"
+                  : "Your pen · No trophy changes"}
               </small>
             </button>
           ))
@@ -137,7 +141,7 @@ export default function Online({ d, edit, api, home, sceneReady }) {
         {!queue && !info.queued && <button onClick={() => browse(true)}>Leaderboards · History · Live</button>}
         <small>
           Public matches can be spectated. Best of three · 90 seconds per turn. Leaving a live duel forfeits it.
-          Your rating is linked to this browser.
+          After 8 seconds, a game-controlled Biro player can join if nobody else is available.
         </small>
       </div>
     </section>

@@ -120,19 +120,21 @@ export default function League({ initial, back, ...props }) {
     );
   return (
     <section className="hub">
-      <header className="hubBar">
+      <div className="hubBar">
         <button data-back aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
-        Competition
-      </header>
+        Leaderboard
+      </div>
       <div className="setup leaguePanel">
+        <h2>Class standings</h2>
         <div className="leagueTabs">
           {["Global", "Friends", "History", "Live"].map((label) => (
             <button
               key={label}
               aria-pressed={tab === label}
               onClick={() => {
+                if (tab === label) return;
                 list([]);
                 report("");
                 setLink("");
@@ -147,7 +149,7 @@ export default function League({ initial, back, ...props }) {
           <small>You and opponents from completed invite matches</small>
         )}
         {tab === "Global" && (
-          <small>Top 100 by ranked rating · Bronze to Grandmaster</small>
+          <small>Top 100 by trophies · Bronze to Grandmaster</small>
         )}
         {tab === "History" && (
           <small>
@@ -171,8 +173,11 @@ export default function League({ initial, back, ...props }) {
               : "No results yet"}
           </p>
         )}
+        {["Global", "Friends"].includes(tab) && (
+          <div className="boardLabels"><span>#</span><span>Player</span><span>Trophies</span></div>
+        )}
         {rows.map((row, i) => (
-          <div className="leagueRow" key={row.id || i}>
+          <div className="leagueRow" data-me={row.me} key={row.id || i}>
             {tab === "History" ? (
               <>
                 <div>
@@ -203,9 +208,9 @@ export default function League({ initial, back, ...props }) {
                 <div>
                   {row.name}
                   {row.me ? " · You" : ""}
-                  <small>{league(row.rating)}</small>
+                  <small>{league(row.trophies)} · {row.wins}W / {row.losses}L</small>
                 </div>
-                <b>{row.rating}</b>
+                <b>{row.trophies}</b>
               </>
             )}
           </div>

@@ -466,7 +466,7 @@ function settleBoard(s, next) {
     next.pieces[alive.pop()].out = true;
   }
   const sides = new Set(alive.map((i) => team(m, i)));
-  let win = null, centreTiebreak = false;
+  let win = null, centreTiebreak = false, review;
   if (!alive.length) {
     setup(next);
     if (s.openingLevel == null) next.turn = 1 - (s.turn % 2);
@@ -478,6 +478,10 @@ function settleBoard(s, next) {
     win = team(m, sorted[0]);
     if (m === 0) {
       centreTiebreak = true;
+      // Capture the scoring positions before setup replaces the board.
+      review = next.pieces.map(p => ({
+        x: p.x - 300, y: p.y - 300, angle: p.angle, distance: centre(p),
+      }));
       next.centreWins = [...(s.centreWins || [0, 0])];
       next.centreWins[win]++;
     }
@@ -499,14 +503,14 @@ function settleBoard(s, next) {
       next.winner = win;
     else setup(next);
   }
-  return { roundWinner: win, centreTiebreak, doubleKnockout: !alive.length };
+  return { roundWinner: win, centreTiebreak, review, doubleKnockout: !alive.length };
 }
 
 // Rebuild a suspended game using the same resolver as a live turn.
 export function restoreMatch(options, checkpoint) {
   if (checkpoint?.state) {
     const { state, shot, cursor = 0 } = checkpoint;
-    return { state, movie: shot ? playTurn(state, shot) : null, cursor };
+    return { state, movie: shot ? { ...playTurn(state, shot), origin: state } : null, cursor };
   }
   const state = start(options);
   if (checkpoint?.pens?.length !== state.pieces.length) return { state };
@@ -540,8 +544,7 @@ export function skipTurn(s) {
     moves: s.moves + 1,
     score: [...s.score],
   };
-  settleBoard(s, next);
-  return { state: next };
+  return { state: next, ...settleBoard(s, next) };
 }
 export function opponentLevel(s) {
   if (s.level !== 4) return s.level;

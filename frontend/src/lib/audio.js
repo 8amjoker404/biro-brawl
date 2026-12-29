@@ -2,6 +2,10 @@ let audio;
 // Each transient excites several short, inharmonic barrel resonances.
 // [delay in ms, body frequency, decay in ms, level]
 const sounds = {
+  bell: [
+    [0, 830, 155, 0.65], [1, 1730, 112, 0.38],
+    [134, 830, 152, 0.54], [135, 1730, 104, 0.32],
+  ],
   stamp: [
     [0, 185, 22, 1],
     [8, 452, 12, 0.7],
@@ -40,7 +44,7 @@ export function penSound(event, strength = 1, pen) {
   audio ??= new AudioContext();
   if (audio.state === "suspended") void audio.resume();
   const rate = audio.sampleRate;
-  const buffer = audio.createBuffer(1, Math.ceil(rate * 0.24), rate);
+  const buffer = audio.createBuffer(1, Math.ceil(rate * (event === "bell" ? 0.95 : 0.24)), rate);
   const samples = buffer.getChannelData(0);
   const wood = pen?.type === "wooden pencil";
   const metal = pen?.style === 6 || pen?.wrap === "copper";

@@ -1,7 +1,14 @@
 USE biro_brawl;
 
 ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(180) NULL;
+SET @add_password_sql = IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
+    AND table_name='users' AND column_name='password_hash'),
+  'SELECT 1', 'ALTER TABLE users ADD COLUMN password_hash VARCHAR(180) NULL'
+);
+PREPARE add_password_statement FROM @add_password_sql;
+EXECUTE add_password_statement;
+DEALLOCATE PREPARE add_password_statement;
 SET @email_index_exists = (
   SELECT COUNT(*) FROM information_schema.statistics
   WHERE table_schema=DATABASE() AND table_name='users'

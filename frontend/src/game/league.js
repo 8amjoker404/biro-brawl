@@ -7,5 +7,5 @@ const tiers = [
   "Master",
   "Grandmaster",
 ];
-export const league = (rating) =>
-  tiers[[1000, 1150, 1300, 1450, 1600, 1800].filter((n) => rating >= n).length];
+export const league = (trophies) =>
+  tiers[[50, 150, 300, 500, 750, 1000].filter((n) => trophies >= n).length];

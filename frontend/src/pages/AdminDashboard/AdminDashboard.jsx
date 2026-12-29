@@ -1,3 +1,4 @@
+import BiroPlayers from "./BiroPlayers";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft, CalendarDays, Database, LogOut, RefreshCw,
@@ -92,6 +93,7 @@ export default function AdminDashboard() {
         <nav style={tabs} aria-label="Admin sections">
           <button style={tab === "overview" ? activeTab : tabButton} onClick={() => setTab("overview")}>Overview</button>
           <button style={tab === "players" ? activeTab : tabButton} onClick={() => setTab("players")}>Players</button>
+          <button style={tab === "bots" ? activeTab : tabButton} onClick={() => setTab("bots")}>Biro players</button>
         </nav>
 
         <div style={statsGrid}>
@@ -101,7 +103,8 @@ export default function AdminDashboard() {
           <Stat icon={<Database size={17} />} label="ACTIVE SESSIONS" value={loading ? "—" : stats.activeSessions ?? 0} />
         </div>
 
-        {tab === "overview" ? <section style={panel}>
+        {tab === "bots" ? <BiroPlayers token={token} players={data?.bots || []}
+          onSaved={bots => setData(old => ({ ...old, bots }))} /> : tab === "overview" ? <section style={panel}>
           <div style={panelHeader}>
             <div><h2 style={subheading}>Recent players</h2><p style={mutedSmall}>Latest Google accounts and cloud-save status.</p></div>
             <span style={countBadge}>{data?.recentUsers?.length || 0} shown</span>
@@ -136,12 +139,13 @@ function PlayerTable({ users, loading, compact = false, query = "" }) {
   return <div style={tableScroll}>
     <table style={table}>
       <thead><tr>
-        <th style={th}>PLAYER</th><th style={th}>EMAIL</th><th style={th}>JOINED</th>
+        <th style={th}>PLAYER</th><th style={th}>TROPHIES</th><th style={th}>EMAIL</th><th style={th}>JOINED</th>
         <th style={th}>CLOUD SAVE</th>{!compact && <th style={th}>LAST CHECK-IN</th>}
       </tr></thead>
       <tbody>{users.map((user) => (
         <tr key={user.id}>
           <td style={td}><b>{user.display_name || "Player"}</b></td>
+          <td style={td}>{user.trophies ?? 0}</td>
           <td style={td}>{user.email}</td>
           <td style={td}>{user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}</td>
           <td style={td}><span style={user.has_save ? positiveBadge : quietBadge}>{user.has_save ? "Saved" : "No save"}</span></td>
@@ -164,7 +168,7 @@ const heading = { display: "block", margin: 0, transform: "none", textShadow: "n
 const muted = { color: "#bdb0a3", lineHeight: 1.5 };
 const liveBadge = { display: "flex", alignItems: "center", gap: 8, padding: "8px 11px", border: "1px solid #ffffff18", borderRadius: 999, color: "#bdb0a3", fontSize: 12 };
 const liveDot = { width: 7, height: 7, borderRadius: "50%", background: "#7bd0a5", boxShadow: "0 0 12px #7bd0a577" };
-const tabs = { display: "flex", gap: 8, marginTop: 26, borderBottom: "1px solid #ffffff18" };
+const tabs = { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 26, borderBottom: "1px solid #ffffff18" };
 const tabButton = { padding: "10px 14px", border: 0, borderBottom: "2px solid transparent", borderRadius: "8px 8px 0 0", background: "transparent", color: "#b9aa9b", font: "700 14px Barlow, sans-serif", textTransform: "none", cursor: "pointer" };
 const activeTab = { ...tabButton, borderBottomColor: "#ff9a52", color: "#fff2df" };
 const statsGrid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 12, margin: "20px 0" };

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { biroPlayers } from "../biroPlayers.js";
 import { leagueStore } from "../league.js";
 import { venues } from "../../frontend/src/data/venues.js";
 import { emojis, lines } from "../../frontend/src/game/reactions.js";
@@ -8,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import attendance from "../attendance.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import {
+  choose,
   start,
   legal,
   playTurn,
@@ -20,9 +23,7 @@ function createPlayRouter(
   clock = Date.now,
 ) {
   const db = new DatabaseSync(file);
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS ratings(token TEXT PRIMARY KEY, rating INTEGER NOT NULL)",
-  );
+  db.exec(readFileSync(new URL("../migrations/sqlite/online.sql", import.meta.url), "utf8"));
   const league = leagueStore(db);
   function safeMods(mods, kit) {
     return Object.fromEntries(kit.map(id => {
@@ -41,6 +42,8 @@ function createPlayRouter(
     m.moves = [];
     m.requests = [false,false];
     m.players.forEach(q => { q.match = m; });
+    for (const q of m.players) if (q.bot) Object.assign(q, bots.plan(q));
+    schedule(m);
     return m;
   }
   const register = attendance(db, clock);
@@ -49,6 +52,11 @@ function createPlayRouter(
   const players = new Map(),
     waiting = new Map(),
     invites = new Map();
+  const bots = biroPlayers(db, players);
+  const readStanding = db.prepare("SELECT trophies FROM standings WHERE token=?");
+  const trophies = token => readStanding.get(token)?.trophies ?? 0;
+  const createAccount = db.prepare("INSERT OR IGNORE INTO ratings VALUES(?,1000)");
+  const createStanding = db.prepare("INSERT OR IGNORE INTO standings(token) VALUES(?)");
   const inviteRules = new Map(
     friendModes.map((rule) => [rule.id, rule]),
   );
@@ -71,7 +79,7 @@ function createPlayRouter(
       p = { token, rating };
       players.set(token, p);
     }
-    p.seen = Date.now();
+    p.seen = clock();
     return p;
   }
   function matchInfo(match, p, now) {
@@ -83,6 +91,9 @@ function createPlayRouter(
       kind: match.kind,
       names: match.players.map((q) => q.name),
       rating: p.rating,
+      trophies: trophies(p.token),
+      trophyChange: match.changes?.[match.players.indexOf(p)] ?? 0,
+      avatars: match.players.map(q => q.avatar ?? null),
       state: match.state,
       shot: match.last,
       reactions: match.reactions || [null, null],
@@ -93,10 +104,9 @@ function createPlayRouter(
   }
   function settle(match, winner, reason) {
     if (match.final) return;
-    match.final = true;
     match.state.winner = winner;
     match.reason = reason;
-    if (match.kind !== "Ranked") return league.save(match);
+    const ranked = match.kind === "Ranked";
     const [a, b] = match.players;
     const change = Math.round(
       32 *
@@ -105,19 +115,65 @@ function createPlayRouter(
     );
     db.exec("BEGIN");
     try {
-      update.run(a.rating + change, a.token);
-      update.run(b.rating - change, b.token);
+      if (ranked) {
+        update.run(a.rating + change, a.token);
+        update.run(b.rating - change, b.token);
+        match.changes = match.players.map((q, seat) => {
+          const won = winner === seat;
+          const delta = won ? 10 : -Math.min(5, trophies(q.token));
+          db.prepare("UPDATE standings SET trophies=trophies+?,wins=wins+?,losses=losses+? WHERE token=?")
+            .run(delta, Number(won), Number(!won), q.token);
+          return delta;
+        });
+      }
+      for (const [seat,q] of match.players.entries())
+        if (q.bot && match.state.stats[seat].shots) bots.train(q, seat === winner);
       league.save(match);
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");
       throw e;
     }
-    a.rating += change;
-    b.rating -= change;
+    match.final = true;
+    if (ranked) {
+      a.rating += change;
+      b.rating -= change;
+    }
+  }
+  function pair(q,p,kind,now) {
+    waiting.delete(kind);
+    const ranked = kind === "Ranked";
+    begin({
+      id: randomUUID(), players: [q,p], kind, reactions: [null,null], until: now+90000,
+      state: start({ kit: [ranked ? 0 : q.pen], foe: ranked ? 0 : p.pen, first: randomInt(2) }),
+    });
+  }
+  function schedule(m) {
+    m.botAt = m.players[m.state.turn]?.bot ? clock()+2200+randomInt(1200) : null;
+  }
+  function flick(m, shot) {
+    const result = playTurn(m.state, shot);
+    m.highlight = { initial:m.state, shot:result.shot };
+    m.moves.push(result.shot);
+    m.state = result.state;
+    m.last = result.shot;
+    m.until = clock()+90000;
+    if (m.state.winner !== null) settle(m, m.state.winner, "Full time");
+    else schedule(m);
   }
   function clean(now) {
+    for (const [kind,q] of waiting) {
+      if (now-q.seen > 10000) waiting.delete(kind);
+      else if (now-q.joined >= 8000 && now-q.seen < 4000) {
+        const row = bots.select(trophies(q.token));
+        if (!row) continue;
+        const bot = player(row.token,find.get(row.token).rating);
+        Object.assign(bot,{bot:true,name:row.name,style:row.style,avatar:row.avatar,pen:row.pen});
+        pair(q,bot,kind,now);
+      }
+    }
     for (const [key, p] of players) {
+      if (p.bot) continue;
       if (p.match && !p.match.final) {
         const m = p.match;
         if (now - p.seen > 30000 && !m.inviteCode)
@@ -131,6 +187,11 @@ function createPlayRouter(
             m.until = now + 90000;
             if (m.state.winner !== null) settle(m, m.state.winner, "Turn limit reached");
           } else settle(m, 1 - m.state.turn, "Turn expired");
+        } else if (m.botAt && now >= m.botAt) {
+          const bot = m.players[m.state.turn];
+          const shot = choose({ ...m.state, level: bot.level }, m.state.turn, bot.strategy,
+            Math.random, { limit: 3 + 2*bot.level, counterChecks: false });
+          flick(m,shot);
         }
       }
       if (now - p.seen > 10000 && waiting.get(p.kind) === p)
@@ -143,18 +204,24 @@ function createPlayRouter(
         (!room.match && now - room.players[0].seen > 300000)
       ) invites.delete(code);
   }
-  const timer = setInterval(() => clean(Date.now()), 2000);
+  const timer = setInterval(() => clean(clock()), 2000);
   timer.unref();
-  function handle(input) {
-    const { action, kind, token } = input,
-      now = Date.now();
+  function handle(input, user) {
+    const token = user ? "account:"+user.id : input.token;
+    const { action, kind } = input,
+      now = clock();
     clean(now);
     if (action === "register") {
       const id = randomUUID();
-      db.prepare("INSERT INTO ratings VALUES(?,1000)").run(id);
+      createAccount.run(id);
+      createStanding.run(id);
       return { token: id, rating: 1000 };
     }
-    if (typeof token !== "string" || token.length !== 36)
+    if (user && !readStanding.get(token)) {
+      createAccount.run(token);
+      createStanding.run(token);
+    }
+    if (!user && (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)))
       throw Error("Invalid login");
     const account = find.get(token);
     if (!account) throw Error("Unknown login");
@@ -177,6 +244,12 @@ function createPlayRouter(
       const old = p.match;
       if (!old?.final || old.id !== input.match || old.players.some(q => q.match !== old))
         throw Error("Rematch unavailable");
+      const bot = old.players.find(q => q.bot);
+      if (bot) {
+        const profile = bots.list().find(row => row.token === bot.token && row.enabled);
+        if (!profile) throw Error("Rematch unavailable");
+        old.requests[old.players.indexOf(bot)] = true;
+      }
       old.requests[old.players.indexOf(p)] = true;
       if (!old.requests.every(Boolean)) return matchInfo(old,p,now);
       const state = structuredClone(old.initial);
@@ -204,7 +277,7 @@ function createPlayRouter(
       p.name = name;
       p.pen = pen;
       p.inviteCode = code;
-      return { rating: p.rating, invitation: { code, rule: input.rule, label: rule.label, waiting: true, names: [name] } };
+      return { trophies: trophies(p.token), rating: p.rating, invitation: { code, rule: input.rule, label: rule.label, waiting: true, names: [name] } };
     }
     if (action === "joinInvite") {
       const code = String(input.code || "").toUpperCase();
@@ -265,7 +338,7 @@ function createPlayRouter(
       }
       const completed = p.match && matchInfo(p.match,p,now);
       p.match = null;
-      return { rating: p.rating, completed };
+      return { trophies: trophies(p.token), rating: p.rating, completed };
     }
     if (action === "join" && (!p.match || p.match.final)) {
       if (!["Ranked", "Casual"].includes(kind)) throw Error("Unknown queue");
@@ -282,30 +355,17 @@ function createPlayRouter(
           ? input.pen
           : 0;
       const q = waiting.get(kind);
-      if (!q) waiting.set(kind, p);
-      else {
-        waiting.delete(kind);
-        const ranked = kind === "Ranked";
-        begin({
-          id: randomUUID(),
-          players: [q, p],
-          kind,
-          reactions: [null, null],
-          until: now + 90000,
-          state: start({
-            kit: [ranked ? 0 : q.pen],
-            foe: ranked ? 0 : p.pen,
-            first: randomInt(2),
-          }),
-        });
-      }
+      if (!q) {
+        p.joined = now;
+        waiting.set(kind,p);
+      } else pair(q,p,kind,now);
     }
     const m = p.match;
     if (!m) {
       if (action === "shoot") throw Error("Shot rejected");
       const room = p.inviteCode && invites.get(p.inviteCode);
-      if (room) return { rating: p.rating, invitation: { code: room.code, rule: room.rule, label: room.label, waiting: !room.match, names: room.players.map((q) => q.name) } };
-      return { rating: p.rating, queued: waiting.get(p.kind) === p };
+      if (room) return { trophies: trophies(p.token), rating: p.rating, invitation: { code: room.code, rule: room.rule, label: room.label, waiting: !room.match, names: room.players.map((q) => q.name) } };
+      return { trophies: trophies(p.token), rating: p.rating, queued: waiting.get(p.kind) === p };
     }
     const seat = m.players.indexOf(p);
     if (action === "react") {
@@ -325,13 +385,7 @@ function createPlayRouter(
       )
         throw Error("Shot rejected");
       const { index, angle, offset, power } = input.shot;
-      const result = playTurn(m.state, { index, angle, offset, power });
-      m.highlight = { initial:m.state, shot:result.shot };
-      m.moves.push(result.shot);
-      m.state = result.state;
-      m.last = result.shot;
-      m.until = Date.now() + 90000;
-      if (m.state.winner !== null) settle(m, m.state.winner, "Full time");
+      flick(m,{index,angle,offset,power});
     }
     return matchInfo(m, p, now);
   }
@@ -364,7 +418,7 @@ function createPlayRouter(
     try {
       if (Buffer.byteLength(JSON.stringify(req.body ?? null)) > 2048) return res.status(413).json({ error:"Too large" });
       if (!req.is("application/json")) throw Error("Expected JSON");
-      return res.json(handle(req.body));
+      return res.json(handle(req.body,req.user));
     } catch (error) {
       return res.status(400).json({
         error: safeMessages.has(error.message) ? error.message : "Request rejected",
@@ -372,6 +426,8 @@ function createPlayRouter(
     }
   });
 
+  router.bots = bots;
+  router.trophies = id => trophies("account:"+id);
   router.close = () => {
     clearInterval(timer);
     db.close();

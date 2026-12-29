@@ -1,4 +1,5 @@
 import { useState, useEffect, useEffectEvent, useRef } from "react";
+import RoundReview from "./RoundReview";
 import DuelHUD from "../../components/DuelHUD";
 import DuelIntro from "../../components/DuelIntro";
 import FlickHand from "../../components/FlickHand";
@@ -7,7 +8,7 @@ import { tune } from "../../data/pens";
 import { venues } from "../../data/venues";
 import { guideLine } from "../../game/aim";
 import { penResults } from "../../game/mastery";
-import { legal, playTurn, restoreMatch } from "../../game/competition";
+import { frame, skipTurn, legal, playTurn, restoreMatch } from "../../game/competition";
 import { matchInfo } from "../../game/matchInfo";
 import { edgeInfo } from "../../game/physics";
 import { penSound } from "../../lib/audio";
@@ -55,7 +56,7 @@ export default function Match({
   }, [online?.id, over, watching]);
   const sound = (event, amount, index = movie?.shot.index ?? active) => {
     const pen = state.pieces[index];
-    if (d.sound) penSound(event, amount, event !== "win" && pen ? tune(pen.id, pen.mod) : undefined);
+    if (d.sound) penSound(event, amount, event !== "win" && event !== "bell" && pen ? tune(pen.id, pen.mod) : undefined);
   };
 
   function playEvent(event) {
@@ -99,7 +100,7 @@ export default function Match({
     }
   }
   function roundMessage(out) {
-    if (out.doubleKnockout) return "Double knockout · Replay";
+    if (out.doubleKnockout) return "Draw · Both pens fell · No point";
     if (out.centreTiebreak) return name(out.roundWinner) + " wins · Closest to centre";
     return name(out.roundWinner) + " wins the round";
   }
@@ -133,7 +134,8 @@ export default function Match({
     onEvent: playEvent,
     onRound: (out) => {
       say(roundMessage(out));
-      if (!out.doubleKnockout) sound("win");
+      if (out.review) sound("bell");
+      else if (!out.doubleKnockout) sound("win");
     },
     onDone: done,
   });
@@ -171,6 +173,8 @@ export default function Match({
     if (next.winner != null) pause(false);
     if (next.serial === current.serial + 1 && shot && !shot.timeout && legal(current, shot)) {
       begin({ ...playTurn(current, shot), origin: current, state: next });
+    } else if (next.serial === current.serial + 1 && shot?.timeout && current.moves + 1 === current.moveLimit && current.mode === 0) {
+      begin({ ...skipTurn(current), origin: current, state: next, shot, frames: [frame(current.pieces)], events: [] });
     } else {
       setCurrent(next);
     }
@@ -184,7 +188,7 @@ export default function Match({
 
   useEffect(() => {
     if (!onCheckpoint || !ready || over || movie?.shot.power === 0) return;
-    const save = () => onCheckpoint({ state, shot: movie?.shot, cursor: cursor.current });
+    const save = () => onCheckpoint({ state, shot: movie?.shot, cursor: Math.min(cursor.current, (movie?.frames.length ?? 1) - 1) });
     save();
     if (!movie || paused) return;
     const timer = setInterval(save, 350);
@@ -276,6 +280,7 @@ export default function Match({
           {classic && (
             <div className="duelCount" data-urgent={remaining <= 3} role="status">
               <span>Round {roundNumber}</span>
+              <small>{remaining ? "Bell rings in…" : "Bell rings!"}</small>
               <div key={remaining}>{remaining} <span>{remaining === 1 ? "flick" : "flicks"}</span></div>
               <i style={{ transform: `scaleX(${remaining / state.moveLimit})` }} />
             </div>
@@ -287,7 +292,8 @@ export default function Match({
             </div>
           )}
           {!movie && !paused && <RuleExtras state={state} info={info} markers={markers} onPick={select} canPick={canPlay} />}
-          {hit && (
+          {message && movie.review && !paused && <RoundReview movie={movie} name={name} />}
+          {hit && !message && (
             <div key={hit.id} className={`matchHitCallout${hit.knockout ? " knockout" : ""}`}>
               <b>{hit.title}</b><span>{hit.detail}</span>
             </div>
@@ -309,7 +315,7 @@ export default function Match({
               {timeout && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
             </strong>
           )}
-          {prompt && (
+          {prompt && !movie?.review && (
             <strong className="matchPrompt" data-clock-low={Boolean(online && online.seconds <= 10)}>
               {prompt}{online && !watching && !error && ` · ${online.seconds}s`}
               {timeout && !movie && <small>{name(online.shot.player)} ran out of time · turn passed</small>}

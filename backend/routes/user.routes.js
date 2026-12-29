@@ -13,7 +13,7 @@ const schedule = [
   { mystery: true },
 ];
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.com") {
+function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.com", trophies = () => 0) {
   const userRouter = express.Router();
 
   async function authenticate(req, res, next) {
@@ -112,6 +112,7 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
       if (typeof save === "string") save = JSON.parse(save);
       return res.json({
         user: req.user,
+        trophies: trophies(req.user.id),
         isAdmin: Boolean(adminEmail && req.user.email.toLowerCase() === adminEmail.toLowerCase()),
         save,
         attendance: await attendance(req.user.id, false),
@@ -182,6 +183,7 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
     }
   });
 
+  userRouter.authenticate = authenticate;
   return userRouter;
 }
 

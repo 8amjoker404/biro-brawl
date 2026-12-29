@@ -33,6 +33,15 @@ function createPlayService(file, clock) {
 
 export default createPlayService;
 
+export function mountPlay(app, play, userRouter) {
+  app.use("/api/play", (req, res, next) => {
+    if (req.headers.authorization) return userRouter.authenticate(req, res, next);
+    if (req.body?.action === "join" && req.body.kind === "Ranked")
+      return res.status(401).json({ error: "Sign in to play ranked matches" });
+    next();
+  }, play);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const app = express();
   const allowedOrigins = new Set(
@@ -67,20 +76,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         googleClientId: process.env.GOOGLE_CLIENT_ID,
         adminEmail,
       });
+      const play = createPlayRouter(path.resolve(here, process.env.BIRO_DB || "biro.sqlite"));
       const userRouter = createUserRouter(
         pool,
         Date.now,
         adminEmail,
+        play.trophies,
       );
       const adminRouter = createAdminRouter({
+        bots: play.bots,
+        trophies: play.trophies,
         pool,
         adminEmail,
       });
 
       // Each API feature is mounted from its own route module.
-      app.use("/api/play", createPlayRouter(
-        process.env.BIRO_DB || path.join(here, "biro.sqlite"),
-      ));
+      mountPlay(app, play, userRouter);
       app.use("/api/auth", authRouter);
       app.use("/api/users", userRouter);
       app.use("/api/admin", adminRouter);

@@ -12,7 +12,7 @@ function passwordMatches(password, stored) {
   return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 }
 
-function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
+function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amlight@gmail.com" }) {
   const adminRouter = express.Router();
 
   // POST /api/admin/auth/login
@@ -43,6 +43,17 @@ function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
     }
   });
 
+  adminRouter.post("/biro-players", async (req,res) => {
+    const admin = await requireAdminSession(req, pool, adminEmail);
+    if (!admin) return res.status(401).json({ error: "Admin sign-in required" });
+    try {
+      return res.json({ bots: bots.save(req.body || {}) });
+    } catch (error) {
+      if (error.code) return res.status(500).json({ error: "Could not save Biro player" });
+      return res.status(400).json({ error: error.message });
+    }
+  });
+
   // GET /api/admin/dashboard
   adminRouter.get("/dashboard", async (req, res) => {
     try {
@@ -70,7 +81,8 @@ function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
           attendanceToday: Number(attendance.total),
           activeSessions: Number(sessions.total),
         },
-        recentUsers,
+        bots: bots?.list() ?? [],
+        recentUsers: recentUsers.map(user => ({ ...user, trophies: trophies(user.id) })),
       });
     } catch (error) {
       console.error("Admin dashboard failed", error);
@@ -95,7 +107,7 @@ function createAdminRouter({ pool, adminEmail = "8amlight@gmail.com" }) {
          ORDER BY u.created_at DESC LIMIT 50`,
         [query, pattern, pattern],
       );
-      return res.json({ users });
+      return res.json({ users: users.map(user => ({ ...user, trophies: trophies(user.id) })) });
     } catch (error) {
       console.error("Admin user search failed", error);
       return res.status(500).json({ error: "Player directory is temporarily unavailable" });

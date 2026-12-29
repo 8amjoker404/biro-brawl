@@ -105,9 +105,9 @@ export default function useTable({
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const advance = fixedClock(performance.now());
     const length = movie.frames.length;
-    const intermission = !movie.replay && movie.state.winner == null &&
-      (movie.roundWinner != null || movie.doubleKnockout);
-    const end = length + (intermission ? 48 : 0);
+    const intermission = movie.review ? 240 : movie.doubleKnockout ? 120 :
+      !movie.replay && movie.state.winner == null && movie.roundWinner != null ? 48 : 0;
+    const end = length + intermission;
     let id;
     function tick(now) {
       const playing = cursor.current < length;

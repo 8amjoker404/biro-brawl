@@ -1,3 +1,8 @@
 .env
 node_modules/
 *.sqlite
+
+# Local database exports can contain account and session records.
+migrations/sql/*.sql
+.DS_Store
+*.sqlite-*

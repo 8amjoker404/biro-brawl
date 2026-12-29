@@ -18,11 +18,19 @@ Open the Vite address, usually http://localhost:5173. The API runs at http://loc
 
 ## Online duels
 
-The server pairs the first two waiting sessions in the same queue. Ranked uses identical stock pens and updates Elo from 1000 with K = 32. Casual uses the selected base pen and leaves ratings alone. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
+The server pairs the first two waiting sessions in the same queue. Ranked requires sign-in and uses identical stock pens. A win earns 10 trophies and a loss costs up to 5, with a minimum balance of zero. The leaderboard sorts by trophies, then ranked wins and name. Elo is retained internally for compatibility. Casual uses each player’s selected base pen and leaves trophies unchanged. The server checks the match ID, shot sequence, turn, strike location and power, then runs the shared simulation. A turn expires after 90 seconds. Leaving forfeits a live duel. Loss of contact for 30 seconds also forfeits.
 
 VS Friends offers same-screen turns or an invite link for two devices. Invite URLs carry a six-character room code and a rule ID, such as `/?join=GGNMKM&r=firstblood`. Rooms support Straight Fight, Extreme Rules, Squad Battle, and First Blood; waiting rooms expire after five minutes of host inactivity and all invite rooms expire after one hour. Invite rooms are held in backend memory, so restarting the backend ends them.
 
-Players can continue as guests or sign in with Google. Google profile, revocable sessions, cloud saves, and signed-in attendance are stored in MySQL. The `users` router serves the profile and saved game state, daily claims, story reset, and logout. Google accounts whose email matches `ADMIN_EMAIL` can open the admin dashboard. Guest match ratings, queues, and attendance use the guest game service and reset when its process restarts. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background.
+Players can continue as guests or sign in with Google. Google profile, revocable sessions, cloud saves, and signed-in attendance are stored in MySQL. The `users` router serves the profile and saved game state, daily claims, story reset, and logout. Google accounts whose email matches `ADMIN_EMAIL` can open the admin dashboard. The online store uses SQLite at BIRO_DB, resolved relative to backend. Mount it on persistent storage. Queues, active duels and invite rooms are in memory and require a single game server. Completed matches, guest attendance, trophies and Biro player training persist across restarts. Signed-in competition records use the verified MySQL user ID. Browser saves cannot set the standings. Game progress is saved locally first; signed-in players sync save snapshots to MySQL in the background.
+
+## Database setup and Biro players
+
+For a fresh default MySQL installation, apply the numbered SQL files in backend/migrations in order, 001 through 004. The API applies backend/migrations/sqlite/online.sql to the separate SQLite game database at startup. With Node 24, run npm run db:check in backend after the API starts to verify both databases. Run npm test there for isolated HTTP and persistence checks. Keep local database exports private.
+
+In the admin dashboard, open Biro players to add an opponent or select an existing card to change its name, portrait, Casual pen, playing style and availability. Tunde Bello, Amaka Okafor and Zainab Musa start with zero trophies. After eight seconds without a human opponent, public queues can match an available Biro player near the waiting player’s trophy count. Private invites always require a human opponent. To test only human matchmaking, turn off all Biro players.
+
+Each Biro player records wins and games by strategy after matches in which it took a shot. The planner balances its preferred style with successful alternatives and increases its search depth after 8 and 30 training matches. Changes to active profiles apply on future pairings. Trophies only change in Ranked.
 
 ## Daily attendance and story
 

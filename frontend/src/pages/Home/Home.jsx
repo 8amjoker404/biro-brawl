@@ -29,6 +29,9 @@ export default function Home({ d, go, story }) {
             </small>
           </span>
         </button>
+        <button className="boardLink" aria-label="Leaderboard" onClick={() => go("Leaderboard")}>
+          <Trophy size={19} /> <span>Leaderboard</span>
+        </button>
         <button aria-label="Settings" onClick={() => go("Settings")}>
           <Settings />
         </button>

@@ -65,7 +65,7 @@ export default function MatchDialog({
           <span>{player.name}</span><strong>{info.score.join(" – ")}</strong><span>{rival.name}</span>
         </div>
       ) : <p>{online?.reason || summary}</p>}
-      {online && !online.watching && <p>Rating {online.rating}</p>}
+      {online && !online.watching && <p>{online.trophies} trophies {online.kind === "Ranked" && `(${online.trophyChange > 0 ? "+" : ""}${online.trophyChange})`}</p>}
       {info.showMarkers && !neutral && <p>{name(winner)} wins</p>}
       <div className="resultsGrid">
         <div><span>Player</span><span>Flicks</span><span>Hits</span><span>Knockouts</span></div>

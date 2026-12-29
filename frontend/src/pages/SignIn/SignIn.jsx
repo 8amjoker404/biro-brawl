@@ -34,8 +34,10 @@ export default function SignIn() {
   }
 
   function finishAdminLogin(data) {
-    localStorage.setItem("biroAuthToken", data.token);
-    localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    if (data.user) {
+      localStorage.setItem("biroAuthToken", data.token);
+      localStorage.setItem("biroAuthUser", JSON.stringify(data.user));
+    }
     localStorage.setItem("biroAdminToken", data.token);
     localStorage.setItem("biroAdmin", JSON.stringify(data.admin));
     window.location.assign("/lia/admin-dashboard");

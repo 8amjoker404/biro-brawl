@@ -10,6 +10,7 @@ export const venues = [
     light: 0xffe2b5,
     sky: 0xffeed2,
     rough: 0.53,
+    key: 1.84, fill: 1.21, reflections: 0.47,
     tip: "A balanced desk for learning the flick.",
   },
   {
@@ -21,6 +22,7 @@ export const venues = [
     light: 0xffd094,
     sky: 0xffe2b2,
     rough: 0.25,
+    key: 1.53, fill: 1.23, reflections: 0.48,
     tip: "Ease off the power. The polished grain carries a long shot.",
   },
   {
@@ -32,6 +34,7 @@ export const venues = [
     light: 0xe4f4ff,
     sky: 0xc7e0f4,
     rough: 0.86,
+    key: 1.53, fill: 1.17, reflections: 0.44,
     tip: "Short slides reward a strong hit through the center.",
   },
   {
@@ -43,6 +46,7 @@ export const venues = [
     light: 0xffead8,
     sky: 0xb9cffb,
     rough: 0.4,
+    key: 1.82, fill: 1.34, reflections: 0.51,
     tip: "Slightly faster than oak. Try a glancing hit.",
   },
   {
@@ -54,6 +58,7 @@ export const venues = [
     light: 0xfff7d6,
     sky: 0xd6fffa,
     rough: 0.18,
+    key: 1.43, fill: 1.14, reflections: 0.34,
     tip: "The fastest table. Try a half-power opener.",
   },
   {
@@ -65,6 +70,7 @@ export const venues = [
     light: 0xd7eaff,
     sky: 0xc5caff,
     rough: 0.96,
+    key: 1.6, fill: 1.68, reflections: 0.63,
     tip: "High grip stops long slides. Close the gap before striking.",
   },
 ];

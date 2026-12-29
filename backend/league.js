@@ -2,15 +2,6 @@ import { randomUUID } from "node:crypto";
 
 // Session tokens are private. Public lists and shared highlights never expose them.
 export function leagueStore(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS competitors(token TEXT PRIMARY KEY, name TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS duels(
-      id TEXT PRIMARY KEY, a TEXT, b TEXT, at INTEGER, kind TEXT, friends INTEGER,
-      winner INTEGER, names TEXT, recording TEXT, share TEXT UNIQUE
-    );
-    CREATE INDEX IF NOT EXISTS player_a ON duels(a,at);
-    CREATE INDEX IF NOT EXISTS player_b ON duels(b,at);
-  `);
   function save(m) {
     const [a, b] = m.players;
     for (const p of m.players)
@@ -39,11 +30,11 @@ export function leagueStore(db) {
   function board(token, friends) {
     return db
       .prepare(
-        `SELECT name, rating, c.token=? AS me
-      FROM competitors c JOIN ratings r ON r.token=c.token
+        `SELECT COALESCE(b.name,c.name) AS name, s.trophies, s.wins, s.losses, c.token=? AS me
+      FROM competitors c JOIN standings s USING(token) LEFT JOIN biro_players b USING(token)
       WHERE ?=0 OR c.token=? OR c.token IN (
         SELECT b FROM duels WHERE a=? AND friends=1 UNION SELECT a FROM duels WHERE b=? AND friends=1
-      ) ORDER BY rating DESC,name LIMIT 100`,
+      ) ORDER BY s.trophies DESC,s.wins DESC,name,c.token LIMIT 100`,
       )
       .all(token, Number(friends), token, token, token);
   }
