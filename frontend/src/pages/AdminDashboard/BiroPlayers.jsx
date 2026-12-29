@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { face } from "../../data/catalog";
 import { models } from "../../data/pens";
-import { saveBiroPlayer, errorMessage } from "../../lib/auth";
+import { deleteBiroPlayer, saveBiroPlayer, errorMessage } from "../../lib/auth";
 import "./BiroPlayers.css";
 
 const styles = ["Attacker", "Defender", "All-rounder"];
@@ -12,6 +12,21 @@ export default function BiroPlayers({ token, players, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const change = patch => setDraft(previous => ({ ...previous, ...patch }));
+  async function remove() {
+    const current = players.find(p => p.token === draft.token);
+    if (!current || !window.confirm("Delete "+current.name+" and their trophies and training? Recorded matches will be kept.")) return;
+    setBusy(true);
+    try {
+      const { bots } = await deleteBiroPlayer(token,current.token);
+      onSaved(bots);
+      setDraft(blank);
+      report(current.name+" deleted.");
+    } catch (error) {
+      report(errorMessage(error,"Unable to delete player"));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -69,6 +84,7 @@ export default function BiroPlayers({ token, players, onSaved }) {
         </div>
         <button disabled={busy || !draft.name.trim()}>{draft.token ? "Save changes" : "Add Biro player"}</button>
         {draft.token && <button type="button" disabled={busy} onClick={() => setDraft(blank)}>Cancel</button>}
+        {draft.token && <button type="button" disabled={busy} onClick={remove} style={{color:"#ff9a82"}}>Delete player</button>}
         <p role="status">{message}</p>
       </form>
     </section>

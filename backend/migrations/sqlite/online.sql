@@ -31,7 +31,12 @@ CREATE TABLE IF NOT EXISTS biro_training(
   games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(token,strategy)
 );
-INSERT OR IGNORE INTO ratings VALUES ('bot:1',1000),('bot:2',1000),('bot:3',1000);
-INSERT OR IGNORE INTO biro_players(token,name,pen,avatar,style) VALUES
-  ('bot:1','Tunde Bello',4,2,0),('bot:2','Amaka Okafor',1,5,1),('bot:3','Zainab Musa',3,8,2);
+CREATE TABLE IF NOT EXISTS online_intro(token TEXT PRIMARY KEY,seen_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS online_migrations(version INTEGER PRIMARY KEY);
+INSERT OR IGNORE INTO ratings SELECT * FROM (VALUES ('bot:1',1000),('bot:2',1000),('bot:3',1000))
+  WHERE NOT EXISTS(SELECT 1 FROM online_migrations WHERE version=5);
+INSERT OR IGNORE INTO biro_players(token,name,pen,avatar,style) SELECT * FROM (VALUES
+  ('bot:1','Tunde Bello',4,2,0),('bot:2','Amaka Okafor',1,5,1),('bot:3','Zainab Musa',3,8,2))
+  WHERE NOT EXISTS(SELECT 1 FROM online_migrations WHERE version=5);
 INSERT OR IGNORE INTO standings(token) SELECT token FROM ratings;
+INSERT OR IGNORE INTO online_migrations VALUES(5);

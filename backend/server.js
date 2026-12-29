@@ -6,6 +6,7 @@ import { createPlayRouter } from "./routes/play.routes.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createAdminRouter } from "./routes/admin.routes.js";
 import { createUserRouter } from "./routes/user.routes.js";
+import { migrateOnline } from "./db/online.js";
 import { createPool } from "./db/pool.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -55,7 +56,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const origin = req.headers.origin;
     if (origin && allowedOrigins.has(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
       res.setHeader("Access-Control-Max-Age", "600");
       res.setHeader("Vary", "Origin");
@@ -69,14 +70,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
   createPool()
-    .then((pool) => {
+    .then(async (pool) => {
+      await migrateOnline(pool);
       const adminEmail = process.env.ADMIN_EMAIL || "8amlight@gmail.com";
       const authRouter = createAuthRouter({
         pool,
         googleClientId: process.env.GOOGLE_CLIENT_ID,
         adminEmail,
       });
-      const play = createPlayRouter(path.resolve(here, process.env.BIRO_DB || "biro.sqlite"));
+      const play = createPlayRouter(pool);
       const userRouter = createUserRouter(
         pool,
         Date.now,

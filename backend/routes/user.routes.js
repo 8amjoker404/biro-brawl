@@ -112,7 +112,7 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
       if (typeof save === "string") save = JSON.parse(save);
       return res.json({
         user: req.user,
-        trophies: trophies(req.user.id),
+        trophies: await trophies(req.user.id),
         isAdmin: Boolean(adminEmail && req.user.email.toLowerCase() === adminEmail.toLowerCase()),
         save,
         attendance: await attendance(req.user.id, false),

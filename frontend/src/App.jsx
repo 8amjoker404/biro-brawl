@@ -76,6 +76,7 @@ export default function App() {
 
 function GameApp() {
   const [sceneReady, setSceneReady] = useState(false);
+  const [cinema, setCinema] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
   const [fullScreen, setFullScreen] = useState(Boolean(document.fullscreenElement));
@@ -531,7 +532,7 @@ function GameApp() {
         if (!film && d.sound && e.target.closest("button")) penSound("button");
       }}
     >
-      <Soundscape music={d.music} atmosphere={d.atmosphere} />
+      <Soundscape music={!cinema && d.music} atmosphere={!cinema && d.atmosphere} />
       <Suspense fallback={null}><Room
         direction={isMarket ? marketDirection : 1}
         quality={d.quality || "Auto"}
@@ -692,7 +693,7 @@ function GameApp() {
           <ModeSelect setSetupView={setSetupView} initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
       {page === "Leaderboard" && <League {...matchProps} back={home} />}
-      {page === "Online" && <Online {...matchProps} home={home} />}
+      {page === "Online" && <Online {...matchProps} setCinema={setCinema} home={home} />}
       {page === "Friends" && (
         <Friends {...matchProps} onBack={closeFriends} />
       )}

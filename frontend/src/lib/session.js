@@ -7,7 +7,7 @@ export async function send(body) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(auth && { Authorization: "Bearer " + auth }) },
       body: JSON.stringify({ ...body, token: localStorage.getItem("biroSession") }),
-      keepalive: body.action === "leave",
+      keepalive: body.action === "leave" || body.action === "introSeen",
     });
   let r = await request();
   let data = await r.json();

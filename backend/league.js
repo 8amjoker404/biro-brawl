@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 
 // Session tokens are private. Public lists and shared highlights never expose them.
 export function leagueStore(db) {
-  function save(m) {
+  async function save(tx,m) {
     const [a, b] = m.players;
     for (const p of m.players)
-      db.prepare("INSERT OR REPLACE INTO competitors VALUES(?,?)").run(
+      await tx.run("REPLACE INTO competitors(token,name) VALUES(?,?)",
         p.token,
         p.name,
       );
-    db.prepare("INSERT INTO duels VALUES(?,?,?,?,?,?,?,?,?,NULL)").run(
+    await tx.run("INSERT INTO duels VALUES(?,?,?,?,?,?,?,?,?,NULL)",
       m.id,
       a.token,
       b.token,
@@ -28,32 +28,26 @@ export function leagueStore(db) {
     );
   }
   function board(token, friends) {
-    return db
-      .prepare(
+    return db.all(
         `SELECT COALESCE(b.name,c.name) AS name, s.trophies, s.wins, s.losses, c.token=? AS me
       FROM competitors c JOIN standings s USING(token) LEFT JOIN biro_players b USING(token)
       WHERE ?=0 OR c.token=? OR c.token IN (
         SELECT b FROM duels WHERE a=? AND friends=1 UNION SELECT a FROM duels WHERE b=? AND friends=1
       ) ORDER BY s.trophies DESC,s.wins DESC,name,c.token LIMIT 100`,
-      )
-      .all(token, Number(friends), token, token, token);
+      token, Number(friends), token, token, token);
   }
-  function history(token) {
-    return db
-      .prepare(
+  async function history(token) {
+    return (await db.all(
         `SELECT id, at, kind, names, winner, b=? AS seat FROM duels
       WHERE a=? OR b=? ORDER BY at DESC LIMIT 40`,
-      )
-      .all(token, token, token)
+      token, token, token))
       .map((row) => ({ ...row, names: JSON.parse(row.names) }));
   }
-  function recording(token, input) {
+  async function recording(token, input) {
     const shared = input.action === "highlight";
     const row = shared
-      ? db.prepare("SELECT * FROM duels WHERE share=?").get(input.share)
-      : db
-          .prepare("SELECT * FROM duels WHERE id=? AND (a=? OR b=?)")
-          .get(input.id, token, token);
+      ? await db.get("SELECT * FROM duels WHERE share=?",input.share)
+      : await db.get("SELECT * FROM duels WHERE id=? AND (a=? OR b=?)",input.id, token, token);
     if (!row) throw Error("Replay unavailable");
     const { initial, moves, final, reason, highlight } = JSON.parse(
       row.recording,
@@ -62,7 +56,7 @@ export function leagueStore(db) {
       if (!highlight) throw Error("No flick to share");
       const key = row.share || randomUUID();
       if (!row.share)
-        db.prepare("UPDATE duels SET share=? WHERE id=?").run(key, row.id);
+        await db.run("UPDATE duels SET share=? WHERE id=?",key, row.id);
       return { share: key };
     }
     if (shared) {

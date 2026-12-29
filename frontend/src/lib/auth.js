@@ -23,6 +23,13 @@ export async function loadAdminDashboard(token) {
   return data;
 }
 
+export async function deleteBiroPlayer(token, id) {
+  const { data } = await api.delete("/api/admin/biro-players/" + encodeURIComponent(id), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+}
+
 export async function saveBiroPlayer(token, player) {
   const { data } = await api.post("/api/admin/biro-players", player, {
     headers: { Authorization: `Bearer ${token}` },

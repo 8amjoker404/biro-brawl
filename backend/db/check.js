@@ -1,4 +1,3 @@
-import { DatabaseSync } from "node:sqlite";
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
@@ -13,8 +12,7 @@ const mysqlTables = {
   admins:"id email password_hash created_at",
   user_saves:"user_id save_data updated_at",
   user_attendance:"user_id day slot reward created_at",
-};
-const sqliteTables = {
+  online_intro:"token seen_at", online_migrations:"version",
   ratings:"token rating", competitors:"token name", attendance:"token day slot reward",
   duels:"id a b at kind friends winner names recording share",
   standings:"token trophies wins losses",
@@ -35,17 +33,8 @@ try {
     const [rows] = await mysqlDb.query("SHOW COLUMNS FROM ??",[table]);
     checkColumns(table,cols,rows.map(r=>r.Field));
   }
-  console.log("MySQL account schema passed");
+  const [players] = await mysqlDb.query("SELECT name, trophies, wins, losses, enabled FROM biro_players JOIN standings USING(token)");
+  console.log("MySQL account and competition schema passed", players);
 } finally {
   await mysqlDb.end();
-}
-const db = new DatabaseSync(resolve(root,env.BIRO_DB || "biro.sqlite"),{readOnly:true});
-try {
-  for (const [table,cols] of Object.entries(sqliteTables))
-    checkColumns(table,cols,db.prepare("SELECT name FROM pragma_table_info(?)").all(table).map(r=>r.name));
-  if (db.prepare("PRAGMA foreign_key_check").get() || db.prepare("PRAGMA quick_check").get().quick_check !== "ok")
-    throw Error("SQLite integrity check failed");
-  console.log("Online schema and integrity passed",db.prepare("SELECT COUNT(*) AS players, SUM(enabled) AS active FROM biro_players").get());
-} finally {
-  db.close();
 }

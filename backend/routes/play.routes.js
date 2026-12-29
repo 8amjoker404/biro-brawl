@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { onlineStore } from "../db/online.js";
 import { biroPlayers } from "../biroPlayers.js";
 import { leagueStore } from "../league.js";
 import { venues } from "../../frontend/src/data/venues.js";
@@ -6,8 +6,7 @@ import { emojis, lines } from "../../frontend/src/game/reactions.js";
 import { models } from "../../frontend/src/data/pens.js";
 import express from "express";
 import { randomUUID, randomInt } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
-import attendance from "../attendance.js";
+import { guestAttendance } from "../attendance.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import {
   choose,
@@ -22,8 +21,14 @@ function createPlayRouter(
   file = ":memory:",
   clock = Date.now,
 ) {
-  const db = new DatabaseSync(file);
-  db.exec(readFileSync(new URL("../migrations/sqlite/online.sql", import.meta.url), "utf8"));
+  const db = onlineStore(file);
+  // Keep turns, timeout processing and admin mutations in order across async SQL calls.
+  let pending = Promise.resolve();
+  function serial(work) {
+    const task = pending.then(work);
+    pending = task.catch(() => {});
+    return task;
+  }
   const league = leagueStore(db);
   function safeMods(mods, kit) {
     return Object.fromEntries(kit.map(id => {
@@ -37,26 +42,26 @@ function createPlayRouter(
       return [id,clean];
     }));
   }
-  function begin(m) {
+  async function begin(m) {
     m.initial = structuredClone(m.state);
     m.moves = [];
     m.requests = [false,false];
     m.players.forEach(q => { q.match = m; });
-    for (const q of m.players) if (q.bot) Object.assign(q, bots.plan(q));
+    for (const q of m.players) if (q.bot) Object.assign(q, await bots.plan(q));
     schedule(m);
     return m;
   }
-  const register = attendance(db, clock);
-  const find = db.prepare("SELECT rating FROM ratings WHERE token=?"),
-    update = db.prepare("UPDATE ratings SET rating=? WHERE token=?");
+  const accountFor = token => db.get("SELECT rating,trophies FROM ratings JOIN standings USING(token) WHERE token=?",token);
+  async function createAccount(token) {
+    await db.transaction(async tx => {
+      await tx.run(`${tx.insert} INTO ratings VALUES(?,1000)`,token);
+      await tx.run(`${tx.insert} INTO standings(token) VALUES(?)`,token);
+    });
+  }
   const players = new Map(),
     waiting = new Map(),
     invites = new Map();
   const bots = biroPlayers(db, players);
-  const readStanding = db.prepare("SELECT trophies FROM standings WHERE token=?");
-  const trophies = token => readStanding.get(token)?.trophies ?? 0;
-  const createAccount = db.prepare("INSERT OR IGNORE INTO ratings VALUES(?,1000)");
-  const createStanding = db.prepare("INSERT OR IGNORE INTO standings(token) VALUES(?)");
   const inviteRules = new Map(
     friendModes.map((rule) => [rule.id, rule]),
   );
@@ -73,10 +78,10 @@ function createPlayRouter(
     const kit = [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 0 && id < models.length))].slice(0, 3);
     return kit.length ? kit : [fallback];
   }
-  function player(token, rating) {
+  function player(token, account) {
     let p = players.get(token);
     if (!p) {
-      p = { token, rating };
+      p = { token, ...account };
       players.set(token, p);
     }
     p.seen = clock();
@@ -91,7 +96,7 @@ function createPlayRouter(
       kind: match.kind,
       names: match.players.map((q) => q.name),
       rating: p.rating,
-      trophies: trophies(p.token),
+      trophies: p.trophies,
       trophyChange: match.changes?.[match.players.indexOf(p)] ?? 0,
       avatars: match.players.map(q => q.avatar ?? null),
       state: match.state,
@@ -102,7 +107,7 @@ function createPlayRouter(
       inviteCode: match.inviteCode,
     };
   }
-  function settle(match, winner, reason) {
+  async function settle(match, winner, reason) {
     if (match.final) return;
     match.state.winner = winner;
     match.reason = reason;
@@ -113,37 +118,32 @@ function createPlayRouter(
         ((winner === 0 ? 1 : 0) -
           1 / (1 + 10 ** ((b.rating - a.rating) / 400))),
     );
-    db.exec("BEGIN");
-    try {
-      if (ranked) {
-        update.run(a.rating + change, a.token);
-        update.run(b.rating - change, b.token);
-        match.changes = match.players.map((q, seat) => {
-          const won = winner === seat;
-          const delta = won ? 10 : -Math.min(5, trophies(q.token));
-          db.prepare("UPDATE standings SET trophies=trophies+?,wins=wins+?,losses=losses+? WHERE token=?")
-            .run(delta, Number(won), Number(!won), q.token);
-          return delta;
-        });
+    const changes = match.players.map((q,seat) => !ranked ? 0 :
+      seat === winner ? 10 : -Math.min(5,q.trophies));
+    await db.transaction(async tx => {
+      await league.save(tx,match);
+      for (const [seat,q] of match.players.entries()) {
+        if (ranked) {
+          await tx.run("UPDATE ratings SET rating=? WHERE token=?",q.rating+(seat===0 ? change : -change),q.token);
+          await tx.run("UPDATE standings SET trophies=trophies+?,wins=wins+?,losses=losses+? WHERE token=?",
+            changes[seat],Number(seat===winner),Number(seat!==winner),q.token);
+        }
+        if (q.bot && match.state.stats[seat].shots) await bots.train(tx,q,seat===winner);
       }
-      for (const [seat,q] of match.players.entries())
-        if (q.bot && match.state.stats[seat].shots) bots.train(q, seat === winner);
-      league.save(match);
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+    });
+    match.changes = changes;
+    a.trophies += changes[0];
+    b.trophies += changes[1];
     match.final = true;
     if (ranked) {
       a.rating += change;
       b.rating -= change;
     }
   }
-  function pair(q,p,kind,now) {
+  async function pair(q,p,kind,now) {
     waiting.delete(kind);
     const ranked = kind === "Ranked";
-    begin({
+    await begin({
       id: randomUUID(), players: [q,p], kind, reactions: [null,null], until: now+90000,
       state: start({ kit: [ranked ? 0 : q.pen], foe: ranked ? 0 : p.pen, first: randomInt(2) }),
     });
@@ -151,25 +151,25 @@ function createPlayRouter(
   function schedule(m) {
     m.botAt = m.players[m.state.turn]?.bot ? clock()+2200+randomInt(1200) : null;
   }
-  function flick(m, shot) {
+  async function flick(m, shot) {
     const result = playTurn(m.state, shot);
     m.highlight = { initial:m.state, shot:result.shot };
     m.moves.push(result.shot);
     m.state = result.state;
     m.last = result.shot;
     m.until = clock()+90000;
-    if (m.state.winner !== null) settle(m, m.state.winner, "Full time");
+    if (m.state.winner !== null) await settle(m, m.state.winner, "Full time");
     else schedule(m);
   }
-  function clean(now) {
+  async function clean(now) {
     for (const [kind,q] of waiting) {
       if (now-q.seen > 10000) waiting.delete(kind);
       else if (now-q.joined >= 8000 && now-q.seen < 4000) {
-        const row = bots.select(trophies(q.token));
+        const row = await bots.select(q.trophies);
         if (!row) continue;
-        const bot = player(row.token,find.get(row.token).rating);
+        const bot = player(row.token,await accountFor(row.token));
         Object.assign(bot,{bot:true,name:row.name,style:row.style,avatar:row.avatar,pen:row.pen});
-        pair(q,bot,kind,now);
+        await pair(q,bot,kind,now);
       }
     }
     for (const [key, p] of players) {
@@ -177,7 +177,7 @@ function createPlayRouter(
       if (p.match && !p.match.final) {
         const m = p.match;
         if (now - p.seen > 30000 && !m.inviteCode)
-          settle(m, 1 - m.players.indexOf(p), "Disconnected");
+          await settle(m, 1 - m.players.indexOf(p), "Disconnected");
         else if (now > m.until) {
           if (m.inviteCode) {
             const timedOut = m.state.turn;
@@ -185,13 +185,13 @@ function createPlayRouter(
             m.state = skipTurn(m.state).state;
             m.last = { timeout: true, player: timedOut, serial: m.state.serial };
             m.until = now + 90000;
-            if (m.state.winner !== null) settle(m, m.state.winner, "Turn limit reached");
-          } else settle(m, 1 - m.state.turn, "Turn expired");
+            if (m.state.winner !== null) await settle(m, m.state.winner, "Turn limit reached");
+          } else await settle(m, 1 - m.state.turn, "Turn expired");
         } else if (m.botAt && now >= m.botAt) {
           const bot = m.players[m.state.turn];
           const shot = choose({ ...m.state, level: bot.level }, m.state.turn, bot.strategy,
             Math.random, { limit: 3 + 2*bot.level, counterChecks: false });
-          flick(m,shot);
+          await flick(m,shot);
         }
       }
       if (now - p.seen > 10000 && waiting.get(p.kind) === p)
@@ -204,32 +204,39 @@ function createPlayRouter(
         (!room.match && now - room.players[0].seen > 300000)
       ) invites.delete(code);
   }
-  const timer = setInterval(() => clean(clock()), 2000);
+  const timer = setInterval(() => serial(() => clean(clock())).catch(error =>
+    console.error("Online match tick failed", error.code || error.message)), 2000);
   timer.unref();
-  function handle(input, user) {
+  async function handle(input, user) {
     const token = user ? "account:"+user.id : input.token;
     const { action, kind } = input,
       now = clock();
-    clean(now);
+    await clean(now);
     if (action === "register") {
       const id = randomUUID();
-      createAccount.run(id);
-      createStanding.run(id);
-      return { token: id, rating: 1000 };
-    }
-    if (user && !readStanding.get(token)) {
-      createAccount.run(token);
-      createStanding.run(token);
+      await createAccount(id);
+      return { token:id,rating:1000,trophies:0 };
     }
     if (!user && (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)))
       throw Error("Invalid login");
-    const account = find.get(token);
+    let account = players.get(token) || await accountFor(token);
+    if (!account && user) {
+      await createAccount(token);
+      account = await accountFor(token);
+    }
     if (!account) throw Error("Unknown login");
     if (action === "attendance" || action === "claimAttendance")
-      return register(token, action === "claimAttendance", input.day);
-    const p = player(token, account.rating);
-    if (action === "board") return { rows:league.board(token, input.friends === true) };
-    if (action === "history") return { rows:league.history(token) };
+      return guestAttendance(db,clock,token,action==="claimAttendance",input.day);
+    const p = player(token,account);
+    if (action === "introSeen") {
+      await db.run(`${db.insert} INTO online_intro(token,seen_at) VALUES(?,?)`,token,now);
+      p.introSeen=true;
+      return {introSeen:true};
+    }
+    if (action === "status" && p.introSeen == null)
+      p.introSeen = Boolean(await db.get("SELECT token FROM online_intro WHERE token=?",token));
+    if (action === "board") return { rows:await league.board(token,input.friends===true) };
+    if (action === "history") return { rows:await league.history(token) };
     if (["replay","share","highlight"].includes(action)) return league.recording(token,input);
     if (action === "live" || action === "watch") {
       const matches = [...new Set([...players.values()].map(q => q.match).filter(m => m && !m.inviteCode))];
@@ -246,7 +253,7 @@ function createPlayRouter(
         throw Error("Rematch unavailable");
       const bot = old.players.find(q => q.bot);
       if (bot) {
-        const profile = bots.list().find(row => row.token === bot.token && row.enabled);
+        const profile = (await bots.list()).find(row => row.token === bot.token && row.enabled);
         if (!profile) throw Error("Rematch unavailable");
         old.requests[old.players.indexOf(bot)] = true;
       }
@@ -254,7 +261,7 @@ function createPlayRouter(
       if (!old.requests.every(Boolean)) return matchInfo(old,p,now);
       const state = structuredClone(old.initial);
       state.turn = state.first = 1 - state.first;
-      const next = begin({ id:randomUUID(), previous:old.id, kind:old.kind, players:old.players,
+      const next = await begin({ id:randomUUID(), previous:old.id, kind:old.kind, players:old.players,
         state, until:now+90000, inviteCode:old.inviteCode });
       const room = invites.get(old.inviteCode);
       if (room) room.match = next;
@@ -277,7 +284,7 @@ function createPlayRouter(
       p.name = name;
       p.pen = pen;
       p.inviteCode = code;
-      return { trophies: trophies(p.token), rating: p.rating, invitation: { code, rule: input.rule, label: rule.label, waiting: true, names: [name] } };
+      return { trophies: p.trophies, rating: p.rating, invitation: { code, rule: input.rule, label: rule.label, waiting: true, names: [name] } };
     }
     if (action === "joinInvite") {
       const code = String(input.code || "").toUpperCase();
@@ -323,14 +330,14 @@ function createPlayRouter(
           first: randomInt(2),
         }),
       };
-      room.match = begin(match);
+      room.match = await begin(match);
       room.players.forEach((q) => { q.match = match; q.inviteCode = code; });
       return matchInfo(match, p, now);
     }
     if (action === "leave") {
       if (waiting.get(p.kind) === p) waiting.delete(p.kind);
       if (p.match && !p.match.final)
-        settle(p.match, 1 - p.match.players.indexOf(p), "Forfeit");
+        await settle(p.match, 1 - p.match.players.indexOf(p), "Forfeit");
       if (p.inviteCode) {
         const room = invites.get(p.inviteCode);
         if (room && !room.match) invites.delete(p.inviteCode);
@@ -338,7 +345,7 @@ function createPlayRouter(
       }
       const completed = p.match && matchInfo(p.match,p,now);
       p.match = null;
-      return { trophies: trophies(p.token), rating: p.rating, completed };
+      return { trophies: p.trophies, rating: p.rating, completed };
     }
     if (action === "join" && (!p.match || p.match.final)) {
       if (!["Ranked", "Casual"].includes(kind)) throw Error("Unknown queue");
@@ -358,14 +365,14 @@ function createPlayRouter(
       if (!q) {
         p.joined = now;
         waiting.set(kind,p);
-      } else pair(q,p,kind,now);
+      } else await pair(q,p,kind,now);
     }
     const m = p.match;
     if (!m) {
       if (action === "shoot") throw Error("Shot rejected");
       const room = p.inviteCode && invites.get(p.inviteCode);
-      if (room) return { trophies: trophies(p.token), rating: p.rating, invitation: { code: room.code, rule: room.rule, label: room.label, waiting: !room.match, names: room.players.map((q) => q.name) } };
-      return { trophies: trophies(p.token), rating: p.rating, queued: waiting.get(p.kind) === p };
+      if (room) return { trophies: p.trophies, rating: p.rating, invitation: { code: room.code, rule: room.rule, label: room.label, waiting: !room.match, names: room.players.map((q) => q.name) } };
+      return { trophies: p.trophies, rating: p.rating, introSeen: p.introSeen, queued: waiting.get(p.kind) === p };
     }
     const seat = m.players.indexOf(p);
     if (action === "react") {
@@ -385,7 +392,7 @@ function createPlayRouter(
       )
         throw Error("Shot rejected");
       const { index, angle, offset, power } = input.shot;
-      flick(m,{index,angle,offset,power});
+      await flick(m,{index,angle,offset,power});
     }
     return matchInfo(m, p, now);
   }
@@ -414,11 +421,11 @@ function createPlayRouter(
   router.post("/", (req, res, next) => {
     if (req.body?.action === "register") return limitGuestRegistration(req, res, next);
     return next();
-  }, (req, res) => {
+  }, async (req, res) => {
     try {
       if (Buffer.byteLength(JSON.stringify(req.body ?? null)) > 2048) return res.status(413).json({ error:"Too large" });
       if (!req.is("application/json")) throw Error("Expected JSON");
-      return res.json(handle(req.body,req.user));
+      return res.json(await serial(() => handle(req.body,req.user)));
     } catch (error) {
       return res.status(400).json({
         error: safeMessages.has(error.message) ? error.message : "Request rejected",
@@ -426,8 +433,12 @@ function createPlayRouter(
     }
   });
 
-  router.bots = bots;
-  router.trophies = id => trophies("account:"+id);
+  router.bots = {
+    list: () => serial(bots.list),
+    save: profile => serial(() => bots.save(profile)),
+    remove: token => serial(() => bots.remove(token)),
+  };
+  router.trophies = async id => (await accountFor("account:"+id))?.trophies ?? 0;
   router.close = () => {
     clearInterval(timer);
     db.close();

@@ -47,10 +47,20 @@ function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amli
     const admin = await requireAdminSession(req, pool, adminEmail);
     if (!admin) return res.status(401).json({ error: "Admin sign-in required" });
     try {
-      return res.json({ bots: bots.save(req.body || {}) });
+      return res.json({ bots: await bots.save(req.body || {}) });
     } catch (error) {
       if (error.code) return res.status(500).json({ error: "Could not save Biro player" });
       return res.status(400).json({ error: error.message });
+    }
+  });
+
+  adminRouter.delete("/biro-players/:token", async (req,res) => {
+    if (!await requireAdminSession(req,pool,adminEmail))
+      return res.status(401).json({error:"Admin sign-in required"});
+    try {
+      return res.json({ bots:await bots.remove(req.params.token) });
+    } catch (error) {
+      return res.status(error.code ? 500 : 409).json({error:error.code ? "Could not delete player" : error.message});
     }
   });
 
@@ -81,8 +91,8 @@ function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amli
           attendanceToday: Number(attendance.total),
           activeSessions: Number(sessions.total),
         },
-        bots: bots?.list() ?? [],
-        recentUsers: recentUsers.map(user => ({ ...user, trophies: trophies(user.id) })),
+        bots: await bots?.list() ?? [],
+        recentUsers: await Promise.all(recentUsers.map(async user => ({ ...user, trophies: await trophies(user.id) }))),
       });
     } catch (error) {
       console.error("Admin dashboard failed", error);
@@ -107,7 +117,7 @@ function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amli
          ORDER BY u.created_at DESC LIMIT 50`,
         [query, pattern, pattern],
       );
-      return res.json({ users: users.map(user => ({ ...user, trophies: trophies(user.id) })) });
+      return res.json({ users: await Promise.all(users.map(async user => ({ ...user, trophies: await trophies(user.id) }))) });
     } catch (error) {
       console.error("Admin user search failed", error);
       return res.status(500).json({ error: "Player directory is temporarily unavailable" });

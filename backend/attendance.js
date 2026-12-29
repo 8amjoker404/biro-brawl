@@ -30,6 +30,19 @@ export default function attendance(db, clock) {
       const grants = history
         .all(token)
         .map((row) => ({ ...row, reward: JSON.parse(row.reward) }));
+      const result = calendarFor(now, grants, claim, expectedDay);
+      if (result.granted) insert.run(token,day,result.slot,JSON.stringify(grants.at(-1).reward));
+      db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  };
+};
+
+export function calendarFor(now,grants,claim,expectedDay) {
+      const day=Math.floor(now/DAY);
       const last = grants.at(-1);
       const due = !last || last.day < day;
       const slot = !due
@@ -55,7 +68,7 @@ export default function attendance(db, clock) {
           )
         )
           reward = { coins: 75 };
-        insert.run(token, day, slot, JSON.stringify(reward));
+
         grants.push({ day, slot, reward });
       }
       const calendar = schedule.map((item, i) => {
@@ -70,7 +83,6 @@ export default function attendance(db, clock) {
           return { coins: 75 };
         return item;
       });
-      db.exec("COMMIT");
       return {
         day,
         slot,
@@ -80,9 +92,14 @@ export default function attendance(db, clock) {
         claimed: !due || granted,
         refreshIn: (day + 1) * DAY - now,
       };
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-  };
-};
+}
+
+export function guestAttendance(db,clock,token,claim,expectedDay) {
+  return db.transaction(async tx => {
+    const rows = await tx.all("SELECT day,slot,reward FROM attendance WHERE token=? ORDER BY day", token);
+    const grants = rows.map(row=>({...row,reward:JSON.parse(row.reward)}));
+    const result = calendarFor(clock(),grants,claim,expectedDay);
+    if (result.granted) await tx.run("INSERT INTO attendance VALUES(?,?,?,?)",token,result.day,result.slot,JSON.stringify(grants.at(-1).reward));
+    return result;
+  });
+}

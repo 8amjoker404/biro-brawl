@@ -46,6 +46,10 @@ try {
     for (const p of pages) await p.locator(".home").waitFor();
     console.log(kind, "reaction, turn transfer and forfeit passed");
   }
+  for (const p of pages) {
+    await p.locator(".onlineStory, [data-kind=Casual]:enabled").first().waitFor();
+    if (await p.locator(".onlineStory").count()) await p.locator(".onlineStory [data-back]").click();
+  }
   await pages[0].locator("[data-kind=Casual]").click();
   await pages[0].getByText("Cancel search").waitFor();
   await pages[1].locator("[data-kind=Casual]").click();

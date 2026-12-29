@@ -33,9 +33,9 @@ async function server(t, file = ":memory:") {
   const stop = () => { if (http.listening) { http.close(); play.close(); } };
   t.after(stop);
   async function post(auth, action, data = {}) {
-    const endpoint = action === "admin" ? "admin/biro-players" : "play";
+    const endpoint = action === "delete" ? "admin/biro-players/"+encodeURIComponent(data.token) : action === "admin" ? "admin/biro-players" : "play";
     const r = await fetch("http://127.0.0.1:"+http.address().port+"/api/"+endpoint,{
-      method:"POST", headers:{"Content-Type":"application/json",...(auth && {Authorization:"Bearer "+auth})},
+      method:action==="delete"?"DELETE":"POST", headers:{"Content-Type":"application/json",...(auth && {Authorization:"Bearer "+auth})},
       body:JSON.stringify({action,...data}),
     });
     return r.json();
@@ -80,7 +80,7 @@ test("verified accounts, human priority, trophy floor, forfeit, persistence and 
 
 test("admin roster, server-controlled turns, training, rematch and disabling matchmaking", async t => {
   const {post,tick,bots} = await server(t);
-  assert.equal(bots.list().length,3);
+  assert.equal((await bots.list()).length,3);
   const player = {name:"Kemi Ajayi",avatar:1,pen:5,style:1,enabled:true};
   assert.ok((await post("sam","admin",player)).error);
   assert.ok((await post("admin","admin",{...player,pen:-5})).error);
@@ -105,7 +105,7 @@ test("admin roster, server-controlled turns, training, rematch and disabling mat
   const live = await post("ada","watch",{id:m.id});
   assert.equal(live.state.serial,m.state.serial);
   await post("sam","leave");
-  const trained = bots.list().find(b=>b.name===player.name);
+  const trained = (await bots.list()).find(b=>b.name===player.name);
   assert.equal(trained.games,1);
   assert.equal(trained.trophies,10);
   await post("sam","join",{kind:"Casual",name:"Sam"});
@@ -149,7 +149,7 @@ test("a complete ranked Biro duel replays and retains its learned strategy acros
   assert.ok(m.state.stats[1].shots>0);
   game.stop();
   const reopened=await server(t,file);
-  const bot=reopened.bots.list().find(row=>row.name===m.names[1]);
+  const bot=(await reopened.bots.list()).find(row=>row.name===m.names[1]);
   assert.equal(bot.games,1);
   assert.equal(bot.trophies,10-m.trophies);
   const replay=await reopened.post("sam-phone","replay",{id});
@@ -157,4 +157,69 @@ test("a complete ranked Biro duel replays and retains its learned strategy acros
   assert.equal(replay.final.winner,m.state.winner);
   reopened.stop();
   rmSync(dir,{recursive:true});
+});
+
+test("first visit is account-wide and deleted starters stay deleted", async t => {
+  const dir=mkdtempSync(join(tmpdir(),"biro-intro-"));
+  const file=join(dir,"game.sqlite");
+  const first=await server(t,file);
+  assert.equal((await first.post("sam","status")).introSeen,false);
+  await first.post("sam","introSeen");
+  assert.ok((await first.post("sam","delete",{token:"bot:1"})).error);
+  assert.equal((await first.post("admin","delete",{token:"bot:1"})).bots.length,2);
+  first.stop();
+  const next=await server(t,file);
+  assert.equal((await next.post("sam-phone","status")).introSeen,true);
+  assert.equal((await next.post("ada","status")).introSeen,false);
+  assert.equal((await next.bots.list()).length,2);
+  next.stop();
+  rmSync(dir,{recursive:true});
+});
+
+test("MySQL 005 installs, plays, persists and can safely run twice", {skip:process.env.BIRO_TEST_MYSQL!=="1"}, async t => {
+  const {default:mysql}=await import("mysql2/promise");
+  const {migrateOnline}=await import("../db/online.js");
+  const e=process.env;
+  const config={host:e.MYSQL_HOST,port:e.MYSQL_PORT,user:e.MYSQL_USER,password:e.MYSQL_PASSWORD};
+  const database="biro_test_"+process.pid+"_"+Date.now();
+  const admin=await mysql.createConnection(config);
+  await admin.query("CREATE DATABASE ?? CHARACTER SET utf8mb4",[database]);
+  const db=mysql.createPool({...config,database});
+  try {
+    await migrateOnline(db);
+    const game=await server(t,db);
+    const {post,tick}=game;
+    const roster=await game.bots.list();
+    assert.equal(roster.length,3);
+    assert.ok(roster.every(b=>b.trophies===0 && !b.games));
+    assert.equal((await post("admin","delete",{token:"bot:1"})).bots.length,2);
+    await post("sam","introSeen");
+    await post("sam","join",{kind:"Ranked",name:"Sam"});
+    let m;
+    for(let i=0;i<4;i++) {tick(2000);m=await post("sam","status");}
+    assert.ok(m.id);
+    assert.ok((await post("admin","delete",{token:roster.find(b=>b.name===m.names[1]).token})).error);
+    for(let i=0;i<8 && !m.state.stats[1].shots;i++) {
+      if(!m.state.turn) await post("sam","shoot",{match:m.id,serial:m.state.serial,shot:{index:0,angle:0,power:0.1,offset:0}});
+      tick(3600);
+      m=await post("sam","status");
+    }
+    assert.ok(m.state.stats[1].shots);
+    assert.equal((await post("sam","leave")).completed.state.winner,1);
+    game.stop();
+    await migrateOnline(db);
+    const again=await server(t,db);
+    assert.equal((await again.post("sam-phone","status")).introSeen,true);
+    assert.equal((await again.post("sam","board")).rows[0].trophies,10);
+    assert.equal((await again.post("sam","history")).rows[0].id,m.id);
+    assert.equal((await again.post("sam","replay",{id:m.id})).final.winner,1);
+    const saved=await again.bots.list();
+    assert.equal(saved.length,2);
+    assert.equal(saved.find(b=>b.trophies===10).games,1);
+    again.stop();
+  }finally{
+    await db.end();
+    await admin.query("DROP DATABASE ??",[database]);
+    await admin.end();
+  }
 });
