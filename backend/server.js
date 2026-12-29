@@ -47,7 +47,7 @@ export function mountPlay(app, play, userRouter) {
   }, play);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+export function startServer() {
   const app = express();
   const allowedOrigins = new Set(
     (process.env.FRONTEND_ORIGINS || "http://localhost:5173,http://localhost:3000")
@@ -136,3 +136,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     });
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) startServer();

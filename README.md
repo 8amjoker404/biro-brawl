@@ -26,9 +26,9 @@ Players can continue as guests or sign in with Google. Google profile, revocable
 
 ## Database setup and Biro players
 
-For a new MySQL installation, apply the numbered SQL files in backend/migrations in order, 001 through 005. For an existing installation through 004, import only [005_online_competition.sql](backend/migrations/005_online_competition.sql) in biro_brawl before upgrading the API. The API also runs 005 at startup against MYSQL_DATABASE, so include the migration in the backend deployment. The migration seeds three players once. It preserves existing MySQL scores and deletions on subsequent runs. This is a fresh competition season. Legacy SQLite scores, recordings and guest receipts are left in their original file and are not imported. Keep database exports private.
+For a new MySQL installation, apply the numbered SQL files in backend/migrations in order, 001 through 006. Existing installations should apply the remaining files in order, including [005_online_competition.sql](backend/migrations/005_online_competition.sql) and [006_health_reports.sql](backend/migrations/006_health_reports.sql) as needed. Include both files in the backend deployment. The API runs them at startup against MYSQL_DATABASE. The migration seeds three players once. It preserves existing MySQL scores and deletions on subsequent runs. This is a fresh competition season. Legacy SQLite scores, recordings and guest receipts are left in their original file and are not imported. Keep database exports private.
 
-Use Node 24 and run `npm run db:check` in backend to check all 14 tables. Run `npm test` for isolated HTTP and persistence tests. `BIRO_TEST_MYSQL=1 npm test` also creates and removes a separate temporary MySQL database for migration and scoring tests. The database user needs permission to create and drop that test database.
+Use Node 24 and run `npm run db:check` in backend to check all 15 tables. Run `npm test` for isolated HTTP and persistence tests. `BIRO_TEST_MYSQL=1 npm test` also creates and removes a separate temporary MySQL database for migration and scoring tests. The database user needs permission to create and drop that test database.
 
 The online opening uses the supplied @KHYNETIC short film in frontend/public/story/online-opening.mp4. It loads only when the story opens. Finishing or skipping saves a receipt in online_intro. Replay story is available from the lobby. Ensure distribution rights are in place for the animation and its soundtrack before publication.
 
@@ -53,3 +53,15 @@ Story, Practice, VS Computer, Friends and Online all render `frontend/src/pages/
 See [review capture instructions](review/README.md). From frontend, run `node --test tests/*.test.mjs` for the simulation and HTTP suites. With the built server running, set GAME_URL to its address and run `FULL=1 node tests/navigation.mjs` and `node tests/online.mjs` on an isolated test server. Run `node tests/reward.mjs` to check Story and Practice payouts by resuming a decisive shot. Set `LIGHTWEIGHT=1` for these browser checks to exercise the canvas fallback on machines without WebGL.
 
 With GAME_URL pointing at a running test instance, run `node tests/elite.mjs` for story navigation and `node tests/week.mjs` for seven touch claims and customization. The latter forwards API requests to a temporary server whose clock advances between claims.
+
+## Live matches and diagnostics
+
+Run `npm ci` in backend before starting the updated API. Keep one API process for all players and spectators because the active queues, clocks and matches live in memory. Restarting it ends active games. Set FRONTEND_ORIGINS to the exact allowed web origins, separated by commas. Forward WebSocket upgrades on `/api/play/ws` to that same process. HTTPS clients use WSS. Clients reconnect and use HTTP snapshots during interruptions.
+
+Admin → Health shows schema checks, suggested repairs, WebSocket connections and the last 12 scheduled reports. The server records checks at startup and every five minutes and retains seven days in health_reports. GET `/api/health` returns 503 for failed checks. If MySQL is unavailable, reports cannot be saved. Run `npm run db:check` from backend and restart the API after correcting a startup failure.
+
+## Hosting the website and API separately
+
+Build the website with `npm run build` inside frontend and upload the contents of dist to the web root. The production API origin comes from frontend/.env.production. Set VITE_GOOGLE_CLIENT_ID in frontend/.env.local or the frontend build environment to the public client ID used by the API. Register the exact website origin with Google and set VITE_GOOGLE_AUTH_ORIGINS to match. Rebuild after changing frontend variables. Keep MySQL credentials exclusively on the API host.
+
+Run `sh backend/package-live.sh` to create output/biro-api.zip. Extract it in the API application root. Configure MYSQL_* and GOOGLE_CLIENT_ID on the API host and set FRONTEND_ORIGINS to the exact website origin including https and no trailing slash. This controls both HTTP and WebSocket access. Install production dependencies there and start app.cjs under Passenger or run npm start for standalone Node. The API uses backend/shared locally. Keep the simulation files in sync with frontend/src when changing game rules.

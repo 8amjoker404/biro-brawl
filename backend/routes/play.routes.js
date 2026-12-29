@@ -59,6 +59,7 @@ function createPlayRouter(
     m.initial = structuredClone(m.state);
     m.moves = [];
     m.requests = [false,false];
+    m.reactions ??= [null,null];
     m.players.forEach(q => { q.match = m; });
     for (const q of m.players) if (q.bot) Object.assign(q, await bots.plan(q));
     schedule(m);

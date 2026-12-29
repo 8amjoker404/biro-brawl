@@ -149,7 +149,7 @@ export default function SignIn() {
             ) : (
               <div style={googleBlockedStyle}>
                 <b>Google sign-in is unavailable on this address.</b>
-                <span>Add {window.location.origin} to the OAuth client’s authorized JavaScript origins, then add it to VITE_GOOGLE_AUTH_ORIGINS in backend/.env.</span>
+                <span>Add {window.location.origin} to the OAuth client’s authorized JavaScript origins, then add it to VITE_GOOGLE_AUTH_ORIGINS in the frontend build settings.</span>
               </div>
             )}
             <p style={hintStyle}>Sign in with Google to play online and sync your progress. You can play solo as a guest.</p>
