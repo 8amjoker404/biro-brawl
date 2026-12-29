@@ -1,12 +1,12 @@
 import { onlineStore } from "../db/online.js";
-import { biroPlayers } from "../biroPlayers.js";
-import { leagueStore } from "../league.js";
+import { biroPlayers } from "../services/biroPlayers.js";
+import { leagueStore } from "../services/league.js";
 import { venues } from "../../frontend/src/data/venues.js";
 import { emojis, lines } from "../../frontend/src/game/reactions.js";
 import { models } from "../../frontend/src/data/pens.js";
 import express from "express";
 import { randomUUID, randomInt } from "node:crypto";
-import { guestAttendance } from "../attendance.js";
+import { guestAttendance } from "../services/attendance.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import {
   choose,
@@ -23,9 +23,22 @@ function createPlayRouter(
 ) {
   const db = onlineStore(file);
   // Keep turns, timeout processing and admin mutations in order across async SQL calls.
+  const changed = new Set();
+  const listeners = new Set();
   let pending = Promise.resolve();
   function serial(work) {
-    const task = pending.then(work);
+    const task = pending.then(async () => {
+      try { return await work(); }
+      finally {
+        for (const m of changed) {
+          for (const listener of listeners) {
+            listener(m.id, m.players.filter(q => !q.bot && q.match === m)
+              .map(q => [q.token,matchInfo(m,q,clock())]), m.inviteCode ? null : spectator(m));
+          }
+        }
+        changed.clear();
+      }
+    });
     pending = task.catch(() => {});
     return task;
   }
@@ -49,6 +62,7 @@ function createPlayRouter(
     m.players.forEach(q => { q.match = m; });
     for (const q of m.players) if (q.bot) Object.assign(q, await bots.plan(q));
     schedule(m);
+    changed.add(m);
     return m;
   }
   const accountFor = token => db.get("SELECT rating,trophies FROM ratings JOIN standings USING(token) WHERE token=?",token);
@@ -90,6 +104,9 @@ function createPlayRouter(
   function matchInfo(match, p, now) {
     return {
       id: match.id,
+      deadline: match.until,
+      shotAt: match.shotAt,
+      serverTime: clock(),
       previous: match.previous,
       rematch: match.final && match.players.every(q => q.match === match) ? match.requests : null,
       seat: match.players.indexOf(p),
@@ -106,6 +123,10 @@ function createPlayRouter(
       seconds: Math.max(0, Math.ceil((match.until - now) / 1000)),
       inviteCode: match.inviteCode,
     };
+  }
+  function spectator(m) {
+    return { id:m.id,kind:m.kind,names:m.players.map(q => q.name),avatars:m.players.map(q => q.avatar ?? null),
+      state:m.state,shot:m.last,reason:m.reason,deadline:m.until,serverTime:clock(),shotAt:m.shotAt };
   }
   async function settle(match, winner, reason) {
     if (match.final) return;
@@ -135,6 +156,7 @@ function createPlayRouter(
     a.trophies += changes[0];
     b.trophies += changes[1];
     match.final = true;
+    changed.add(match);
     if (ranked) {
       a.rating += change;
       b.rating -= change;
@@ -157,9 +179,11 @@ function createPlayRouter(
     m.moves.push(result.shot);
     m.state = result.state;
     m.last = result.shot;
-    m.until = clock()+90000;
+    m.shotAt = clock();
+    m.until = m.shotAt+90000;
     if (m.state.winner !== null) await settle(m, m.state.winner, "Full time");
     else schedule(m);
+    changed.add(m);
   }
   async function clean(now) {
     for (const [kind,q] of waiting) {
@@ -178,13 +202,17 @@ function createPlayRouter(
         const m = p.match;
         if (now - p.seen > 30000 && !m.inviteCode)
           await settle(m, 1 - m.players.indexOf(p), "Disconnected");
-        else if (now > m.until) {
+        // Only server-measured latency can extend a turn. The board is
+        // stationary until the server accepts a legal shot for this serial.
+        else if (now > m.until + (m.players[m.state.turn]?.grace || 0)) {
           if (m.inviteCode) {
             const timedOut = m.state.turn;
             m.moves.push(null);
             m.state = skipTurn(m.state).state;
             m.last = { timeout: true, player: timedOut, serial: m.state.serial };
+            m.shotAt = now;
             m.until = now + 90000;
+            changed.add(m);
             if (m.state.winner !== null) await settle(m, m.state.winner, "Turn limit reached");
           } else await settle(m, 1 - m.state.turn, "Turn expired");
         } else if (m.botAt && now >= m.botAt) {
@@ -207,10 +235,9 @@ function createPlayRouter(
   const timer = setInterval(() => serial(() => clean(clock())).catch(error =>
     console.error("Online match tick failed", error.code || error.message)), 2000);
   timer.unref();
-  async function handle(input, user) {
+  async function handle(input, user, now) {
     const token = user ? "account:"+user.id : input.token;
-    const { action, kind } = input,
-      now = clock();
+    const { action, kind } = input;
     await clean(now);
     if (action === "register") {
       const id = randomUUID();
@@ -245,7 +272,7 @@ function createPlayRouter(
       })) };
       const m = matches.find(m => m.id === input.id);
       if (!m) throw Error("Match unavailable");
-      return { id:m.id,kind:m.kind,names:m.players.map(q => q.name),state:m.state,shot:m.last,reason:m.reason };
+      return spectator(m);
     }
     if (action === "rematch") {
       const old = p.match;
@@ -258,6 +285,7 @@ function createPlayRouter(
         old.requests[old.players.indexOf(bot)] = true;
       }
       old.requests[old.players.indexOf(p)] = true;
+      changed.add(old);
       if (!old.requests.every(Boolean)) return matchInfo(old,p,now);
       const state = structuredClone(old.initial);
       state.turn = state.first = 1 - state.first;
@@ -343,6 +371,7 @@ function createPlayRouter(
         if (room && !room.match) invites.delete(p.inviteCode);
         p.inviteCode = null;
       }
+      if (p.match) changed.add(p.match);
       const completed = p.match && matchInfo(p.match,p,now);
       p.match = null;
       return { trophies: p.trophies, rating: p.rating, completed };
@@ -379,6 +408,7 @@ function createPlayRouter(
       const { emoji, text } = input;
       if (input.match !== m.id || m.final || !(emojis.includes(emoji) || lines.includes(text)))
         throw Error("Reaction rejected");
+      changed.add(m);
       m.reactions[seat] = emojis.includes(emoji) ? { emoji, at: now } : { text, at: now };
       return matchInfo(m, p, now);
     }
@@ -404,6 +434,21 @@ function createPlayRouter(
     "This invite link has expired or does not exist", "This room is already full",
   ]);
 
+  router.request = (input,user) => {
+    const received = clock();
+    return serial(() => handle(input,user,received));
+  };
+  router.safeError = error => safeMessages.has(error.message) ? error.message : "Request rejected";
+  router.subscribe = listener => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  router.heartbeat = (key, rtt) => {
+    const p = players.get(key);
+    if (!p || p.bot) return;
+    p.seen = clock();
+    p.grace = Math.min(200,Math.max(0,Math.round(rtt/2)));
+  };
   router.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
@@ -425,7 +470,7 @@ function createPlayRouter(
     try {
       if (Buffer.byteLength(JSON.stringify(req.body ?? null)) > 2048) return res.status(413).json({ error:"Too large" });
       if (!req.is("application/json")) throw Error("Expected JSON");
-      return res.json(await serial(() => handle(req.body,req.user)));
+      return res.json(await router.request(req.body,req.user));
     } catch (error) {
       return res.status(400).json({
         error: safeMessages.has(error.message) ? error.message : "Request rejected",

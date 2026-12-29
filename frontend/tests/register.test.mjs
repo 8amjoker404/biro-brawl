@@ -82,7 +82,7 @@ test("receipts survive a database reopen and never restore a sold pen", async (t
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const register = (await import("../../backend/attendance.js")).default;
+  const register = (await import("../../backend/services/attendance.js")).default;
   const dir = mkdtempSync(join(tmpdir(), "biro-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "register.sqlite");

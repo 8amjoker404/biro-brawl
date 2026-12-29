@@ -1,4 +1,8 @@
 import express from "express";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { attachRealtime } from "./services/realtime.js";
+import { healthMonitor, databaseFailure } from "./services/health.js";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,11 +71,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   });
 
   app.use(express.json({ limit: "150kb" }));
-  app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+  const server = createServer(app);
+  let health;
+  app.get("/api/health", async (req,res) => {
+    const status=health ? (await health.read()).status : "error";
+    res.set("Cache-Control","no-store").status(status==="error" ? 503 : 200)
+      .json({status, ...(status==="error" && {fix:"Run npm run db:check in backend and check API logs."})});
+  });
+  server.listen(process.env.PORT || 3000, () => console.log("Biro Brawl API listening on",server.address().port));
+  app.use((req,res,next) => health ? next() : res.status(503).json({error:"API starting or database unavailable"}));
 
   createPool()
     .then(async (pool) => {
       await migrateOnline(pool);
+      const sql=readFileSync(path.join(here,"migrations/006_health_reports.sql"),"utf8");
+      await pool.query(sql.replace(/^USE biro_brawl;/,""));
       const adminEmail = process.env.ADMIN_EMAIL || "8amlight@gmail.com";
       const authRouter = createAuthRouter({
         pool,
@@ -85,7 +99,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         adminEmail,
         play.trophies,
       );
+      health=healthMonitor(pool,attachRealtime(server,play,userRouter,allowedOrigins));
+      const record = () => health.read(true).then(report=>{
+        if (report.status==="error") console.error("Health checks failed",report.checks.filter(c=>c.status==="error"));
+      }).catch(error=>console.error("Health report failed",error.code));
+      void record();
+      const monitor=setInterval(record,300000);
+      monitor.unref();
+      server.once("close",()=>{clearInterval(monitor);play.close();void pool.end();});
       const adminRouter = createAdminRouter({
+        health,
         bots: play.bots,
         trophies: play.trophies,
         pool,
@@ -107,12 +130,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         });
       });
 
-      app.listen(process.env.PORT || 3000, () => {
-        console.log(`Biro Brawl API listening on ${process.env.PORT || 3000}`);
-      });
     })
     .catch((error) => {
-      console.error("Could not connect to MySQL. Check MYSQL_* settings.", error.message);
+      console.error("Database startup failed", databaseFailure(error), "Run npm run db:check and restart the API.");
       process.exitCode = 1;
     });
 }

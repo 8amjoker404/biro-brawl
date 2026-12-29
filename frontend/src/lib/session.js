@@ -1,4 +1,9 @@
+import { supports,request as liveRequest } from "./realtime";
+import { serverClock } from "../game/networkClock";
 export async function send(body) {
+  // Never resend an uncertain mutation. A fresh snapshot reconciles it.
+  if (supports(body.action)) return liveRequest(body);
+  const sent=serverClock.local();
   const auth = localStorage.getItem("biroAuthToken");
   const session = localStorage.getItem("biroSession");
   const request = () =>
@@ -19,6 +24,7 @@ export async function send(body) {
     data = await r.json();
   }
   if (!r.ok) throw Error(data.error || "Match unavailable");
+  serverClock.sample(sent,data.serverTime);
   return data;
 }
 

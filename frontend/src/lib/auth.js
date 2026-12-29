@@ -91,3 +91,10 @@ export async function loadUserAttendance(token, claim, day) {
 export function errorMessage(error, fallback) {
   return error.response?.data?.error || fallback;
 }
+
+export async function loadAdminHealth(token) {
+  const { data } = await api.get("/api/admin/health", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+}

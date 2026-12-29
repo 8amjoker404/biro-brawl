@@ -1,3 +1,4 @@
+import { subscribe,connected } from "../../lib/realtime";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
 import { penResults } from "../../game/mastery";
@@ -67,53 +68,49 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
     if (step !== "waiting" || !invitationCode) return;
     let active = true;
     let timer;
-    const poll = async () => {
-      try {
-        const status = await send({ action: "status" });
-        if (!active) return;
-        if (status.id) {
-          setInfo(status);
-          if (step === "waiting") setStep("match");
-        } else if (step === "waiting" && status.invitation) {
-          setInvitation(status.invitation);
-        }
-        setMessage("");
-      } catch {
-        if (active) setMessage("Connection lost · trying again…");
-      }
-      if (active) timer = setTimeout(poll, 900);
-    };
-    timer = setTimeout(poll, 500);
-    return () => { active = false; clearTimeout(timer); };
+    function accept(status) {
+      if (!active) return;
+      if (status.id && status.inviteCode===invitationCode) {
+        setInfo(status);
+        setStep("match");
+      } else if (status.invitation) setInvitation(status.invitation);
+      setMessage("");
+    }
+    const stop=subscribe("status",accept);
+    async function poll() {
+      try { accept(await send({action:"status"})); }
+      catch { if(active) setMessage("Connection lost · trying again…"); }
+      if(active) timer=setTimeout(poll,connected()?5000:900);
+    }
+    timer=setTimeout(poll,500);
+    return () => {active=false;stop();clearTimeout(timer);};
   }, [step, invitationCode]);
 
   const activeMatchId = info?.id;
   useEffect(() => {
     if (step !== "match" || !activeMatchId) return;
-    let active = true;
-    let timer;
+    let active=true,timer;
     function restore() { sessionStorage.biroOpenOnline = "1"; }
     window.addEventListener("pagehide", restore);
-    const pollMatch = async () => {
-      try {
-        const status = await send({ action: "status" });
-        if (!active) return;
-        if ((status.id === activeMatchId || status.previous === activeMatchId) && !pending.current) {
-          setInfo((old) => old.id === status.id && old.state.serial > status.state.serial ? old : status);
-          setMessage("");
-        }
-      } catch {
-        if (active) setMessage("Connection lost · reconnecting…");
-      }
-      if (active) timer = setTimeout(pollMatch, 700);
-    };
-    timer = setTimeout(pollMatch, 300);
+    function accept(status) {
+      if (!active || pending.current || (status.id!==activeMatchId && status.previous!==activeMatchId)) return;
+      setInfo(old => old.id===status.id && old.state.serial>status.state.serial ? old : status);
+      setMessage("");
+    }
+    const stop=subscribe("status",accept);
+    async function poll() {
+      try { accept(await send({action:"status"})); }
+      catch { if(active) setMessage("Connection lost · reconnecting…"); }
+      if(active) timer=setTimeout(poll,connected()?5000:700);
+    }
+    timer=setTimeout(poll,300);
     return () => {
-      active = false;
+      active=false;
+      stop();
       clearTimeout(timer);
-      window.removeEventListener("pagehide", restore);
+      window.removeEventListener("pagehide",restore);
     };
-  }, [step, activeMatchId]);
+  }, [step,activeMatchId]);
 
   async function createInvite() {
     if (pending.current) return;

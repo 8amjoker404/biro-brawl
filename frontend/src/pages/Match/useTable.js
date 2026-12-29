@@ -107,10 +107,12 @@ export default function useTable({
     const length = movie.frames.length;
     const intermission = movie.review ? 240 : movie.doubleKnockout ? 120 :
       !movie.replay && movie.state.winner == null && movie.roundWinner != null ? 48 : 0;
-    const end = length + intermission;
+    const end = movie.predicted ? length - 1 : length + intermission;
+    if (movie.predicted && cursor.current >= end) return;
     let id;
     function tick(now) {
       const playing = cursor.current < length;
+      const speed = cursor.current < 45 ? 1 + (movie.catchUp || 0) / 750 : 1;
       const alpha = advance(now, () => {
         const step = cursor.current++;
         for (const event of movie.events) {
@@ -118,10 +120,10 @@ export default function useTable({
         }
         if (cursor.current === length && intermission) round(movie);
         return cursor.current < end;
-      }, playbackRate(movie, cursor.current, reduced));
+      }, playbackRate(movie, cursor.current, reduced) * speed);
       if (playing) render(sample(movie.frames, cursor.current + alpha));
-      if (cursor.current >= end) finish(movie);
-      else id = requestAnimationFrame(tick);
+      if (cursor.current < end) id = requestAnimationFrame(tick);
+      else if (!movie.predicted) finish(movie);
     }
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);

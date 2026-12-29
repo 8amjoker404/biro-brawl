@@ -1,3 +1,4 @@
+import { subscribe,connected } from "../../lib/realtime";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { connect, send } from "../../lib/session";
@@ -51,6 +52,13 @@ export default function League({ initial, back, ...props }) {
   useEffect(() => {
     let active = true,
       timer;
+    function accept(result) {
+      if (!active) return;
+      open(old => old?.id===result.id && (old.state?.serial>result.state?.serial ||
+        old.state?.winner!=null) ? old : result);
+      report("");
+    }
+    const stop=liveId ? subscribe("watch",accept,liveId) : null;
     async function load() {
       try {
         await connect();
@@ -71,10 +79,11 @@ export default function League({ initial, back, ...props }) {
         });
         if (!active) return;
         if (result.rows) list(result.rows);
-        else open(result);
+        else accept(result);
         report("");
         if (action === "watch" && result.state.winner == null)
-          timer = setTimeout(load, 650);
+          timer = setTimeout(load, connected()?5000:650);
+        if (action==="live") timer=setTimeout(load,3000);
       } catch (e) {
         if (active) {
           report(e.message);
@@ -85,6 +94,7 @@ export default function League({ initial, back, ...props }) {
     load();
     return () => {
       active = false;
+      stop?.();
       clearTimeout(timer);
     };
   }, [tab, liveId, initial]);

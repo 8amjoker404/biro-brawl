@@ -1,3 +1,4 @@
+import { remainingSeconds, serverClock } from "../../game/networkClock";
 import { useState, useEffect, useEffectEvent, useRef } from "react";
 import RoundReview from "./RoundReview";
 import DuelHUD from "../../components/DuelHUD";
@@ -48,6 +49,14 @@ export default function Match({
   const { player, rival, seat, active, name, nameOfPen } = info;
   const over = current.winner != null && !movie;
   const watching = online?.watching;
+  const deadline = online?.deadline;
+  const [clockNow, tick] = useState(() => serverClock.now());
+  useEffect(() => {
+    if (!deadline || over) return;
+    const timer = setInterval(() => tick(serverClock.now()), 200);
+    return () => clearInterval(timer);
+  }, [deadline, over]);
+  const seconds = deadline ? remainingSeconds(deadline, Math.max(clockNow, online.serverTime || 0)) : online?.seconds;
   const award = useEffectEvent(() => {
     if (!d.countedMatches?.includes(online.id)) edit(penResults(d, current, seat, online.id));
   });
@@ -158,7 +167,20 @@ export default function Match({
     if (!online) return begin({ ...playTurn(state, shot), origin: state });
     wait(true);
     try {
-      await request("shoot", { shot, match: online.id, serial: state.serial });
+      const reply = request("shoot", { shot, match: online.id, serial: state.serial });
+      const prediction = legal(state, shot) && { ...playTurn(state, shot), origin: state };
+      if (prediction) begin({ ...prediction, predicted: true });
+      const result = await reply;
+      if (prediction && result?.id === online.id && result.state?.serial === state.serial + 1 &&
+          ["index", "power", "angle", "offset"].every(k => result.shot?.[k] === shot[k])) {
+        // Keep the cursor in motion. Only the acknowledged state can finish the turn.
+        animate({ ...prediction, state: result.state });
+      } else {
+        animate(null);
+        burst(null);
+        announce(null);
+        release(null);
+      }
     } finally {
       wait(false);
     }
@@ -172,7 +194,9 @@ export default function Match({
     const { state: next, shot } = online;
     if (next.winner != null) pause(false);
     if (next.serial === current.serial + 1 && shot && !shot.timeout && legal(current, shot)) {
-      begin({ ...playTurn(current, shot), origin: current, state: next });
+      const lag = online.shotAt ? serverClock.now() - online.shotAt : 0;
+      const catchUp = Math.min(250, Math.max(0, lag - 50));
+      begin({ ...playTurn(current, shot), origin: current, state: next, catchUp });
     } else if (next.serial === current.serial + 1 && shot?.timeout && current.moves + 1 === current.moveLimit && current.mode === 0) {
       begin({ ...skipTurn(current), origin: current, state: next, shot, frames: [frame(current.pieces)], events: [] });
     } else {
@@ -310,14 +334,14 @@ export default function Match({
             </div>
           )}
           {online && !watching && !prompt && !movie && (
-            <strong className="matchPrompt turnClock" data-clock-low={online.seconds <= 10}>
-              {online.seconds}s
+            <strong className="matchPrompt turnClock" data-clock-low={seconds <= 10}>
+              {seconds}s
               {timeout && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
             </strong>
           )}
           {prompt && !movie?.review && (
-            <strong className="matchPrompt" data-clock-low={Boolean(online && online.seconds <= 10)}>
-              {prompt}{online && !watching && !error && ` · ${online.seconds}s`}
+            <strong className="matchPrompt" data-clock-low={Boolean(online && seconds <= 10)}>
+              {prompt}{online && seconds != null && !error && ` · ${seconds}s`}
               {timeout && !movie && <small>{name(online.shot.player)} ran out of time · turn passed</small>}
               {d.flickHints && !classic && !movie && info.progress && <small>{info.progress}</small>}
             </strong>

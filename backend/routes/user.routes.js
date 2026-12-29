@@ -16,18 +16,24 @@ const digest = (value) => createHash("sha256").update(value).digest("hex");
 function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.com", trophies = () => 0) {
   const userRouter = express.Router();
 
-  async function authenticate(req, res, next) {
-    const token = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1];
-    if (!token) return res.status(401).json({ error: "Sign in required" });
-    try {
+  async function sessionUser(token) {
       const [rows] = await pool.execute(
         `SELECT u.id, u.email, u.display_name, u.avatar_url, u.google_sub, u.created_at
          FROM sessions s JOIN users u ON u.id=s.user_id
          WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()`,
         [digest(token)],
       );
-      if (!rows[0]) return res.status(401).json({ error: "Sign in required" });
-      req.user = rows[0];
+      return rows[0];
+  }
+  userRouter.sessionUser = sessionUser;
+
+  async function authenticate(req, res, next) {
+    const token = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) return res.status(401).json({ error: "Sign in required" });
+    try {
+      const user = await sessionUser(token);
+      if (!user) return res.status(401).json({ error: "Sign in required" });
+      req.user = user;
       req.token = token;
       return next();
     } catch (error) {

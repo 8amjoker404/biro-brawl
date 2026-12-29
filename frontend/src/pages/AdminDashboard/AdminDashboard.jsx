@@ -4,7 +4,7 @@ import {
   ArrowLeft, CalendarDays, Database, LogOut, RefreshCw,
   Search, Users, Save,
 } from "lucide-react";
-import { errorMessage, loadAdminDashboard, loadAdminUsers } from "../../lib/auth";
+import { errorMessage, loadAdminDashboard, loadAdminHealth, loadAdminUsers } from "../../lib/auth";
 
 export default function AdminDashboard() {
   const token = localStorage.getItem("biroAdminToken");
@@ -94,6 +94,7 @@ export default function AdminDashboard() {
           <button style={tab === "overview" ? activeTab : tabButton} onClick={() => setTab("overview")}>Overview</button>
           <button style={tab === "players" ? activeTab : tabButton} onClick={() => setTab("players")}>Players</button>
           <button style={tab === "bots" ? activeTab : tabButton} onClick={() => setTab("bots")}>Biro players</button>
+          <button style={tab === "health" ? activeTab : tabButton} onClick={() => setTab("health")}>Health</button>
         </nav>
 
         <div style={statsGrid}>
@@ -103,7 +104,7 @@ export default function AdminDashboard() {
           <Stat icon={<Database size={17} />} label="ACTIVE SESSIONS" value={loading ? "—" : stats.activeSessions ?? 0} />
         </div>
 
-        {tab === "bots" ? <BiroPlayers token={token} players={data?.bots || []}
+        {tab === "health" ? <HealthPanel token={token} /> : tab === "bots" ? <BiroPlayers token={token} players={data?.bots || []}
           onSaved={bots => setData(old => ({ ...old, bots }))} /> : tab === "overview" ? <section style={panel}>
           <div style={panelHeader}>
             <div><h2 style={subheading}>Recent players</h2><p style={mutedSmall}>Latest Google accounts and cloud-save status.</p></div>
@@ -124,6 +125,49 @@ export default function AdminDashboard() {
       </section>
     </main>
   );
+}
+
+function HealthPanel({ token }) {
+  const [report, setReport] = useState();
+  const [revision, refresh] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadAdminHealth(token).then(data => {
+      if (active) setReport(data);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [token, revision]);
+  const cell = { ...td, whiteSpace: "normal", minWidth: 140 };
+  const statusColor = { ok: "#9be1b8", warning: "#ffbc76", error: "#ff9281" };
+  return <section style={panel}>
+    <div style={panelHeader}>
+      <div><h2 style={subheading}>System health</h2>
+        <p style={mutedSmall} role="status">{failed ? "Report unavailable" : report ?
+          report.status.toUpperCase() + " · " + new Date(report.checkedAt).toLocaleString() : "Checking services…"}</p>
+      </div>
+      <button style={quietButton} onClick={() => { setReport(null); setFailed(false); refresh(n => n + 1); }}>
+        <RefreshCw size={16} />Check again
+      </button>
+    </div>
+    {failed && <div style={errorBox}>Check the API and your admin session. Run <code>npm run db:check</code> in backend to diagnose MySQL even when sign-in fails.</div>}
+    {report && <>
+      <div style={tableScroll}><table style={table}>
+        <thead><tr>{["Check", "Status", "Finding", "How to fix"].map(label => <th key={label} style={th}>{label}</th>)}</tr></thead>
+        <tbody>{[...report.checks].sort((a,b) => Number(a.status==="ok") - Number(b.status==="ok")).map((c,i) =>
+          <tr key={c.name+i}><td style={td}>{c.name}</td>
+            <td style={{ ...td, color: statusColor[c.status] }}>{c.status.toUpperCase()}</td>
+            <td style={cell}>{c.detail}</td><td style={cell}>{c.fix || "—"}</td></tr>)}</tbody>
+      </table></div>
+      <details style={{ padding: 18 }}><summary style={{ cursor: "pointer" }}>Recent reports · every 5 minutes</summary>
+        {!report.history.length && <p style={mutedSmall}>No reports saved yet.</p>}
+        {report.history.map((r,i) => <p key={i} style={mutedSmall}>
+          {new Date(r.at).toLocaleString()} · <b style={{color:statusColor[r.status]}}>{r.status.toUpperCase()}</b>
+          {r.issues.map(c => <span key={c.name}> · {c.name} — {c.detail}. {c.fix}</span>)}
+        </p>)}
+      </details>
+    </>}
+  </section>;
 }
 
 function Stat({ icon, label, value }) {

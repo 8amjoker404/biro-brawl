@@ -1,3 +1,4 @@
+import { subscribe,connected } from "../../lib/realtime";
 import OnlineIntro from "./OnlineIntro";
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -29,33 +30,32 @@ export default function Online({ d, edit, api, home, sceneReady, setCinema }) {
     if (showIntro) return;
     let alive = true,
       timer;
+    let stop;
+    function accept(data) {
+      if (!alive || pending.current) return;
+      set(old => old.id === data.id && data.state && old.state?.serial > data.state.serial ? old : data);
+      report("");
+      if (!data.id && !data.queued) select(null);
+    }
     async function poll() {
       try {
         await connect();
         if (!alive) return;
+        stop ??= subscribe("status", accept);
         const version = revision.current;
-        const data = await send({ action: "status" });
-        if (alive && version === revision.current && !pending.current) {
-          set((old) =>
-            old.id === data.id &&
-            data.state &&
-            old.state?.serial > data.state.serial
-              ? old
-              : data,
-          );
-          report("");
-          if (!data.id && !data.queued) select(null);
-        }
+        const data = await send({ action:"status" });
+        if (version===revision.current) accept(data);
       } catch {
         if (alive) report("Connection lost · Reconnecting…");
       }
-      if (alive) timer = setTimeout(poll, 700);
+      if (alive) timer = setTimeout(poll, connected()?5000:700);
     }
     poll();
     function restore() { sessionStorage.biroOpenOnline = "1"; }
     window.addEventListener("pagehide", restore);
     return () => {
       alive = false;
+      stop?.();
       clearTimeout(timer);
       window.removeEventListener("pagehide", restore);
     };

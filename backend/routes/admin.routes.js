@@ -12,7 +12,7 @@ function passwordMatches(password, stored) {
   return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 }
 
-function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amlight@gmail.com" }) {
+function createAdminRouter({ pool, bots, health, trophies = () => 0, adminEmail = "8amlight@gmail.com" }) {
   const adminRouter = express.Router();
 
   // POST /api/admin/auth/login
@@ -61,6 +61,18 @@ function createAdminRouter({ pool, bots, trophies = () => 0, adminEmail = "8amli
       return res.json({ bots:await bots.remove(req.params.token) });
     } catch (error) {
       return res.status(error.code ? 500 : 409).json({error:error.code ? "Could not delete player" : error.message});
+    }
+  });
+
+  adminRouter.get("/health", async (req,res) => {
+    res.set("Cache-Control","no-store");
+    try {
+      if (!await requireAdminSession(req,pool,adminEmail))
+        return res.status(401).json({error:"Admin sign-in required"});
+      const report=await health.read();
+      return res.json({...report,history:await health.history()});
+    } catch {
+      return res.status(503).json({error:"Check MySQL connectivity and run npm run db:check in backend."});
     }
   });
 
