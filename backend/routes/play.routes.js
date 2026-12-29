@@ -1,9 +1,9 @@
 import { onlineStore } from "../db/online.js";
 import { biroPlayers } from "../services/biroPlayers.js";
 import { leagueStore } from "../services/league.js";
-import { venues } from "../../frontend/src/data/venues.js";
-import { emojis, lines } from "../../frontend/src/game/reactions.js";
-import { models } from "../../frontend/src/data/pens.js";
+import { venues } from "../shared/data/venues.js";
+import { emojis, lines } from "../shared/game/reactions.js";
+import { models } from "../shared/data/pens.js";
 import express from "express";
 import { randomUUID, randomInt } from "node:crypto";
 import { guestAttendance } from "../services/attendance.js";
@@ -15,7 +15,7 @@ import {
   playTurn,
   skipTurn,
   friendModes,
-} from "../../frontend/src/game/competition.js";
+} from "../shared/game/competition.js";
 
 function createPlayRouter(
   file = ":memory:",

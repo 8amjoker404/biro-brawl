@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { models } from "../../frontend/src/data/pens.js";
+import { models } from "../shared/data/pens.js";
 
 // Keep a bias toward each player's signature strategy while learning from results.
 export function biroPlayers(db, players) {

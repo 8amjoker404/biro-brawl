@@ -1,6 +1,6 @@
 import express from "express";
 import { createHash, randomInt } from "node:crypto";
-import { models } from "../../frontend/src/data/pens.js";
+import { models } from "../shared/data/pens.js";
 
 const DAY = 86400000;
 const schedule = [

@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { models } from "../../frontend/src/data/pens.js";
+import { models } from "../shared/data/pens.js";
 const DAY = 86400000;
 // Guest attendance is tied to the guest game token in SQLite. Google users use
 // the persistent MySQL implementation in routes/user.routes.js.
