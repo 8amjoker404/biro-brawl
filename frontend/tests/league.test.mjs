@@ -19,11 +19,13 @@ test("pen records follow the actual barrel, survive swaps and count online resul
   assert.equal(save.penStats[4].streak, 2);
   assert.equal(save.penStats[1].streak, 0);
   assert.equal(save.penStats[1].bestStreak, 1);
-  const { state } = playTurn(start(), {
+  const initial = start();
+  const [a,b] = initial.pieces;
+  const { state } = playTurn(initial, {
     index: 0,
     offset: 0,
     power: 1,
-    angle: -Math.PI / 2,
+    angle: Math.atan2(b.y-a.y,b.x-a.x),
   });
   assert.equal(accuracy(state.stats[0]), 100);
   assert.ok(state.stats[0].strongest > 0 && state.stats[0].best.points > 0);

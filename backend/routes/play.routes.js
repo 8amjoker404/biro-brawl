@@ -1,3 +1,4 @@
+import { extraPens,matchLoadout,safeMods } from "../services/shop.js";
 import { onlineStore } from "../db/online.js";
 import { biroPlayers } from "../services/biroPlayers.js";
 import { leagueStore } from "../services/league.js";
@@ -20,6 +21,7 @@ import {
 function createPlayRouter(
   file = ":memory:",
   clock = Date.now,
+  community = false,
 ) {
   const db = onlineStore(file);
   // Keep turns, timeout processing and admin mutations in order across async SQL calls.
@@ -42,19 +44,7 @@ function createPlayRouter(
     pending = task.catch(() => {});
     return task;
   }
-  const league = leagueStore(db);
-  function safeMods(mods, kit) {
-    return Object.fromEntries(kit.map(id => {
-      const clean = {};
-      for (const [key, value] of Object.entries(mods?.[id] || {})) {
-        if (["weight","cap","eraser"].includes(key) && [-1,1].includes(value)) clean[key] = value;
-        if (key === "coin" && Number.isFinite(value) && Math.abs(value) <= 1) clean.coin = value;
-        if (["pair","double","bands","sleeve","tape","crown","wrap"].includes(key) && value === true) clean[key] = true;
-        if (key === "wrap" && value === "copper") clean.wrap = value;
-      }
-      return [id,clean];
-    }));
-  }
+  const league = leagueStore(db,community);
   async function begin(m) {
     m.initial = structuredClone(m.state);
     m.moves = [];
@@ -102,9 +92,32 @@ function createPlayRouter(
     p.seen = clock();
     return p;
   }
+  // Aiming is transient. It never advances the referee, changes a turn or enters a replay.
+  const aimListeners = new Set();
+  function currentAim(m) {
+    return !m.final && m.aim?.serial===m.state.serial && m.aim.until>=clock() ? m.aim : null;
+  }
+  function preview(key, input) {
+    const p=players.get(key), m=p?.match;
+    if (!m || m.final || m.id!==input.match || m.state.serial!==input.serial ||
+        m.players[m.state.turn]!==p || clock()>m.until) return false;
+    let shot=null;
+    if(input.shot!==null){
+      const {index,offset,power,angle}=input.shot||{};
+      if(!Number.isFinite(power)||power<0||power>1||
+         !legal(m.state,{index,offset,angle,power:Math.max(0.1,power)}))return false;
+      shot={index,offset,power,angle};
+    }
+    const at=clock();
+    m.aim={id:m.id,serial:m.state.serial,shot,at,until:at+1700};
+    const other=m.players[1-m.state.turn];
+    for(const listener of aimListeners)listener(m.aim,other.token,!m.inviteCode);
+    return true;
+  }
   function matchInfo(match, p, now) {
     return {
-      id: match.id,
+      id: match.id, extraPens:extraPens(),
+      aim:currentAim(match),
       deadline: match.until,
       shotAt: match.shotAt,
       serverTime: clock(),
@@ -126,8 +139,8 @@ function createPlayRouter(
     };
   }
   function spectator(m) {
-    return { id:m.id,kind:m.kind,names:m.players.map(q => q.name),avatars:m.players.map(q => q.avatar ?? null),
-      state:m.state,shot:m.last,reason:m.reason,deadline:m.until,serverTime:clock(),shotAt:m.shotAt };
+    return { id:m.id,extraPens:extraPens(),kind:m.kind,names:m.players.map(q => q.name),avatars:m.players.map(q => q.avatar ?? null),
+      aim:currentAim(m),state:m.state,shot:m.last,reason:m.reason,deadline:m.until,serverTime:clock(),shotAt:m.shotAt };
   }
   async function settle(match, winner, reason) {
     if (match.final) return;
@@ -165,14 +178,21 @@ function createPlayRouter(
   }
   async function pair(q,p,kind,now) {
     waiting.delete(kind);
-    const ranked = kind === "Ranked";
     await begin({
       id: randomUUID(), players: [q,p], kind, reactions: [null,null], until: now+90000,
-      state: start({ kit: [ranked ? 0 : q.pen], foe: ranked ? 0 : p.pen, first: randomInt(2) }),
+      state: start({ kit:[q.pen], foe:p.pen, mods:q.mods||{}, rivalMods:p.mods||{}, first:randomInt(2) }),
     });
   }
   function schedule(m) {
-    m.botAt = m.players[m.state.turn]?.bot ? clock()+2200+randomInt(1200) : null;
+    m.aim=null;
+    const bot=m.players[m.state.turn];
+    m.botAt=null;
+    if (!bot?.bot) return;
+    m.botShot=choose({...m.state,level:bot.level},m.state.turn,bot.strategy,
+      Math.random,{limit:3+2*bot.level,counterChecks:false});
+    const at=clock();
+    m.botAt=at+2200+randomInt(1200);
+    m.aim={id:m.id,serial:m.state.serial,shot:m.botShot,at,pullAt:m.botAt-1300,until:m.botAt+2100};
   }
   async function flick(m, shot) {
     const result = playTurn(m.state, shot);
@@ -217,10 +237,7 @@ function createPlayRouter(
             if (m.state.winner !== null) await settle(m, m.state.winner, "Turn limit reached");
           } else await settle(m, 1 - m.state.turn, "Turn expired");
         } else if (m.botAt && now >= m.botAt) {
-          const bot = m.players[m.state.turn];
-          const shot = choose({ ...m.state, level: bot.level }, m.state.turn, bot.strategy,
-            Math.random, { limit: 3 + 2*bot.level, counterChecks: false });
-          await flick(m,shot);
+          await flick(m,m.botShot);
         }
       }
       if (now - p.seen > 10000 && waiting.get(p.kind) === p)
@@ -255,7 +272,12 @@ function createPlayRouter(
     if (!account) throw Error("Unknown login");
     if (action === "attendance" || action === "claimAttendance")
       return guestAttendance(db,clock,token,action==="claimAttendance",input.day);
+    if (community && ["join","createInvite","joinInvite"].includes(action))
+      input=await matchLoadout(file,user,input);
     const p = player(token,account);
+    if (["join","createInvite","joinInvite"].includes(action) && (!p.match || p.match.final)) {
+      p.avatar=Number.isInteger(input.avatar) && input.avatar>=0 && input.avatar<10 ? input.avatar : 0;
+    }
     if (action === "introSeen") {
       await db.run(`${db.insert} INTO online_intro(token,seen_at) VALUES(?,?)`,token,now);
       p.introSeen=true;
@@ -265,7 +287,7 @@ function createPlayRouter(
       p.introSeen = Boolean(await db.get("SELECT token FROM online_intro WHERE token=?",token));
     if (action === "board") return { rows:await league.board(token,input.friends===true) };
     if (action === "history") return { rows:await league.history(token) };
-    if (["replay","share","highlight"].includes(action)) return league.recording(token,input);
+    if (["replay","share","highlight"].includes(action)) return {...await league.recording(token,input),extraPens:extraPens()};
     if (action === "live" || action === "watch") {
       const matches = [...new Set([...players.values()].map(q => q.match).filter(m => m && !m.inviteCode))];
       if (action === "live") return { rows:matches.filter(m => !m.final).map(m => ({
@@ -391,6 +413,7 @@ function createPlayRouter(
         input.pen < models.length
           ? input.pen
           : 0;
+      p.mods=safeMods(input.mods,[p.pen]);
       const q = waiting.get(kind);
       if (!q) {
         p.joined = now;
@@ -435,7 +458,16 @@ function createPlayRouter(
     "This invite link has expired or does not exist", "This room is already full",
   ]);
 
+  router.onAim = listener => {
+    aimListeners.add(listener);
+    return ()=>aimListeners.delete(listener);
+  };
   router.request = (input,user) => {
+    if(input?.action==="aim"){
+      const key=user?"account:"+user.id:input.token;
+      if(!user && (typeof key!=="string" || !/^[0-9a-f-]{36}$/i.test(key))) throw Error("Invalid login");
+      return Promise.resolve({accepted:preview(key,input)});
+    }
     const received = clock();
     return serial(() => handle(input,user,received));
   };

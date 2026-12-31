@@ -12,10 +12,12 @@ import DuelDialog from "./components/DuelDialog";
 import { today } from "./game/competition";
 import "./styles/competition.css";
 import PenReward from "./components/PenReward";
+import FullscreenSetting from "./components/FullscreenSetting";
 import Attendance from "./components/Attendance";
 import Collection from "./pages/Collection/Collection";
 import { models } from "./data/pens";
-const allPens = models.map((p) => p.id);
+import { applyModAccess, loadCatalog } from "./lib/shop";
+import Classmates from "./components/Classmates";
 import { venues, homeCourts } from "./data/venues";
 import Venues from "./pages/Venues/Venues";
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
@@ -45,7 +47,7 @@ import Home from "./pages/Home/Home";
 import HomePreview from "./pages/Home/HomePreview";
 import { penSound } from "./lib/audio";
 import SignIn from "./pages/SignIn/SignIn";
-import { loadAccount, logoutAccount, resetAccountSave, saveAccount } from "./lib/auth";
+import { community, loadAccount, logoutAccount, resetAccountSave, saveAccount } from "./lib/auth";
 const Room = lazy(() => import("./scenes/Room"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard/AdminDashboard"));
 const BlackMarket = lazy(() => import("./pages/BlackMarket/BlackMarket"));
@@ -79,10 +81,10 @@ function GameApp() {
   const [cinema, setCinema] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [minimumLoadTimeElapsed, setMinimumLoadTimeElapsed] = useState(false);
-  const [fullScreen, setFullScreen] = useState(Boolean(document.fullscreenElement));
+  const [loginRegister, setLoginRegister] = useState(() => localStorage.biroAuthToken ? undefined : null);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installed, setInstalled] = useState(() =>
-    window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
+    window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true,
   );
   const [resetArmed, armReset] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
@@ -109,16 +111,21 @@ function GameApp() {
     const accountName = saved.name && saved.name !== "Guest"
       ? saved.name
       : account.display_name || saved.name || initial.name;
-    return migrate({ ...initial, ...saved, name: accountName });
+    const next=migrate({ ...initial, ...saved, name: accountName });
+    return applyModAccess(next);
   });
-  const edit = (patch) => save((old) => ({ ...old, ...patch }));
+  const edit = (patch) => save((old) => typeof patch === "function" ? patch(old) : ({ ...old, ...patch }));
   const flushAccountSave = useCallback(async () => {
     if (accountSyncing.current || !pendingAccountSave.current) return;
     const snapshot = pendingAccountSave.current;
     pendingAccountSave.current = null;
     accountSyncing.current = true;
     try {
-      await saveAccount(snapshot.token, snapshot.save);
+      const {wallet}=await saveAccount(snapshot.token, snapshot.save);
+      if(wallet && localStorage.biroAuthToken===snapshot.token) save(old=>{
+        if(old!==snapshot.save || (old.walletRevision>=wallet.walletRevision && !old.practiceRewards?.length))return old;
+        return {...old,...wallet,practiceRewards:[],pen:wallet.owned.includes(old.pen)?old.pen:wallet.owned[0]};
+      });
     } catch {
       if (!pendingAccountSave.current) pendingAccountSave.current = snapshot;
     } finally {
@@ -152,10 +159,17 @@ function GameApp() {
         } else {
           save({ ...initial, ownerId });
         }
-        save(old => ({ ...old, trophies: account.trophies ?? 0 }));
+        save(old => {
+          const next={...old,...account.wallet,...account.profile,trophies:account.trophies??0};
+          if(!next.owned.includes(next.pen)) next.pen=next.owned[0];
+          return applyModAccess(next);
+        });
         localSaveAtStart.current = true;
+        setLoginRegister(account.attendance ? {
+          ...account.attendance, resetAt: Date.now() + account.attendance.refreshIn,
+        } : null);
       })
-      .catch(() => {})
+      .catch(() => { if (active) setLoginRegister(null); })
       .finally(() => {
         if (active) setAccountReady(true);
       });
@@ -182,14 +196,11 @@ function GameApp() {
       setInstalled(true);
       setInstallPrompt(null);
     };
-    const syncFullscreen = () => setFullScreen(Boolean(document.fullscreenElement));
     window.addEventListener("beforeinstallprompt", deferInstall);
     window.addEventListener("appinstalled", installedApp);
-    document.addEventListener("fullscreenchange", syncFullscreen);
     return () => {
       window.removeEventListener("beforeinstallprompt", deferInstall);
       window.removeEventListener("appinstalled", installedApp);
-      document.removeEventListener("fullscreenchange", syncFullscreen);
     };
   }, []);
   const [resumeData] = useState(() => {
@@ -280,7 +291,26 @@ function GameApp() {
   const isMarket = ["Shop", "Black market"].includes(page);
 
   const drawer = isMarket || page === "My pens";
-  const ids = isMarket ? allPens : d.owned;
+  const [catalogVersion,refreshCatalog]=useState(0);
+  const ids = isMarket ? models.map(p=>p.id) : d.owned;
+  useEffect(()=>{
+    if (!drawer && page!=="Profile" && page!=="Settings") return;
+    let active=true;
+    if(drawer) void loadCatalog().then(changed=>{if(active&&changed)refreshCatalog(n=>n+1);});
+    async function refresh(){
+      if(!localStorage.biroAuthToken || document.hidden || pendingAccountSave.current || accountSyncing.current) return;
+      try{
+        const balance=await community("/wallet");
+        if(active) save(old=>{
+          if(pendingAccountSave.current || accountSyncing.current || balance.walletRevision <= (old.walletRevision||0))return old;
+          return {...old,...balance,pen:balance.owned.includes(old.pen)?old.pen:balance.owned[0]};
+        });
+      }catch { /* A cached balance is usable for browsing. Purchases must still be confirmed. */ }
+    }
+    void refresh();
+    const timer=setInterval(refresh,10000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[drawer,page]);
   const model = ids.includes(inspected) ? inspected : d.pen;
   const api = useRef(null);
   const [draft, name] = useState(d.name === "Guest" ? "" : d.name);
@@ -426,7 +456,7 @@ function GameApp() {
     end(null);
     pick(Math.min(d.rank, 9));
   }
-  function finish(scores, finalState) {
+  function finish(scores, finalState, shots) {
     if (sealed.current) return;
     sealed.current = true;
     const won = scores[0] === 2;
@@ -443,6 +473,9 @@ function GameApp() {
         edit({
           wins: d.wins + 1,
           cash: d.cash + 50,
+          ...(d.ownerId && {practiceRewards:[...(d.practiceRewards||[]),{
+            pen:game.pen,foe:game.reward,venue:game.venue,mod:d.mods[game.pen],shots,
+          }].slice(-8)}),
           rep: d.rep + 50,
           owned: [...new Set([...d.owned, game.reward])],
         });
@@ -485,8 +518,9 @@ function GameApp() {
     }
     setResetBusy(true);
     const token = localStorage.getItem("biroAuthToken");
+    let accountWallet;
     try {
-      if (token) await resetAccountSave(token, initial);
+      if (token) accountWallet=(await resetAccountSave(token, initial)).wallet;
     } catch {
       setResetBusy(false);
       armReset(false);
@@ -496,7 +530,7 @@ function GameApp() {
     localStorage.removeItem("biro1");
     sessionStorage.removeItem(activeMatchKey);
     pendingAccountSave.current = null;
-    save({ ...initial, trophies: d.trophies });
+    save({ ...initial,...accountWallet,ownerId:d.ownerId,username:d.username,name:d.username?d.name:"Guest",avatar:d.avatar,pen:accountWallet?.owned[0]??0,trophies: d.trophies });
     armReset(false);
     setResetBusy(false);
     go("New story");
@@ -524,6 +558,9 @@ function GameApp() {
     localStorage.removeItem("biroAdmin");
     window.location.assign("/");
   }
+  const reminder = !showLoader && loginRegister !== undefined && (
+    <Attendance d={d} save={edit} automatic initial={loginRegister} />
+  );
   const matchProps = { api, sceneReady: sceneReady && assetLoad.ready, d, edit };
   return (
     <main
@@ -647,7 +684,7 @@ function GameApp() {
         />
       )}
       {isMarket ? (
-        <Suspense fallback={null}><BlackMarket
+        <Suspense fallback={null}><BlackMarket key={catalogVersion}
           d={d}
           edit={edit}
           id={model}
@@ -660,7 +697,7 @@ function GameApp() {
         /></Suspense>
       ) : (
         drawer && (
-          <Collection
+          <Collection key={catalogVersion}
             {...{ d, edit, go, ids, rotate, back, modify, setModify }}
             shop={page === "Shop"}
             id={model}
@@ -668,6 +705,7 @@ function GameApp() {
           />
         )
       )}
+      {!game && !page && reminder}
       {!game && !page && (
         window.location.pathname === "/preview"
           ? <HomePreview {...{ d, go, story }} />
@@ -693,7 +731,7 @@ function GameApp() {
           <ModeSelect setSetupView={setSetupView} initial={modeIndex} launch={begin} d={d} home={home} />
         ))}
       {page === "Leaderboard" && <League {...matchProps} back={home} />}
-      {page === "Online" && <Online {...matchProps} setCinema={setCinema} home={home} />}
+      {page === "Online" && <Online reminder={reminder} {...matchProps} setCinema={setCinema} home={home} />}
       {page === "Friends" && (
         <Friends {...matchProps} onBack={closeFriends} />
       )}
@@ -709,6 +747,7 @@ function GameApp() {
       {["Edit profile", "Story look"].includes(page) && (
         <Look
           data={d}
+          identity={page==="Edit profile" && Boolean(localStorage.biroAuthToken)}
           initialName={page === "Story look" ? draft : d.name}
           back={back}
           save={(look) => {
@@ -781,7 +820,7 @@ function GameApp() {
           >
               {page === "Profile" && (
                 <>
-                  <p>{JSON.parse(localStorage.getItem("biroAuthUser") || "null")?.email || "Google account"}</p>
+                  <p>{JSON.parse(localStorage.getItem("biroAuthUser") || "null")?.email || "Guest player"}</p>
                   <button
                     className="changeLook"
                     onClick={() => go("Edit profile")}
@@ -789,6 +828,8 @@ function GameApp() {
                     <img src={d.photo || face(d.avatar)} alt="" />
                     {d.name} · Change name and look
                   </button>
+                  {localStorage.biroAuthToken && <Classmates d={d} editProfile={()=>go("Edit profile")} />}
+                  <p>Cheese · {d.cash}</p>
                   <p>Class reputation · {d.rep}</p>
                   <p>Matches won · {d.wins}</p>
                   <p>Trophies · {d.trophies ?? 0}</p>
@@ -802,16 +843,15 @@ function GameApp() {
                       Admin dashboard
                     </button>
                   )}
-                  <button className="cta" onClick={signOut}>
-                    Sign out
-                  </button>
+                  {localStorage.biroAuthToken ? <button className="cta" onClick={signOut}>Sign out</button> :
+                    <button className="cta" onClick={()=>window.location.assign("/signin")}>Sign in to add friends</button>}
                 </>
               )}
               {page === "New story" && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    edit({ name: draft.trim() || "Guest" });
+                    if(!d.username)edit({ name: draft.trim() || "Guest" });
                     go("Starter");
                   }}
                 >
@@ -887,12 +927,7 @@ function GameApp() {
                     <span>Battle venue</span><small>{venues[d.venue].name}</small><MapPin />
                   </button>
                   <div className="settingsAttendance"><Attendance d={d} save={edit} /></div>
-                  <button
-                    className="settingsRow"
-                    onClick={() => fullScreen ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.()}
-                  >
-                    <span>Full screen</span><small>{fullScreen ? "On" : "Off"}</small><ChevronRight />
-                  </button>
+                  <FullscreenSetting install={installApp} />
                   <button className="settingsRow" onClick={() => edit({ sound: !d.sound })}>
                     <span>Sound effects</span><small>{d.sound ? "On" : "Off"}</small><Volume2 />
                   </button>
@@ -984,6 +1019,7 @@ function GameApp() {
                 <div className="settingsCopy">
                   <p>Your game progress, inventory, and settings are saved in this browser first. When you sign in with Google, save changes sync to MySQL in the background so slow network activity does not pause play.</p>
                   <p>If you sign in with Google, Biro Brawl stores your verified email, Google account identifier, display name, and profile image in its account database. Login sessions are stored as token hashes.</p>
+                  <p>When you choose a username, signed-in players can find your display name, avatar and ranked stats. Your email stays private. We store friend requests, purchases and cheese credits with your account.</p>
                   <p>Ranked trophies are linked to your account. Casual and friend matches leave them unchanged. This local build has no payment processing.</p>
                   <button className="cta" onClick={() => go("Settings")}>Back to settings</button>
                 </div>

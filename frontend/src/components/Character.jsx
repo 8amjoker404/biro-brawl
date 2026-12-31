@@ -1,4 +1,5 @@
 import { useRef, useEffect, useImperativeHandle } from "react";
+import { face } from "../data/catalog";
 import { createCharacter } from "../scenes/character";
 export default function Character({
   index,
@@ -17,7 +18,17 @@ export default function Character({
   );
   useEffect(() => {
     const canvas = ref.current;
-    const model = createCharacter(canvas, index);
+    let model;
+    try {
+      model=createCharacter(canvas,index);
+      canvas.style.backgroundImage="";
+    } catch {
+      // Keep name and avatar editing usable on phones without WebGL.
+      canvas.style.backgroundImage="url("+face(index)+")";
+      canvas.style.backgroundSize="cover";
+      instance.current={snapshot:()=>face(index),style:()=>{}};
+      return;
+    }
     instance.current = model;
     const resize = new ResizeObserver(model.resize);
     resize.observe(canvas);

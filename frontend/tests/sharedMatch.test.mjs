@@ -57,6 +57,9 @@ test("Story keeps its opening positions, loadouts, and unlimited turns", () => {
 
 test("impact and floor cues survive saving in flight without storing frame arrays", () => {
   const state = start({ openingLevel: 0, foe: 4, moveLimit: null });
+  // Force a straight knockout independently of the opening formation.
+  Object.assign(state.pieces[0], {x:300,y:375,angle:0});
+  Object.assign(state.pieces[1], {x:300,y:135,angle:0});
   const shot = { index: 0, angle: -Math.PI / 2, offset: 0, power: 1 };
   const result = playTurn(state, shot);
   const kinds = result.events.map((event) => event.type);

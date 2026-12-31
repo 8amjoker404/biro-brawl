@@ -58,6 +58,7 @@ export function drawer(world, box, wood) {
       );
     }
   }
+  const decorStart = tray.children.length;
   for (let i = 0; i < 6; i++)
     box(
       128,
@@ -85,7 +86,8 @@ export function drawer(world, box, wood) {
     ),
   );
   ball.rotation.set(0.44, 0.15, -0.41);
-  const slots = Array.from({ length: 3 }, () => penModel(tray));
+  const decor = tray.children.slice(decorStart);
+  const slots = Array.from({ length: 8 }, () => penModel(tray));
   let angle = 0,
     lastTime = 0,
     previousRot = 0,
@@ -108,26 +110,33 @@ export function drawer(world, box, wood) {
     lastTime = progress > 0 ? now : 0;
     tray.position.z = 101 + progress * 323;
     const index = ids.indexOf(id);
-    const start = Math.max(0, Math.min(index - 1, ids.length - 3));
+    const grid = !reserved && ids.length > 1;
+    decor.forEach((obj) => (obj.visible = !grid));
+    const start = reserved
+      ? Math.max(0, Math.min(index - 1, ids.length - 3))
+      : Math.floor(Math.max(0, index) / 8) * 8;
+    const count = Math.min(8, ids.length - start);
+    const cols = Math.ceil(count / 2);
     slots.forEach((slot, i) => {
-      const n = reserved
-        ? ids[i + start]
-        : i === 1
-          ? id
-          : ids.length < 2 || (i === 0 && ids.length === 2)
-            ? undefined
-            : ids[(index + i - 1 + ids.length) % ids.length];
+      const n = reserved && i >= 3 ? undefined : ids[start + i];
       slot.visible = n !== undefined && progress > 0 && !(reserved && n === id);
       if (!slot.visible) return;
       slot.userData.build(n, mods[n]);
       const active = n === id;
       const t = active ? work : 0;
+      const row = i < cols ? 0 : 1;
+      const width = row ? count - cols : cols;
+      const x = grid
+        ? ((i % cols) - (width - 1) / 2) * Math.min(90, 315 / cols)
+        : 0;
+      const z = grid ? (row ? 68 : -68) : reserved ? -31 + i * 65 : 34;
+      const scale = grid ? (active ? 0.72 : 0.62) : active ? 1.32 : 1;
       slot.userData.place(
-        0,
-        T.MathUtils.lerp(-31 + i * 65, 94 - tray.position.z, t),
-        active ? -0.045 - 0.26 * t : 0,
+        x * (1 - t),
+        T.MathUtils.lerp(z, 94 - tray.position.z, t),
+        T.MathUtils.lerp(grid ? 1.28 : 0, -0.3, t),
         active ? rot + angle : 0,
-        active ? 1 + 0.32 * (1 - t) : 1,
+        T.MathUtils.lerp(scale, 1, t),
         linerY * (1 - t),
         122 * Math.sin(t * Math.PI),
         0,

@@ -246,3 +246,26 @@ main:has(.room[data-lightweight]) .setupFallback {
     padding: 8px 3px;
   }
 }
+
+.matchSetup button.market-stats-card {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  top:calc(var(--pad) + 64px);
+  right:var(--pad);
+  width:clamp(122px,16vmin,148px);
+  gap:4px;
+  padding:8px;
+}
+.matchSetup .market-stats-title {white-space:nowrap; text-transform:none; letter-spacing:0}
+.matchSetup .market-stats-title svg {flex:none}
+.matchSetup .market-stats-card .penRadar.compact {width:100%;height:clamp(65px,10vh,100px);margin:0}
+@media(max-height:640px) {
+  .matchSetup button.market-stats-card {top:var(--pad);padding:6px}
+  .matchSetup .market-stats-card .penRadar.compact {height:46px}
+  .matchSetup:has(.market-stats-card) .setupTop {padding-right:calc(var(--pad) + 126px)}
+}
+@media(max-height:460px) {
+  .matchSetup .market-stats-card .penRadar.compact {display:none}
+  .matchSetup button.market-stats-card {grid-template-rows:auto;gap:0;height:42px}
+}

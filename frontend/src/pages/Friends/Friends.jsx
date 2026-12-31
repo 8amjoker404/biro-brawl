@@ -1,3 +1,4 @@
+import Classmates from "../../components/Classmates";
 import { subscribe,connected } from "../../lib/realtime";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Link2, Share2, Users } from "lucide-react";
@@ -41,7 +42,7 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
         const match = await send({
           action: "joinInvite",
           code: joinCode,
-          name: d.name,
+          name: d.name, avatar:d.avatar,
           pen: d.pen,
           kit,
           mods: selectedMods(d.mods, rule === "squad" ? kit : [d.pen]),
@@ -62,7 +63,7 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
       }
     })();
     return () => { active = false; };
-  }, [joinCode, d.name, d.pen, d.mods, kit, rule, step]);
+  }, [joinCode, d.avatar, d.name, d.pen, d.mods, kit, rule, step]);
 
   useEffect(() => {
     if (step !== "waiting" || !invitationCode) return;
@@ -122,7 +123,7 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
       const result = await send({
         action: "createInvite",
         rule,
-        name: d.name,
+        name: d.name, avatar:d.avatar,
         pen: d.pen,
         kit,
         venue: d.venue,
@@ -249,6 +250,7 @@ export default function Friends({ d, edit, api, sceneReady, onBack }) {
       </header>
       {step === "choose" && (
         <div className="friendChoices">
+          {localStorage.biroAuthToken && <div style={{gridColumn:"1/-1"}}><Classmates d={d} /></div>}
           <button className="friendChoice same" onClick={() => setStep("localRules")}>
             <Users size={38} /><span><b>Same screen</b><small>Take turns on this device</small></span><b aria-hidden="true">›</b>
           </button>

@@ -203,7 +203,7 @@ export default function MatchSetup({
               {picking ? (
                 <span>
                   {!d.owned.includes(id) && "Loaner · "}
-                  {pen.material} · {Number(pen.mass.toFixed(1))} g · {pen.grip}{" "}
+                  {pen.material} · {Number(pen.mass.toFixed(1))} g · {Number(pen.grip.toFixed(1))}{" "}
                   grip
                 </span>
               ) : (

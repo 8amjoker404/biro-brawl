@@ -1,3 +1,4 @@
+import useLiveAim from "./useLiveAim";
 import { remainingSeconds, serverClock } from "../../game/networkClock";
 import { useState, useEffect, useEffectEvent, useRef } from "react";
 import RoundReview from "./RoundReview";
@@ -30,6 +31,7 @@ export default function Match({
   const [initial] = useState(() => online ? { state: online.state } : restoreMatch(options, checkpoint));
   const [current, setCurrent] = useState(initial.state);
   const [movie, animate] = useState(initial.movie);
+  const practiceShots = useRef(checkpoint?.practiceShots ?? []);
   const cursor = useRef(initial.cursor ?? 0);
   const [last, remember] = useState(null);
   const [message, say] = useState("");
@@ -120,12 +122,13 @@ export default function Match({
     if (out.replay) return;
     if (preview && state.turn === 0) return menu();
     setCurrent(out.state);
+    if(game?.mode==="Practice")practiceShots.current.push(out.shot);
     onPlayed?.(out.state);
     if (out.state.winner != null) {
       remember({ ...out, origin: state });
       sound("win");
       if (!online && !preview) edit(penResults(d, out.state, seat));
-      finish?.(out.state.score, out.state);
+      finish?.(out.state.score, out.state, practiceShots.current);
     }
   }
   const networked = Boolean(online);
@@ -185,7 +188,11 @@ export default function Match({
       wait(false);
     }
   }
+  const [lead,setLead]=useState(null);
+  const {onAim,shown,remoteCue}=useLiveAim({api,online,state,canPlay,
+    viewing:Boolean(online && (!watching || watching==="Live spectator") && idle && (watching || state.turn!==seat))});
   const { cue, aiming, handlers, cancel } = useFlick({
+    onAim,
     api, state, canPlay, thinking, onSelect: select, sound, onShot: fire,
   });
   // Playback is identical for either seat. Only the server may commit an online turn.
@@ -206,13 +213,32 @@ export default function Match({
   useEffect(() => {
     if (!online || !ready || !sceneReady || movie || over || synced ||
         online.state.serial < current.serial || (paused && online.state.winner == null)) return;
-    const id = requestAnimationFrame(sync);
-    return () => cancelAnimationFrame(id);
-  }, [online, ready, sceneReady, movie, over, synced, paused, current.serial]);
+    // A fast release can beat the first preview, especially on HTTP polling.
+    const {shot}=online;
+    const remote=(watching==="Live spectator" || (!watching && current.turn!==seat));
+    const now=performance.now();
+    const start=shown.current?.serial===current.serial ? shown.current.at : now;
+    const until=remote && online.state.serial===current.serial+1 && shot && !shot.timeout && legal(current,shot)
+      ? start+280 : 0;
+    let frameId;
+    function advance(time){
+      if(time<until && api.current){
+        const power=shot.power*Math.max(0,1-(until-time)/280);
+        setLead({serial:current.serial,hand:guideLine(current,api.current,{...shot,power})});
+        frameId=requestAnimationFrame(advance);
+      }else{
+        setLead(null);
+        sync();
+      }
+    }
+    frameId=requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frameId);
+  }, [online, ready, sceneReady, movie, over, synced, paused, current, watching,seat,api,shown]);
+  const hand=remoteCue || (!paused && !movie && !synced && lead?.serial===state.serial && lead.hand);
 
   useEffect(() => {
     if (!onCheckpoint || !ready || over || movie?.shot.power === 0) return;
-    const save = () => onCheckpoint({ state, shot: movie?.shot, cursor: Math.min(cursor.current, (movie?.frames.length ?? 1) - 1) });
+    const save = () => onCheckpoint({ state, practiceShots:practiceShots.current, shot: movie?.shot, cursor: Math.min(cursor.current, (movie?.frames.length ?? 1) - 1) });
     save();
     if (!movie || paused) return;
     const timer = setInterval(save, 350);
@@ -292,6 +318,7 @@ export default function Match({
             <FlickHand cue={releaseCue} guide={false} />
           </div>
         )}
+        {hand && <div data-remote-hand><FlickHand cue={hand} guide={false}/></div>}
         {cue && <ShotCue cue={cue} guide={d.guide} power={cue.power} aim={aiming} />}
       </div>
       {ready && !over && (
@@ -310,7 +337,7 @@ export default function Match({
             </div>
           )}
           {classic && state.moves === 0 && !movie && (
-            <div key={state.serial} className="roundSplash" aria-hidden="true" data-hidden={paused || canPlay && !!cue}>
+            <div key={state.serial} className="roundSplash" aria-hidden="true" data-hidden={paused || !!hand || canPlay && !!cue}>
               <strong>Round {roundNumber}</strong>
               <span>Closest to centre wins after {state.moveLimit} flicks</span>
             </div>

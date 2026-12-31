@@ -7,7 +7,7 @@ import { league } from "../../game/league";
 import { penResults } from "../../game/mastery";
 import Match from "../Match/Match";
 import { connect, send } from "../../lib/session";
-export default function Online({ d, edit, api, home, sceneReady, setCinema }) {
+export default function Online({ d, edit, api, home, sceneReady, setCinema, reminder }) {
   const [info, set] = useState({}),
     [status, report] = useState("Connecting…"),
     [queue, select] = useState(null);
@@ -80,7 +80,7 @@ export default function Online({ d, edit, api, home, sceneReady, setCinema }) {
   function join(event) {
     const kind = event.currentTarget.dataset.kind;
     select(kind);
-    void act("join", { kind, name: d.name, pen: d.pen });
+    void act("join", { kind, name:d.name, avatar:d.avatar, pen:d.pen, mods:{[d.pen]:d.mods?.[d.pen]||{}} });
   }
   async function back() {
     if (info.id || info.queued || queue) {
@@ -109,6 +109,7 @@ export default function Online({ d, edit, api, home, sceneReady, setCinema }) {
   if (showIntro) return <OnlineIntro d={d} done={finishIntro} setCinema={setCinema} />;
   return (
     <section className="hub">
+      {!queue && !info.queued && !status && reminder}
       <div className="hubBar">
         <button data-back onClick={back} aria-label="Back">
           <ArrowLeft />
@@ -142,7 +143,7 @@ export default function Online({ d, edit, api, home, sceneReady, setCinema }) {
               {kind}
               <small>
                 {kind === "Ranked"
-                  ? "Equal stock pens · +10 win / −5 loss"
+                  ? "Equipped pen · +10 win / −5 loss"
                   : "Your pen · No trophy changes"}
               </small>
             </button>

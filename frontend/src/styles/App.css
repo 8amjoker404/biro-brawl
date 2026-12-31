@@ -1609,9 +1609,6 @@ aside.paused article {
   .match[data-classic=true] .matchPrompt { top: max(11%, 68px); }
 }
 @media (max-height: 540px) { .duelCount { top: 2%; } }
-@media (max-width: 360px) {
-  .match[data-classic=true] .score img { display: none; }
-}
 .match-prep .loader-title {
   font-size: clamp(28px, 6vmin, 46px);
   line-height: 1.12;
@@ -1649,12 +1646,33 @@ aside.paused article {
 .roundReview svg { width: 100%; height: min(29dvh, 210px); }
 .roundReview div { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); width: 100%; color: #99dbff; }
 .roundReview [data-winner=true], .roundReview small { color: #ffda73; }
-@media(max-width: 480px) {
-  .match[data-classic=true] .score :is(img,.headArt) { display: none; }
-  .match[data-classic=true] .score > span { width: 50%; justify-content: space-between; gap: 3px; }
+[data-remote-hand] { pointer-events:none; }
+@media(max-width: 620px) {
+  .match[data-classic=true] .score > span {
+    display:grid; grid-template-columns:30px minmax(0,1fr); width:50%;
+    gap:1px 5px; padding:4px; align-content:center; font-size:14px;
+  }
+  .match[data-classic=true] .score > span:last-child { grid-template-columns:minmax(0,1fr) 30px; }
+  .match[data-classic=true] .score :is(img,.headArt,.rivalArt) {
+    grid-row:1/3; grid-column:1; width:30px; height:30px; object-fit:cover;
+  }
+  .match[data-classic=true] .score > span:last-child :is(img,.headArt,.rivalArt) { grid-column:2; }
+  .match[data-classic=true] .score small {font-size:11px}
+  .match[data-classic=true] .score .roundVictories {font-size:16px; line-height:1; justify-self:start}
+  .match[data-classic=true] .score .opponent {justify-self:end}
+  .match[data-classic=true] .matchPrompt { top:calc(var(--score-top) + 76px); }
 }
 @media(max-height: 540px) {
   .match[data-classic=true] .score > span { min-height: 56px; }
   .roundReview { gap: 2px; padding: 8px; }
   .roundReview strong { font-size: 18px; }
+}
+
+.settingsList .fullscreenHelp {
+  margin: 8px 0;
+  font: 600 14px/1.4 Barlow, sans-serif;
+  color: #ffd19e;
+}
+@media (display-mode: fullscreen) {
+  main {min-height:0}
 }

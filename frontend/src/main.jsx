@@ -1,3 +1,4 @@
+import { loadCatalog } from './lib/shop'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
@@ -9,6 +10,10 @@ if (localStorage.getItem('biroAuthUser') === 'undefined') {
   localStorage.removeItem('biroAuthToken')
 }
 
+const catalog = loadCatalog()
+if (!localStorage.biroCatalog && location.pathname === "/") {
+  await Promise.race([catalog, new Promise(resolve => setTimeout(resolve, 1800))])
+}
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

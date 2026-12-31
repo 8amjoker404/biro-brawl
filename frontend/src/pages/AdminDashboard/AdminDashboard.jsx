@@ -1,3 +1,4 @@
+import ShopAdmin,{TopUp} from "./ShopAdmin";
 import BiroPlayers from "./BiroPlayers";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -95,6 +96,7 @@ export default function AdminDashboard() {
           <button style={tab === "players" ? activeTab : tabButton} onClick={() => setTab("players")}>Players</button>
           <button style={tab === "bots" ? activeTab : tabButton} onClick={() => setTab("bots")}>Biro players</button>
           <button style={tab === "health" ? activeTab : tabButton} onClick={() => setTab("health")}>Health</button>
+          <button style={tab === "shop" ? activeTab : tabButton} onClick={() => setTab("shop")}>Shop</button>
         </nav>
 
         <div style={statsGrid}>
@@ -104,7 +106,7 @@ export default function AdminDashboard() {
           <Stat icon={<Database size={17} />} label="ACTIVE SESSIONS" value={loading ? "—" : stats.activeSessions ?? 0} />
         </div>
 
-        {tab === "health" ? <HealthPanel token={token} /> : tab === "bots" ? <BiroPlayers token={token} players={data?.bots || []}
+        {tab === "shop" ? <ShopAdmin token={token}/> : tab === "health" ? <HealthPanel token={token} /> : tab === "bots" ? <BiroPlayers token={token} players={data?.bots || []}
           onSaved={bots => setData(old => ({ ...old, bots }))} /> : tab === "overview" ? <section style={panel}>
           <div style={panelHeader}>
             <div><h2 style={subheading}>Recent players</h2><p style={mutedSmall}>Latest Google accounts and cloud-save status.</p></div>
@@ -113,14 +115,14 @@ export default function AdminDashboard() {
           <PlayerTable users={data?.recentUsers || []} loading={loading} compact />
         </section> : <section style={panel}>
           <div style={panelHeader}>
-            <div><h2 style={subheading}>Player directory</h2><p style={mutedSmall}>Search by player name or Google email. Up to 50 matches.</p></div>
+            <div><h2 style={subheading}>Player directory</h2><p style={mutedSmall}>Search by name, @username or Google email. Up to 50 matches.</p></div>
           </div>
           <label style={searchBox}>
             <Search size={18} />
             <input aria-label="Search players" placeholder="Search players or email" value={query} onChange={(event) => setQuery(event.target.value)} style={searchInput} />
           </label>
           {playersError && <div role="alert" style={errorBox}>{playersError}</div>}
-          <PlayerTable users={players} loading={playersLoading} query={query} />
+          <PlayerTable token={token} users={players} loading={playersLoading} query={query} />
         </section>}
       </section>
     </main>
@@ -177,18 +179,19 @@ function Stat({ icon, label, value }) {
   </div>;
 }
 
-function PlayerTable({ users, loading, compact = false, query = "" }) {
+function PlayerTable({ token, users, loading, compact = false, query = "" }) {
   if (loading) return <p style={empty}>Loading player activity…</p>;
   if (!users.length) return <p style={empty}>{query ? "No players match that search." : "No player accounts yet."}</p>;
   return <div style={tableScroll}>
     <table style={table}>
       <thead><tr>
-        <th style={th}>PLAYER</th><th style={th}>TROPHIES</th><th style={th}>EMAIL</th><th style={th}>JOINED</th>
+        <th style={th}>PLAYER</th>{!compact&&<th style={th}>WALLET</th>}<th style={th}>TROPHIES</th><th style={th}>EMAIL</th><th style={th}>JOINED</th>
         <th style={th}>CLOUD SAVE</th>{!compact && <th style={th}>LAST CHECK-IN</th>}
       </tr></thead>
       <tbody>{users.map((user) => (
         <tr key={user.id}>
-          <td style={td}><b>{user.display_name || "Player"}</b></td>
+          <td style={td}><b>{user.display_name || "Player"}</b>{user.username&&<small>@{user.username}</small>}</td>
+          {!compact&&<td style={td}><TopUp token={token} user={user}/></td>}
           <td style={td}>{user.trophies ?? 0}</td>
           <td style={td}>{user.email}</td>
           <td style={td}>{user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}</td>

@@ -1,0 +1,86 @@
+.stockEditor {
+  font:
+    600 15px Barlow,
+    sans-serif;
+  color: #fff1dc;
+}
+.stockPanel {
+  padding: clamp(12px, 3vw, 24px);
+  background: #181514;
+  border: 1px solid #ffffff25;
+  border-radius: 14px;
+}
+.stockPanel h2 {
+  font:
+    24px Anton,
+    sans-serif;
+  margin: 10px 0;
+  color: #fff1dc;
+}
+.stockPanel p {
+  color: #d7c6b3;
+  margin: 10px 0 20px;
+}
+.stockEditor form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-top: 10px;
+}
+.stockEditor label {
+  display: grid;
+  gap: 7px;
+  font:
+    600 14px Barlow,
+    sans-serif;
+}
+.stockEditor input,
+.stockEditor button,
+.stockEditor select {
+  font:
+    600 15px Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  border: 1px solid #ffffff33;
+  padding: 8px 10px;
+  border-radius: 7px;
+  width: auto;
+  height: 40px;
+  background: #0d0c0b;
+  color: #fff1dc;
+  margin: 0;
+  box-shadow: none;
+  max-width: 100%;
+}
+.stockEditor input[type="number"] {
+  width: 100px;
+}
+.stockEditor button {
+  background: #ff9a52;
+  color: #30190c;
+  cursor: pointer;
+}
+.stockEditor small,
+.stockEditor [role="status"] {
+  display: block;
+  color: #ffc488;
+  margin: 4px 0;
+}
+.stockEditor .stockRow {
+  border-top: 1px solid #ffffff20;
+  align-items: center;
+  padding: 9px 0;
+}
+.stockRow span {
+  flex: 1;
+  min-width: 90px;
+  overflow-wrap: anywhere;
+}
+.stockRow i {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  border: 1px solid #fff4;
+}

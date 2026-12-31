@@ -1,6 +1,7 @@
+import { installPens } from "./shop";
 import { serverClock } from "../game/networkClock";
 
-const events=new Set(["join","leave","status","watch","react","shoot","rematch","createInvite","joinInvite"]);
+const events=new Set(["aim","join","leave","status","watch","react","shoot","rematch","createInvite","joinInvite"]);
 const listeners=new Set();
 const inflight=new Map();
 let socket, ready=false, seq=0, retry, heartbeat, delay=500;
@@ -50,6 +51,7 @@ function open() {
   };
   ws.onmessage=({data})=>{
     const packet=JSON.parse(data);
+    if(packet.data?.extraPens) installPens(packet.data.extraPens);
     if (packet.event) return notify(packet.event,packet.data);
     const pending=inflight.get(packet.seq);
     if (!pending) return;

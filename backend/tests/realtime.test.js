@@ -48,9 +48,9 @@ test("two seats and a read-only spectator share one refereed flick", {timeout:80
     return {send,receive,token};
   }
   const [a,b,viewer] = await Promise.all([connect(),connect(),connect()]);
-  await a.send("join",{kind:"Casual"});
+  await a.send("join",{kind:"Casual",avatar:2,pen:3});
   const paired = a.receive(p=>p.event==="status");
-  const {data:m} = await b.send("join",{kind:"Casual"});
+  const {data:m} = await b.send("join",{kind:"Casual",avatar:7,pen:4});
   assert.equal((await paired).data.id,m.id);
   const watch = await viewer.send("watch",{id:m.id});
   assert.deepEqual(watch.data.state,m.state);
@@ -59,6 +59,17 @@ test("two seats and a read-only spectator share one refereed flick", {timeout:80
   const shot = {match:m.id,serial:m.state.serial,shot:{index:turn,power:0.1,angle:0,offset:0}};
   assert.equal((await viewer.send("shoot",shot)).error,"Spectators cannot play");
   assert.equal((await [a,b][1-turn].send("shoot",shot)).error,"Shot rejected");
+  assert.deepEqual(m.avatars,[2,7]);
+  assert.deepEqual(m.state.pieces.map(p=>p.id),[3,4]);
+  assert.equal((await viewer.send("aim",shot)).error,"Spectators cannot play");
+  assert.equal((await [a,b][1-turn].send("aim",shot)).data.accepted,false);
+  const previews=[[a,b][1-turn],viewer].map(c=>c.receive(p=>p.event==="aim"));
+  assert.equal((await [a,b][turn].send("aim",shot)).data.accepted,true);
+  for(const {data} of await Promise.all(previews)){
+    assert.deepEqual(data.shot,shot.shot);
+    assert.equal(data.serial,shot.serial);
+  }
+  assert.equal((await [a,b][turn].send("aim",{...shot,shot:null})).data.accepted,true);
   const updates = [a,b,viewer].map((c,i)=>c.receive(p=>p.event===(i===2?"watch":"status")));
   const {data:result} = await [a,b][turn].send("shoot",shot);
   assert.equal(result.state.serial,m.state.serial+1);

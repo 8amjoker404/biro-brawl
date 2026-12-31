@@ -3,12 +3,13 @@ import { planRival } from "../../game/rivalPlanner";
 import { gripAt, guideLine, pullShot } from "../../game/aim";
 import { fixedClock } from "../../game/clock";
 
-export default function useFlick({ api, state, canPlay, thinking, onSelect, sound, onShot }) {
+export default function useFlick({ api, state, canPlay, thinking, onSelect, sound, onShot, onAim }) {
   const pointer = useRef(null);
   const [aim, draw] = useState(null);
   const [preview, show] = useState(null);
 
   function cancel() {
+    if(pointer.current)onAim(null);
     pointer.current = null;
     draw(null);
     show(null);
@@ -24,7 +25,9 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
     pointer.current = grip;
     onSelect(grip.index);
     sound("grip", 1, grip.index);
-    draw(guideLine(state, scene, pullShot(scene, grip, e, innerWidth, innerHeight)));
+    const shot=pullShot(scene,grip,e,innerWidth,innerHeight);
+    onAim(shot);
+    draw(guideLine(state,scene,shot));
   }
 
   function drag(e, release) {
@@ -34,9 +37,11 @@ export default function useFlick({ api, state, canPlay, thinking, onSelect, soun
     const scene = api.current;
     const shot = pullShot(scene, grip, e, innerWidth, innerHeight);
     if (!release) {
+      onAim(shot);
       draw({ ...guideLine(state, scene, shot), x: e.clientX, y: e.clientY });
       return;
     }
+    if (shot.power >= 0.1) pointer.current=null;
     cancel();
     if (shot.power >= 0.1) onShot(shot);
   }

@@ -9,38 +9,8 @@ import PenStats from "../../components/PenStats";
 import MarketPenRail from "../../components/MarketPenRail";
 import "./BlackMarket.css";
 
-const skins = [
-  {
-    id: "inferno",
-    name: "Inferno",
-    detail: "Heat-treated lacquer",
-    color: "#ed5436",
-    price: 100,
-  },
-  {
-    id: "icebreaker",
-    name: "Icebreaker",
-    detail: "Cold-glass finish",
-    color: "#83dce8",
-    price: 125,
-  },
-  {
-    id: "goldrush",
-    name: "Gold Rush",
-    detail: "Brushed gold wrap",
-    color: "#d8a347",
-    price: 150,
-  },
-  {
-    id: "afterhours",
-    name: "After Hours",
-    detail: "Blacklight enamel",
-    color: "#7355c7",
-    price: 175,
-  },
-];
-
-const salePrice = (id) => Math.max(10, Math.floor(models[id].price / 2));
+import { skins, useTrade } from "../../lib/shop";
+const salePrice = (id) => Math.floor(models[id].price / 2);
 
 export default function BlackMarket({
   d,
@@ -53,6 +23,7 @@ export default function BlackMarket({
   direction,
   slide,
 }) {
+  const {trade,busy,error}=useTrade(d,edit);
   const [tab, setTab] = useState("Buy");
   const [skinIndex, setSkinIndex] = useState(0);
   const sellable = d.owned.filter((penId) => penId !== d.pen);
@@ -63,7 +34,7 @@ export default function BlackMarket({
   const currentMods = d.mods?.[id] || {};
   const skinOwned = ownedSkins.includes(activeSkin.id);
   const skinEquipped =
-    currentMods.color === activeSkin.color && currentMods.wrap;
+    currentMods.color === activeSkin.color && skinOwned;
   const buyIndex = Math.max(
     0,
     models.findIndex((pen) => pen.id === id),
@@ -84,9 +55,9 @@ export default function BlackMarket({
         return { pen: stock[index], index };
       })
     : [];
-  const visibleSkins = Array.from({ length: skins.length }, (_, slot) => {
+  const visibleSkins = Array.from({ length: Math.min(5,skins.length) }, (_, slot) => {
     const index =
-      (skinIndex + slot - Math.floor(skins.length / 2) + skins.length) %
+      (skinIndex + slot - Math.floor(Math.min(5,skins.length) / 2) + skins.length) %
       skins.length;
     return { skin: skins[index], index };
   });
@@ -97,7 +68,7 @@ export default function BlackMarket({
           id: d.pen,
           label: skin.name,
           price: ownedSkins.includes(skin.id) ? "OWNED" : `${skin.price}`,
-          mods: { ...(d.mods?.[d.pen] || {}), color: skin.color, wrap: true },
+          mods: { ...(d.mods?.[d.pen] || {}), color: skin.color },
         }))
       : visibleStock.map(({ pen }) => ({
           key: `pen-${pen.id}`,
@@ -131,13 +102,13 @@ export default function BlackMarket({
       : `${tab === "Sell" ? "SPARE" : "PEN"} ${stock.length ? itemIndex + 1 : 0} / ${stock.length}`;
   const statsMod =
     tab === "Skins"
-      ? { ...currentMods, color: activeSkin.color, wrap: true }
+      ? { ...currentMods, color: activeSkin.color }
       : currentMods;
   const currentStats = tune(id, statsMod);
 
   useEffect(() => {
     setPreview(
-      tab === "Skins" ? { color: activeSkin.color, wrap: true } : null,
+      tab === "Skins" ? { color: activeSkin.color } : null,
     );
   }, [activeSkin, setPreview, tab]);
 
@@ -174,40 +145,18 @@ export default function BlackMarket({
       edit({ pen: penId });
       return;
     }
-    if (d.cash < pen.price) return;
-    edit({
-      owned: [...new Set([...d.owned, penId])],
-      cash: d.cash - pen.price,
-      pen: penId,
-    });
+    void trade("pen:"+penId,pen.price,{pen:penId,owned:[...d.owned,penId]});
   }
 
-  function sellPen() {
-    if (selectedForSale === undefined) return;
-    edit({
-      owned: d.owned.filter((penId) => penId !== selectedForSale),
-      cash: d.cash + salePrice(selectedForSale),
-    });
-    select(d.pen);
+  async function sellPen() {
+    if(selectedForSale===undefined)return;
+    if(await trade("pen:"+selectedForSale,salePrice(selectedForSale),{owned:sellable.filter(i=>i!==selectedForSale).concat(d.pen)},true))select(d.pen);
   }
 
   function applySkin() {
-    const alreadyOwned = ownedSkins.includes(activeSkin.id);
-    if (!alreadyOwned && d.cash < activeSkin.price) return;
-    edit({
-      cash: alreadyOwned ? d.cash : d.cash - activeSkin.price,
-      skins: alreadyOwned
-        ? ownedSkins
-        : [...new Set([...ownedSkins, activeSkin.id])],
-      mods: {
-        ...(d.mods || {}),
-        [d.pen]: {
-          ...currentMods,
-          color: activeSkin.color,
-          wrap: true,
-        },
-      },
-    });
+    const mods={...d.mods,[d.pen]:{...d.mods[d.pen],color:activeSkin.color}};
+    if(skinOwned) return edit({mods});
+    void trade("skin:"+activeSkin.id,activeSkin.price,{skins:[...ownedSkins,activeSkin.id],mods});
   }
 
   return (
@@ -298,11 +247,12 @@ export default function BlackMarket({
           </div>
         )}
         <div className="market-action" key={`${tab}-${id}-${skinIndex}`}>
+          {error && <small role="alert">{error}</small>}
           {tab === "Buy" ? (
             <button
               className="cta market-cta"
               disabled={
-                id === d.pen ||
+                busy || id === d.pen ||
                 (!d.owned.includes(id) && d.cash < currentPen.price)
               }
               onClick={() => purchasePen(id)}
@@ -316,7 +266,7 @@ export default function BlackMarket({
           ) : tab === "Sell" ? (
             <button
               className="cta market-cta"
-              disabled={selectedForSale === undefined}
+              disabled={busy || selectedForSale === undefined}
               onClick={sellPen}
             >
               {selectedForSale === undefined
@@ -327,7 +277,7 @@ export default function BlackMarket({
             <button
               className="cta market-cta"
               disabled={
-                skinEquipped || (!skinOwned && d.cash < activeSkin.price)
+                busy || skinEquipped || (!skinOwned && d.cash < activeSkin.price)
               }
               onClick={applySkin}
             >

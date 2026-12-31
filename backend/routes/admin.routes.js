@@ -121,13 +121,16 @@ function createAdminRouter({ pool, bots, health, trophies = () => 0, adminEmail 
       const query = String(req.query.q || "").trim().slice(0, 100);
       const pattern = `%${query}%`;
       const [users] = await pool.execute(
-        `SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at,
+        `SELECT u.id, u.email, COALESCE(p.nickname,u.display_name) AS display_name, u.avatar_url, u.created_at,
+           p.username, COALESCE(w.balance,JSON_UNQUOTE(JSON_EXTRACT(s.save_data,'$.cash')),0) AS balance,
            EXISTS(SELECT 1 FROM user_saves s WHERE s.user_id=u.id) AS has_save,
            (SELECT MAX(a.day) FROM user_attendance a WHERE a.user_id=u.id) AS last_attendance
-         FROM users u
-         WHERE ?='' OR u.email LIKE ? OR u.display_name LIKE ?
+         FROM users u LEFT JOIN player_profiles p ON p.user_id=u.id
+         LEFT JOIN player_wallets w ON w.user_id=u.id
+         LEFT JOIN user_saves s ON s.user_id=u.id
+         WHERE ?='' OR u.email LIKE ? OR u.display_name LIKE ? OR p.username LIKE ? OR p.nickname LIKE ?
          ORDER BY u.created_at DESC LIMIT 50`,
-        [query, pattern, pattern],
+        [query, pattern, pattern, "%"+query.replace(/^@/,"")+"%",pattern],
       );
       return res.json({ users: await Promise.all(users.map(async user => ({ ...user, trophies: await trophies(user.id) }))) });
     } catch (error) {

@@ -1,3 +1,4 @@
+import { models } from "../data/pens.js";
 import { choose, opponentLevel } from "./competition.js";
 import { withDeadline } from "../lib/gameAssets.js";
 
@@ -47,7 +48,7 @@ export function planRival(state, onShot) {
     planner.addEventListener("error", fallback);
     timer = setTimeout(fallback, 8000);
     try {
-      planner.postMessage({ id, state, options });
+      planner.postMessage({ id, state, options, models });
     } catch {
       fallback();
     }

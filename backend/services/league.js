@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 // Session tokens are private. Public lists and shared highlights never expose them.
-export function leagueStore(db) {
+export function leagueStore(db,community=false) {
   async function save(tx,m) {
     const [a, b] = m.players;
     for (const p of m.players)
@@ -19,6 +19,7 @@ export function leagueStore(db) {
       m.state.winner,
       JSON.stringify([a.name, b.name]),
       JSON.stringify({
+        avatars: m.players.map(p => p.avatar ?? null),
         initial: m.initial,
         highlight: m.highlight,
         moves: m.moves,
@@ -28,6 +29,17 @@ export function leagueStore(db) {
     );
   }
   function board(token, friends) {
+    if(community && friends && token.startsWith("account:")){
+      const id=Number(token.slice(8));
+      return db.all(`SELECT COALESCE(p.nickname,'You') AS name,
+        COALESCE(s.trophies,0) AS trophies, COALESCE(s.wins,0) AS wins, COALESCE(s.losses,0) AS losses,
+        u.id=? AS me FROM users u
+        LEFT JOIN player_profiles p ON p.user_id=u.id
+        LEFT JOIN standings s ON s.token=CONCAT('account:',u.id)
+        WHERE u.id=? OR EXISTS(SELECT 1 FROM friendships f WHERE f.accepted=1 AND
+          ((f.low_id=? AND f.high_id=u.id) OR (f.high_id=? AND f.low_id=u.id)))
+        ORDER BY trophies DESC,wins DESC,name LIMIT 100`,id,id,id,id);
+    }
     return db.all(
         `SELECT COALESCE(b.name,c.name) AS name, s.trophies, s.wins, s.losses, c.token=? AS me
       FROM competitors c JOIN standings s USING(token) LEFT JOIN biro_players b USING(token)
@@ -49,7 +61,7 @@ export function leagueStore(db) {
       ? await db.get("SELECT * FROM duels WHERE share=?",input.share)
       : await db.get("SELECT * FROM duels WHERE id=? AND (a=? OR b=?)",input.id, token, token);
     if (!row) throw Error("Replay unavailable");
-    const { initial, moves, final, reason, highlight } = JSON.parse(
+    const { initial, moves, final, reason, highlight, avatars } = JSON.parse(
       row.recording,
     );
     if (input.action === "share") {
@@ -63,6 +75,7 @@ export function leagueStore(db) {
       if (!highlight) throw Error("Replay unavailable");
       return {
         id: row.id,
+        avatars,
         names: JSON.parse(row.names),
         kind: row.kind,
         initial: highlight.initial,
@@ -74,6 +87,7 @@ export function leagueStore(db) {
     }
     return {
       id: row.id,
+      avatars,
       names: JSON.parse(row.names),
       kind: row.kind,
       initial,

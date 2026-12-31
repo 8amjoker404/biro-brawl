@@ -1,3 +1,5 @@
+import { migrateShop } from "./services/shop.js";
+import { communityRouter } from "./routes/community.routes.js";
 import express from "express";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -109,13 +111,14 @@ export function startServer({ connect = createPool, port = process.env.PORT || 3
       await migrateOnline(pool);
       const sql=readFileSync(path.join(here,"migrations/006_health_reports.sql"),"utf8");
       await pool.query(sql.replace(/^USE biro_brawl;/,""));
+      await migrateShop(pool);
       const adminEmail = process.env.ADMIN_EMAIL || "8amlight@gmail.com";
       const authRouter = createAuthRouter({
         pool,
         googleClientId: process.env.GOOGLE_CLIENT_ID,
         adminEmail,
       });
-      const play = createPlayRouter(pool);
+      const play = createPlayRouter(pool,Date.now,true);
       const userRouter = createUserRouter(
         pool,
         Date.now,
@@ -139,6 +142,7 @@ export function startServer({ connect = createPool, port = process.env.PORT || 3
       });
 
       // Each API feature is mounted from its own route module.
+      app.use("/api/community",communityRouter(pool,userRouter.authenticate,adminEmail));
       mountPlay(app, play, userRouter);
       app.use("/api/auth", authRouter);
       app.use("/api/users", userRouter);

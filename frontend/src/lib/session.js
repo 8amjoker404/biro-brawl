@@ -1,3 +1,4 @@
+import { installPens } from "./shop";
 import { supports,request as liveRequest } from "./realtime";
 import { serverClock } from "../game/networkClock";
 export async function send(body) {
@@ -24,6 +25,7 @@ export async function send(body) {
     data = await r.json();
   }
   if (!r.ok) throw Error(data.error || "Match unavailable");
+  if(data.extraPens) installPens(data.extraPens);
   serverClock.sample(sent,data.serverTime);
   return data;
 }

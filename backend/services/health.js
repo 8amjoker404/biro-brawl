@@ -1,4 +1,9 @@
 const mysqlTables = {
+  player_profiles:"user_id username nickname avatar",
+  friendships:"low_id high_id sender_id accepted",
+  shop_items:"sku kind item_key name color price template",
+  player_wallets:"user_id balance inventory revision",
+  wallet_entries:"user_id receipt amount description operator_id created_at",
   health_reports:"id checked_at status checks",
   users:"id google_sub email display_name avatar_url created_at updated_at",
   sessions:"token_hash user_id admin_id expires_at created_at",
@@ -14,6 +19,7 @@ const mysqlTables = {
 };
 
 const sources = {
+  ...Object.fromEntries(["player_profiles","friendships","shop_items","player_wallets","wallet_entries"].map(t=>[t,"007_classmates_shop"])),
   users:"001_auth", sessions:"001_auth", admins:"001_auth", user_saves:"002_user_saves",
   user_attendance:"004_google_users_attendance", health_reports:"006_health_reports",
 };
@@ -34,7 +40,7 @@ export function schemaChecks(columns) {
 export function databaseFailure(error) {
   const code = error.code || "DB_UNAVAILABLE";
   const fix = {
-    ER_BAD_DB_ERROR:"Create the database or correct MYSQL_DATABASE, then apply migrations 001–006.",
+    ER_BAD_DB_ERROR:"Create the database or correct MYSQL_DATABASE, then apply migrations 001–007.",
     ER_ACCESS_DENIED_ERROR:"Check MYSQL_USER, MYSQL_PASSWORD and the account's host permissions.",
     ER_TABLEACCESS_DENIED_ERROR:"Check table privileges for the API database user.",
     ER_DBACCESS_DENIED_ERROR:"Grant the API user access to the configured database.",

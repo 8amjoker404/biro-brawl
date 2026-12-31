@@ -1,3 +1,5 @@
+import { permittedMods, wallet, walletView,transaction,applyAttendance,syncRewards } from "../services/shop.js";
+import { publicIdentity } from "../services/classmates.js";
 import express from "express";
 import { createHash, randomInt } from "node:crypto";
 import { models } from "../shared/data/pens.js";
@@ -107,6 +109,14 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
     }
   }
 
+  async function readWallet(id,grants) {
+    return transaction(pool,async tx=>{
+      const w=await wallet(tx,id);
+      await applyAttendance(tx,id,w,grants);
+      return walletView(w);
+    });
+  }
+
   // GET /api/users/me
   userRouter.get("/me", authenticate, async (req, res) => {
     try {
@@ -116,12 +126,15 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
       );
       let save = saveRows[0]?.save_data || null;
       if (typeof save === "string") save = JSON.parse(save);
+      const register=await attendance(req.user.id,false);
       return res.json({
+        profile:await publicIdentity(pool,req.user.id),
+        wallet:await readWallet(req.user.id,register.grants),
         user: req.user,
         trophies: await trophies(req.user.id),
         isAdmin: Boolean(adminEmail && req.user.email.toLowerCase() === adminEmail.toLowerCase()),
         save,
-        attendance: await attendance(req.user.id, false),
+        attendance: register,
       });
     } catch (error) {
       console.error("Loading user profile failed", error);
@@ -129,41 +142,31 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
     }
   });
 
-  // PUT /api/users/me/save
-  userRouter.put("/me/save", authenticate, async (req, res) => {
-    const incoming = req.body?.save;
+  async function storeSave(req,res,reset) {
+    const incoming=req.body?.save;
     if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
-      return res.status(400).json({ error: "Invalid save data" });
-    try {
-      await pool.execute(
-        `INSERT INTO user_saves (user_id, save_data) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE save_data=VALUES(save_data), updated_at=UTC_TIMESTAMP()`,
-        [req.user.id, JSON.stringify(incoming)],
-      );
-      return res.json({ saved: true, updatedAt: new Date().toISOString() });
-    } catch (error) {
-      console.error("Saving user data failed", error);
-      return res.status(500).json({ error: "Could not save user data" });
+      return res.status(400).json({error:"Invalid save data"});
+    try{
+      const balance=await transaction(pool,async tx=>{
+        const w=await wallet(tx,req.user.id);
+        if(!reset)await syncRewards(tx,req.user.id,w,incoming);
+        const verified={...incoming,...walletView(w)};
+        delete verified.practiceRewards;
+        if(!w.owned.includes(verified.pen))verified.pen=w.owned[0];
+        delete verified.modUnlocked;
+        verified.mods=permittedMods(w,verified.mods);
+        await tx.run(`INSERT INTO user_saves(user_id,save_data) VALUES(?,?)
+          ON DUPLICATE KEY UPDATE save_data=VALUES(save_data),updated_at=UTC_TIMESTAMP()`,req.user.id,JSON.stringify(verified));
+        return walletView(w);
+      });
+      return res.json({[reset?"reset":"saved"]:true,wallet:balance,updatedAt:new Date().toISOString()});
+    }catch(error){
+      console.error("Saving player failed",error.code);
+      return res.status(500).json({error:"Could not save user data"});
     }
-  });
-
-  // POST /api/users/me/reset
-  userRouter.post("/me/reset", authenticate, async (req, res) => {
-    const incoming = req.body?.save;
-    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
-      return res.status(400).json({ error: "Invalid reset data" });
-    try {
-      await pool.execute(
-        `INSERT INTO user_saves (user_id, save_data) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE save_data=VALUES(save_data), updated_at=UTC_TIMESTAMP()`,
-        [req.user.id, JSON.stringify(incoming)],
-      );
-      return res.json({ reset: true });
-    } catch (error) {
-      console.error("Resetting user data failed", error);
-      return res.status(500).json({ error: "Could not reset user data" });
-    }
-  });
+  }
+  userRouter.put("/me/save",authenticate,(req,res)=>storeSave(req,res,false));
+  userRouter.post("/me/reset",authenticate,(req,res)=>storeSave(req,res,true));
 
   // POST /api/users/logout
   userRouter.post("/logout", authenticate, async (req, res) => {
@@ -182,7 +185,8 @@ function createUserRouter(pool, clock = Date.now, adminEmail = "8amlight@gmail.c
   // POST /api/users/attendance
   userRouter.post("/attendance", authenticate, async (req, res) => {
     try {
-      return res.json(await attendance(req.user.id, req.body?.claim === true, req.body?.day));
+      const register=await attendance(req.user.id,req.body?.claim===true,req.body?.day);
+      return res.json({...register,wallet:await readWallet(req.user.id,register.grants)});
     } catch (error) {
       console.error("Updating attendance failed", error);
       return res.status(500).json({ error: "Attendance is temporarily unavailable" });

@@ -1,3 +1,4 @@
+import { community, errorMessage } from "../../lib/auth";
 import { useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import Character from "../../components/Character";
@@ -42,7 +43,10 @@ function Swatches({ label, options, value, onChange }) {
     </div>
   );
 }
-export default function Look({ data, initialName, back, save }) {
+export default function Look({ data, initialName, back, save, identity }) {
+  const [username,handle]=useState(data.username||"");
+  const [error,report]=useState("");
+  const [busy,wait]=useState(false);
   const [tab, setTab] = useState("Character"),
     [avatar, choose] = useState(data.avatar),
     [name, rename] = useState(initialName === "Guest" ? "" : initialName);
@@ -56,16 +60,22 @@ export default function Look({ data, initialName, back, save }) {
       setShots(moods.map((m) => preview.current.snapshot(m, background)));
     setTab(label);
   }
-  function done(e) {
+  async function done(e) {
     e.preventDefault();
-    save({
+    const look={
       avatar,
       name: name.trim() || "Guest",
       mood,
       uniform,
       background,
       photo: preview.current.snapshot(mood, background),
-    });
+    };
+    if(!identity)return save(look);
+    wait(true);
+    try{
+      const profile=await community("/profile","PUT",{username,avatar,name:name.trim()});
+      save({...look,...profile});
+    }catch(e){report(errorMessage(e,"Unable to save your profile. Try again."));wait(false);}
   }
   return (
     <section className="look">
@@ -82,10 +92,17 @@ export default function Look({ data, initialName, back, save }) {
         <input
           aria-label="Player name"
           placeholder="Your name"
-          maxLength={12}
+          required={identity}
+          maxLength={16}
           value={name}
           onChange={(e) => rename(e.target.value)}
         />
+        {identity && <>
+          <input aria-label="Username" placeholder="@username" autoComplete="username" value={username}
+            onChange={e=>handle(e.target.value.replace(/^@/,"").toLowerCase())} maxLength={20} required />
+          <small>Friends find you by @username. Use 3–20 letters, numbers or underscores, starting with a letter.</small>
+          {error && <p role="alert">{error}</p>}
+        </>}
         <div className="lookPanel">
           <div className="lookTabs">
             {["Character", "Mood", "Colours"].map((label) => (
@@ -146,7 +163,7 @@ export default function Look({ data, initialName, back, save }) {
             </div>
           )}
         </div>
-        <button className="cta">Done</button>
+        <button disabled={busy} className="cta">{busy?"Saving…":"Done"}</button>
       </form>
     </section>
   );

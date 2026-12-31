@@ -1,7 +1,7 @@
 import { WebSocket, WebSocketServer } from "ws";
 import { randomUUID } from "node:crypto";
 
-const actions = new Set(["join","leave","status","watch","react","shoot","rematch","createInvite","joinInvite"]);
+const actions = new Set(["aim","join","leave","status","watch","react","shoot","rematch","createInvite","joinInvite"]);
 export function attachRealtime(server, play, users, origins) {
   const wss = new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
   const sockets = new Map();
@@ -25,6 +25,12 @@ export function attachRealtime(server, play, users, origins) {
       if (seat) send(ws,{event:"status",data:seat[1]});
       if (publicView && client.watch === id)
         send(ws,{event:"watch",data:publicView});
+    }
+  });
+  const stopAim=play.onAim((data,opponent,isPublic)=>{
+    for(const [ws,client] of sockets){
+      if(ws.bufferedAmount>32768)continue;
+      if(client.key===opponent || (isPublic && client.watch===data.id)) send(ws,{event:"aim",data});
     }
   });
   function ping(ws,client) {
@@ -74,6 +80,12 @@ export function attachRealtime(server, play, users, origins) {
           return send(ws,{seq,error:"Action unavailable"});
         if (client.watch && !["watch","status"].includes(body.action))
           return send(ws,{seq,error:"Spectators cannot play"});
+        if (body.action==="aim") {
+          // The socket is already authenticated. Avoid a MySQL lookup for each pointer sample.
+          if (body.shot && Date.now()-(client.lastAim||0)<40) return reply({accepted:false});
+          client.lastAim=Date.now();
+          return reply(await play.request({...body,token:client.token},client.user));
+        }
         if (client.auth && body.action!=="status" && !await users.sessionUser(client.auth))
           return ws.close(4001);
         const result=await play.request({...body,token:client.token},client.user);
@@ -106,6 +118,7 @@ export function attachRealtime(server, play, users, origins) {
   function close() {
     clearInterval(timer);
     unsubscribe();
+    stopAim();
     server.off("upgrade",upgrade);
     for(const ws of sockets.keys()) ws.terminate();
     wss.close();

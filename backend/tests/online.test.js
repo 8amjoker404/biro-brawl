@@ -93,7 +93,7 @@ test("admin roster, server-controlled turns, training, rematch and disabling mat
   for (let i=0;i<4;i++) { tick(2000); m=await post("sam","status"); }
   assert.deepEqual(m.names,["Sam",player.name]);
   assert.equal(m.avatars[1],1);
-  assert.equal(m.state.pieces[1].id,0);
+  assert.equal(m.state.pieces[1].id,5);
   assert.ok((await post(null,"status",{token:"bot:1"})).error);
   for (let i=0;i<8 && !m.state.stats[1].shots;i++) {
     if (m.state.turn === 0)
@@ -153,6 +153,7 @@ test("a complete ranked Biro duel replays and retains its learned strategy acros
   assert.equal(bot.games,1);
   assert.equal(bot.trophies,10-m.trophies);
   const replay=await reopened.post("sam-phone","replay",{id});
+  assert.deepEqual(replay.avatars,m.avatars);
   assert.equal(replay.moves.length,m.state.serial);
   assert.equal(replay.final.winner,m.state.winner);
   reopened.stop();

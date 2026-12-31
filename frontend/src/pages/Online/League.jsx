@@ -156,7 +156,7 @@ export default function League({ initial, back, ...props }) {
           ))}
         </div>
         {tab === "Friends" && (
-          <small>You and opponents from completed invite matches</small>
+          <small>{localStorage.biroAuthToken ? "You and your classmates" : "You and opponents from completed invite matches"}</small>
         )}
         {tab === "Global" && (
           <small>Top 100 by trophies · Bronze to Grandmaster</small>

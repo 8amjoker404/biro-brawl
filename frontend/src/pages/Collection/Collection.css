@@ -195,3 +195,27 @@
 .hardware small {
   margin: 8px 0;
 }
+
+.paintsRow {flex-wrap: wrap; justify-content:flex-start;}
+
+.caseGrid {
+  display:grid;
+  grid-template-columns: repeat(var(--cols), minmax(0,1fr));
+  gap:6px;
+}
+.collection .penPanel .caseGrid button {
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  min-width:0;
+  gap:4px;
+  height:46px;
+  padding:5px;
+  background:#211b19ee;
+  border:1px solid #fae4c629;
+  border-radius:7px;
+  font:700 12px "Barlow Condensed";
+}
+.collection .penPanel .caseGrid button[aria-pressed=true] {background:#63321c}
+.caseGrid button span {width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caseGrid button svg {width:100%;max-width:78px;height:12px}

@@ -46,9 +46,16 @@ function countdown(milliseconds) {
   const remainder = seconds % 60;
   return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(remainder).padStart(2, "0")}s`;
 }
-export default function Attendance({ d, save }) {
-  const [data, set] = useState(null),
+export default function Attendance({ d, save, automatic = false, initial }) {
+  const identity = localStorage.biroAuthToken
+    ? "account:" + d.ownerId
+    : "guest";
+  const seenKey = "biroAttendanceSeen:" + identity;
+  const [data, set] = useState(() =>
+      initial?.resetAt > Date.now() ? initial : null,
+    ),
     [tick, setTick] = useState(0),
+    [attempt, retry] = useState(0),
     [error, fail] = useState(false),
     [busy, wait] = useState(false),
     [open, show] = useState(false);
@@ -72,17 +79,18 @@ export default function Attendance({ d, save }) {
         });
       }
       if (!status.calendar) throw Error();
-      save((old) => syncRegister(old, status.grants));
-      set(status);
+      if (token !== localStorage.getItem("biroAuthToken")) return;
+      save((old) => {
+        if (!status.wallet) return syncRegister(old, status.grants);
+        if (old.walletRevision >= status.wallet.walletRevision) return old;
+        return { ...old, ...status.wallet };
+      });
+      set({ ...status, resetAt: Date.now() + status.refreshIn });
       setTick(0);
-      if (
-        !status.claimed &&
-        sessionStorage.dismissedRegister !== String(status.day)
-      )
-        show(true);
       if (status.granted && d.sound) penSound("stamp");
     } catch {
       fail(true);
+      retry((n) => n + 1);
     } finally {
       pending.current = false;
       wait(false);
@@ -93,10 +101,12 @@ export default function Attendance({ d, save }) {
     const refresh = () => {
       if (!document.hidden) void check();
     };
-    const timer = setTimeout(
-      refresh,
-      error ? 30000 : data ? data.refreshIn + 100 : 0,
-    );
+    const delay = error
+      ? 30000
+      : data
+        ? Math.max(0, data.resetAt - Date.now() + 100)
+        : 0;
+    const timer = setTimeout(refresh, delay);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
     return () => {
@@ -104,36 +114,58 @@ export default function Attendance({ d, save }) {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [data, error]);
+  }, [data, error, attempt]);
   useEffect(() => {
-    if (open) dialog.current.showModal();
-  }, [open]);
+    if (
+      !automatic ||
+      !data ||
+      data.claimed ||
+      document.hidden ||
+      localStorage.getItem(seenKey) === String(data.day)
+    )
+      return;
+    const timer = setTimeout(() => {
+      if (
+        !document.hidden &&
+        Date.now() < data.resetAt &&
+        localStorage.getItem(seenKey) !== String(data.day)
+      )
+        show(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [automatic, data, seenKey]);
   useEffect(() => {
-    if (!data) return;
-    const timer = setInterval(() => setTick((value) => value + 1), 1000);
+    if (!open) return;
+    if (!dialog.current.open) dialog.current.showModal();
+    if (data) localStorage.setItem(seenKey, String(data.day));
+  }, [open, data, seenKey]);
+  useEffect(() => {
+    if (!open || !data) return;
+    const timer = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [data]);
+  }, [open, data]);
   const remaining = data
-    ? Math.max(0, data.refreshIn - tick * 1000)
+    ? Math.max(0, data.resetAt - (tick || data.resetAt - data.refreshIn))
     : 0;
   function dismiss() {
-    if (data) sessionStorage.dismissedRegister = String(data.day);
     show(false);
   }
   const due = data && !data.claimed;
   return (
     <>
-      <button
-        aria-label="Daily attendance"
-        className={"rollCall" + (due ? " due" : "")}
-        onClick={() => {
-          show(true);
-          read();
-        }}
-      >
-        <BookOpenCheck />
-        <span>Attendance</span>
-      </button>
+      {!automatic && (
+        <button
+          aria-label="Daily attendance"
+          className={"rollCall" + (due ? " due" : "")}
+          onClick={() => {
+            show(true);
+            read();
+          }}
+        >
+          <BookOpenCheck />
+          <span>Attendance</span>
+        </button>
+      )}
       {open && (
         <dialog
           ref={dialog}

@@ -1,3 +1,5 @@
+import { Pen } from "../../components/Pen";
+import { useTrade, workshop } from "../../lib/shop";
 import PenStats from "../../components/PenStats";
 import Hardware from "../../components/Hardware";
 import { finishesById } from "../../data/register";
@@ -28,14 +30,19 @@ export default function Collection({
   modify,
   setModify,
 }) {
+  const { trade, busy, error } = useTrade(d, edit);
   const pos = ids.indexOf(id),
+    first = Math.floor(Math.max(0, pos) / 8) * 8,
+    page = ids.slice(first, first + 8),
     owned = d.owned.includes(id),
+    unlocked = d.modPens?.includes(id),
     mod = d.mods[id] || {},
     p = tune(id, mod);
   function change(patch) {
     edit({ mods: { ...d.mods, [id]: { ...mod, ...patch } } });
   }
   function step(delta) {
+    if (busy) return;
     select(ids[(pos + delta + ids.length) % ids.length]);
     rotate(0);
     setModify(false);
@@ -90,7 +97,7 @@ export default function Collection({
       <div className="penPanel">
         <div className="switchPen">
           <button
-            disabled={ids.length === 1}
+            disabled={busy || ids.length === 1}
             aria-label="Previous pen"
             onClick={() => step(-1)}
           >
@@ -101,6 +108,7 @@ export default function Collection({
               {pos + 1} / {ids.length} · {p.type || p.material}
             </small>
             <select
+              disabled={busy}
               aria-label="Pen model"
               value={id}
               onChange={(e) => {
@@ -118,15 +126,34 @@ export default function Collection({
           </div>
           <button
             aria-label="Next pen"
-            disabled={ids.length === 1}
+            disabled={busy || ids.length === 1}
             onClick={() => step(1)}
           >
             <ChevronRight />
           </button>
         </div>
+        {!modify && ids.length > 1 && (
+          <div
+            className="caseGrid"
+            style={{ "--cols": Math.ceil(page.length / 2) }}
+          >
+            {page.map((n) => (
+              <button
+                key={n}
+                disabled={busy}
+                aria-pressed={id === n}
+                aria-label={"Inspect " + models[n].name}
+                onClick={() => step(ids.indexOf(n) - pos)}
+              >
+                <Pen color={d.mods[n]?.color || models[n].color} />
+                <span>{models[n].name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!modify && <PenStats d={d} pen={p} />}
         <Radar stock={tune(id)} current={p} />
-        {modify && owned ? (
+        {modify && owned && unlocked ? (
           <>
             <Hardware mod={mod} change={change} p={p} />
             <div className="paintsRow">
@@ -181,17 +208,14 @@ export default function Collection({
           <>
             <button
               className="cta"
-              disabled={d.pen === id || (!owned && d.cash < p.price)}
+              disabled={busy || d.pen === id || (!owned && d.cash < p.price)}
               onClick={() =>
-                edit(
-                  owned
-                    ? { pen: id }
-                    : {
-                        owned: [...d.owned, id],
-                        cash: d.cash - p.price,
-                        pen: id,
-                      },
-                )
+                owned
+                  ? edit({ pen: id })
+                  : trade("pen:" + id, p.price, {
+                      owned: [...d.owned, id],
+                      pen: id,
+                    })
               }
             >
               {d.pen === id
@@ -201,7 +225,40 @@ export default function Collection({
                   : "Buy & equip · " + p.price}
             </button>
             {owned ? (
-              <button onClick={() => setModify(true)}>Customize</button>
+              unlocked ? (
+                <button onClick={() => setModify(true)}>Customize</button>
+              ) : (
+                <>
+                  <button
+                    disabled={busy || d.cash < workshop.price}
+                    onClick={async () => {
+                      if (
+                        await trade(
+                          "mod:all",
+                          workshop.price,
+                          { modPens: [...(d.modPens || []), id] },
+                          false,
+                          id,
+                        )
+                      )
+                        setModify(true);
+                    }}
+                  >
+                    Unlock mods · {workshop.price} cheese
+                  </button>
+                  <small>
+                    {error ||
+                      (d.cash < workshop.price
+                        ? "Earn " +
+                          (workshop.price - d.cash) +
+                          " more cheese · "
+                        : "") +
+                        "Unlock mods for " +
+                        p.name +
+                        " only"}
+                  </small>
+                </>
+              )
             ) : (
               <small>Win 50 cheese per solo match</small>
             )}

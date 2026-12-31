@@ -98,3 +98,11 @@ export async function loadAdminHealth(token) {
   });
   return data;
 }
+
+export async function community(path,method="GET",data,token=localStorage.biroAuthToken) {
+  const response=await api.request({
+    url:"/api/community"+path,method,data,
+    headers:token?{Authorization:"Bearer "+token}:{},
+  });
+  return response.data;
+}

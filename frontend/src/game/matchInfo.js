@@ -51,7 +51,7 @@ export function matchInfo(s, { d, online, local, game, selection, preview, compu
       slot,
       name: name(side),
       pen: pens[pieces[slot]?.id] || "Eliminated",
-      photo: mine ? d.photo || face(d.avatar) : face(online?.avatars?.[side] ?? game?.portrait ?? computers[computer]?.face ?? side),
+      photo: mine && !online?.watching ? d.photo || face(d.avatar) : face(online?.avatars?.[side] ?? game?.portrait ?? computers[computer]?.face ?? side),
       rank: mine ? undefined : challenger,
       count: squad ? slots.length + "/3" : undefined,
     };
