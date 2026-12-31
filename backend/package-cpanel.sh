@@ -35,6 +35,10 @@ if (require.main === module && process.argv[2] === "--db-check") {
     process.exitCode = 1;
   });
 } else {
+  // Both production sites use this API. Preserve additional origins set by the host.
+  const sites = ["https://biro-brawl.vercel.app", "https://biro-brawl.copup.app"];
+  const configured = (process.env.FRONTEND_ORIGINS || "").split(",").map(site => site.trim()).filter(Boolean);
+  process.env.FRONTEND_ORIGINS = [...new Set([...sites, ...configured])].join(",");
   console.log("Biro cPanel startup", process.version, "Express", runtime("express/package.json").version);
   runtime("./server.js").startServer();
 }
